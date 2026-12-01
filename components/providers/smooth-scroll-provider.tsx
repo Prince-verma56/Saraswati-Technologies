@@ -28,12 +28,12 @@ export function SmoothScrollProvider({
     if (!enabled || prefersReducedMotion) return
 
     const lenis = new Lenis({
-      // A slightly lower interpolation gives wheel input a calmer, more even settle.
-      lerp: 0.085,
+      // Keep wheel input responsive while retaining a soft, controlled settle.
+      lerp: 0.12,
       smoothWheel: true,
       syncTouch: false,
       touchMultiplier: 1,
-      wheelMultiplier: 0.9,
+      wheelMultiplier: 1,
       anchors: false,
       autoRaf: false,
       allowNestedScroll: false,
@@ -44,6 +44,8 @@ export function SmoothScrollProvider({
 
     lenisRef.current = lenis
     lenis.on("scroll", ScrollTrigger.update)
+    // Keep Lenis' external clock aligned with GSAP's ticker after long frames.
+    gsap.ticker.lagSmoothing(0)
 
     const syncPreloaderScrollState = () => {
       if (document.documentElement.dataset.sitePreloaderActive === "true") {
@@ -59,11 +61,21 @@ export function SmoothScrollProvider({
     })
     syncPreloaderScrollState()
 
+    // A tab restored from BFCache or made visible after a device sleep can
+    // otherwise retain a stale stopped state from the loading curtain.
+    const recoverScrollState = () => {
+      if (document.visibilityState === "visible") syncPreloaderScrollState()
+    }
+    window.addEventListener("pageshow", recoverScrollState)
+    document.addEventListener("visibilitychange", recoverScrollState)
+
     const tickerCallback = (time: number) => lenis.raf(time * 1000)
     gsap.ticker.add(tickerCallback)
 
     return () => {
       preloaderObserver.disconnect()
+      window.removeEventListener("pageshow", recoverScrollState)
+      document.removeEventListener("visibilitychange", recoverScrollState)
       gsap.ticker.remove(tickerCallback)
       lenis.off("scroll", ScrollTrigger.update)
       lenis.destroy()
@@ -75,6 +87,9 @@ export function SmoothScrollProvider({
     (target: number | string | Element, options: ScrollToOptions = {}) => {
       const lenis = lenisRef.current
       if (lenis) {
+        if (document.documentElement.dataset.sitePreloaderActive !== "true") {
+          lenis.start()
+        }
         lenis.scrollTo(target, options)
         return
       }

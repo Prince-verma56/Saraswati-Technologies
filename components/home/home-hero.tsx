@@ -65,6 +65,9 @@ export function HomeHero() {
     return () => {
       cancelAnimationFrame(enhancementFrame)
       delete document.documentElement.dataset.entryMotionReady
+      // Clear the scroll handoff flag even if navigation/unmount happens before
+      // the visual curtain state has mounted and installed its own cleanup.
+      delete document.documentElement.dataset.sitePreloaderActive
     }
   }, [prefersReducedMotion])
 
@@ -476,7 +479,7 @@ export function HomeHero() {
       {/* Full-bleed hero video (plays once and freezes on ending frame), with approved hero artwork poster */}
       <div className="hero-image-reveal absolute inset-0 z-0 w-full h-full pointer-events-none select-none overflow-hidden">
         <Image
-          src="/images/hero/futuristic-sap-cloud-infrastructure-hub.png"
+          src="/images/hero/homepage-video-poster.jpg"
           alt=""
           fill
           priority
@@ -490,7 +493,7 @@ export function HomeHero() {
           ref={videoRef}
           className="hero-background-video absolute inset-0 size-full object-cover object-[72%_48%] md:object-[82%_center] lg:object-[85%_center] xl:object-[86%_center] 2xl:object-[87%_center]"
           src="/videos/HeroSectionVideo2.mp4"
-          poster="/images/hero/futuristic-sap-cloud-infrastructure-hub.png"
+          poster="/images/hero/homepage-video-poster.jpg"
           muted
           playsInline
           loop={false}

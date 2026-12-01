@@ -17,12 +17,36 @@ const geistMono = Geist_Mono({
 })
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://saraswati-technologies.vercel.app"),
   title: {
     default: "Saraswati Technologies | Enterprise SAP Hosting & Cloud Infrastructure",
     template: "%s | Saraswati Technologies",
   },
   description:
     "Enterprise SAP hosting, remote server access, implementation, upgrades, and 24x7 managed technical support services.",
+  openGraph: {
+    type: "website",
+    locale: "en_IN",
+    siteName: "Saraswati Technologies",
+    title: "Saraswati Technologies | Enterprise SAP Hosting & Cloud Managed Services",
+    description:
+      "Enterprise SAP hosting, remote access, and 24x7 managed technical Basis support.",
+    images: [
+      {
+        url: "/images/hero/saraswati-technologies-social-preview.jpg",
+        width: 1200,
+        height: 630,
+        alt: "SAP cloud hosting environment from the Saraswati Technologies homepage video",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Saraswati Technologies | Enterprise SAP Hosting",
+    description:
+      "Enterprise SAP hosting, remote access, and 24x7 managed technical Basis support.",
+    images: ["/images/hero/saraswati-technologies-social-preview.jpg"],
+  },
 }
 
 export default function RootLayout({
