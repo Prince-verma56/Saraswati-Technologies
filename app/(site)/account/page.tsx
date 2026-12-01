@@ -1,23 +1,23 @@
-import { RoutePlaceholder } from "@/components/site/route-placeholder"
 import type { Metadata } from "next"
+import { Container } from "@/components/layout/container"
+import { AccountNav } from "@/components/account/account-nav"
+import { AccountOverview } from "@/components/account/account-overview"
 
 export const metadata: Metadata = {
-  title: "Customer Account Portal",
-  description: "Customer portal prototype for managing server access, orders, and saved systems.",
+  title: "Customer Account Portal | Saraswati Technologies",
+  description:
+    "Manage active SAP server credentials, view system telemetry status, and review provisioning history.",
 }
 
 export default function AccountPage() {
   return (
-    <RoutePlaceholder
-      title="Customer Account Portal"
-      badge="Account Shell"
-      description="Access your active SAP server credentials, view provisioning status, and manage saved systems."
-      targetPhase="Phase 05 (Customer-Facing Commerce & Account UI)"
-      highlights={[
-        "Account dashboard with active deployment status",
-        "Direct navigation to saved Favorites and past Orders",
-        "Demo disclaimer: UI prototype only; real authentication deferred to backend programme",
-      ]}
-    />
+    <div className="w-full py-10 sm:py-14 bg-background">
+      <Container>
+        <div className="max-w-5xl mx-auto space-y-8">
+          <AccountNav />
+          <AccountOverview />
+        </div>
+      </Container>
+    </div>
   )
 }

@@ -1,0 +1,19 @@
+[
+  { "source": "https://www.sap.com/products/a-z.html", "usedFor": "Product-family purpose only: Ariba procurement; CPQ quotes; Digital Manufacturing; Fieldglass workforce; IBP supply planning; Signavio process analysis; SuccessFactors HR and payroll; CAR retail activity; DRC documents; PaPM financial modeling. Catalogue-specific access bundles and versions are not verified by this source." },
+  { "source": "https://support.sap.com/en/alm/sap-cloud-alm/operations/expert-portal/integration-monitoring/calm-cpi.html", "usedFor": "CPI cloud integration family." },
+  { "source": "https://help.sap.com/docs/r/product/SAP_CLOUD_IDENTITY_ACCESS_GOVERNANCE/LATEST/en-US?task=discover_task", "usedFor": "IAG identity/access governance family." },
+  { "source": "https://www.sap.com/products/bpc.html", "usedFor": "BPC planning and consolidation family." },
+  { "source": "https://help.sap.com/docs/SAP_S4HANA_ON-PREMISE/a03da85e7c96487aac46d431799bebdf/c918bf4f27f44f71888040e6ae3add31.html?locale=en-US", "usedFor": "BRIM recurring/usage billing family." },
+  { "source": "https://help.sap.com/docs/SAP_ADVANCED_TRACK_AND_TRACE_FOR_PHARMACEUTICALS/c9af81154f504f9aa2795b427855a106?locale=en-US", "usedFor": "ATTP pharmaceutical traceability family." },
+  { "source": "https://www.sap.com/products/scm/engineering-control-center.html", "usedFor": "ECTR engineering and authoring-system integration." },
+  { "source": "https://help.sap.com/docs/SAP_S4HANA_ON-PREMISE/1b3596cc5dd5428d887966a4193ddc29/689ca957d5c86d10e10000000a441470.html", "usedFor": "EHS environment and workplace safety family." },
+  { "source": "https://www.sap.com/products/financial-management/grc.html", "usedFor": "GRC governance, risk and compliance family." },
+  { "source": "https://www.sap.com/products/financial-management/global-trade-management.html", "usedFor": "GTS trade compliance family." },
+  { "source": "https://help.sap.com/docs/SAP_MANUFACTURING_INTEGRATION_AND_INTELLIGENCE", "usedFor": "MII plant-to-enterprise integration family." },
+  { "source": "https://help.sap.com/docs/r/product/SAP_SUPPLY_CHAIN_MANAGEMENT/7.0.3/en-US", "usedFor": "SCM supply-chain family; no assertion about the catalogue's inconsistent version label." },
+  { "source": "https://help.sap.com/docs/SAP_SUPPLIER_RELATIONSHIP_MANAGEMENT/6caaabe899894f9a9e5ad22f1f6f1ab1/64cfaac2e90d4a44856e2aacfc3e60ce.html?version=7.02+SP19", "usedFor": "SRM supplier/procurement family." },
+  { "source": "https://help.sap.com/doc/9b8143dfdf6a446cb5e1454734f74baf/6.0.7/en-US/MasterGuide_ERPEHP7_EN.pdf", "usedFor": "IS-U utilities family only. CTRM/S4SCD bundle-specific features remain unverified." },
+  { "source": "https://help.sap.com/docs/SAP_S4HANA_CLOUD/e5ec5859d8e54df98492d80564a734c0?locale=en-US", "usedFor": "TRM treasury/risk family." },
+  { "source": "https://www.opentext.com/products/vendor-invoice-management-for-sap-solutions", "usedFor": "VIM vendor invoice/document processing family." },
+  { "source": "https://aistudio.google.com/docs/image-generation", "usedFor": "Gemini image-capable model and official SDK availability check only; no Gemini generation took place." }
+]

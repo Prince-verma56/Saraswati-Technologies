@@ -1,23 +1,19 @@
-import { RoutePlaceholder } from "@/components/site/route-placeholder"
 import type { Metadata } from "next"
+import { Container } from "@/components/layout/container"
+import { CartView } from "@/components/cart/cart-view"
 
 export const metadata: Metadata = {
-  title: "Shopping Cart",
-  description: "Review selected SAP server environments and duration options.",
+  title: "Shopping Bag & System Configuration | Saraswati Technologies",
+  description:
+    "Review your configured SAP cloud and on-premises server environments, adjust tenure durations, and request formal quotations.",
 }
 
 export default function CartPage() {
   return (
-    <RoutePlaceholder
-      title="Shopping Cart"
-      badge="Customer Experience"
-      description="Review selected SAP server subscriptions, verify duration options, and initiate checkout inquiries."
-      targetPhase="Phase 05 (Product Detail & Customer Commerce UI)"
-      highlights={[
-        "Client-side cart item listing with duration selectors and quantities",
-        "Transparent pricing summary (subtotal, support charges explanation, tax status)",
-        "Explicit demo mode indicator: frontend prototype only; no real payment transactions",
-      ]}
-    />
+    <div className="w-full py-10 sm:py-14 bg-background">
+      <Container>
+        <CartView />
+      </Container>
+    </div>
   )
 }

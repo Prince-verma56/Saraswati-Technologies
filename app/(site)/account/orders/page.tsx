@@ -1,23 +1,22 @@
-import { RoutePlaceholder } from "@/components/site/route-placeholder"
 import type { Metadata } from "next"
+import { Container } from "@/components/layout/container"
+import { AccountNav } from "@/components/account/account-nav"
+import { AccountOrders } from "@/components/account/account-orders"
 
 export const metadata: Metadata = {
-  title: "Order History & Tracking",
-  description: "Track status and provisioning timelines for SAP server orders.",
+  title: "Orders & Provisioned Systems | Customer Account Portal",
+  description: "Review active SAP server configurations, contract durations, and download GST proforma invoices.",
 }
 
 export default function AccountOrdersPage() {
   return (
-    <RoutePlaceholder
-      title="Order History & Tracking"
-      badge="Account Sub-Route"
-      description="Track server provisioning progress, review SLA delivery times, and inspect order invoices."
-      targetPhase="Phase 05 (Customer-Facing Commerce & Account UI)"
-      highlights={[
-        "Order status timeline: Pending -> Provisioning -> Active",
-        "Clear SLA status tracking: product-specific 1-2 hours or same-day verification",
-        "Prototype UI indicator: mock order records clearly labelled as Demo Data",
-      ]}
-    />
+    <div className="w-full py-10 sm:py-14 bg-background">
+      <Container>
+        <div className="max-w-5xl mx-auto space-y-8">
+          <AccountNav />
+          <AccountOrders />
+        </div>
+      </Container>
+    </div>
   )
 }

@@ -1,0 +1,154 @@
+import {
+  ALL_CATALOGUE_PRODUCTS,
+  CatalogueProduct,
+  ProductCategory,
+  ProductDeployment,
+} from "./products-data"
+
+export interface CatalogueFilterOptions {
+  query?: string
+  category?: ProductCategory | "All"
+  deployment?: ProductDeployment | "All"
+  deployments?: ProductDeployment[]
+  sort?: "name-asc" | "name-desc" | "featured"
+  page?: number
+  pageSize?: number
+}
+
+export interface CatalogueQueryResult {
+  products: CatalogueProduct[]
+  totalMatches: number
+  totalPages: number
+  currentPage: number
+  pageSize: number
+  counts: {
+    total: number
+    categories: Record<string, number>
+    deployments: Record<string, number>
+  }
+}
+
+export const CATALOGUE_CATEGORIES: (ProductCategory | "All")[] = [
+  "All",
+  "ERP Solutions",
+  "Database & Platform",
+  "Analytics & BI",
+  "Industry Solutions",
+  "Add-Ons & Tools",
+]
+
+export const CATALOGUE_DEPLOYMENTS: ProductDeployment[] = [
+  "Cloud",
+  "On-Premises",
+  "Hybrid",
+]
+
+/**
+ * Filter and search the local product catalogue.
+ * Supports keyword search across title and descriptions, category segmentation,
+ * multi-deployment checkboxes, sorting, and pagination.
+ */
+export function queryProducts(options: CatalogueFilterOptions = {}): CatalogueQueryResult {
+  const {
+    query = "",
+    category = "All",
+    deployment = "All",
+    deployments = [],
+    sort = "featured",
+    page = 1,
+    pageSize = 12,
+  } = options
+
+  let filtered = [...ALL_CATALOGUE_PRODUCTS]
+
+  // 1. Text search
+  if (query.trim()) {
+    const q = query.toLowerCase().trim()
+    filtered = filtered.filter(
+      (p) =>
+        p.title.toLowerCase().includes(q) ||
+        p.shortDescription.toLowerCase().includes(q) ||
+        p.category.toLowerCase().includes(q) ||
+        p.deployment.toLowerCase().includes(q)
+    )
+  }
+
+  // 2. Category filter
+  if (category && category !== "All") {
+    filtered = filtered.filter((p) => p.category === category)
+  }
+
+  // 3. Deployment filter (supports single or multi-select)
+  if (deployments.length > 0) {
+    filtered = filtered.filter((p) => deployments.includes(p.deployment))
+  } else if (deployment && deployment !== "All") {
+    filtered = filtered.filter((p) => p.deployment === deployment)
+  }
+
+  // 4. Sorting
+  if (sort === "name-asc") {
+    filtered.sort((a, b) => a.title.localeCompare(b.title))
+  } else if (sort === "name-desc") {
+    filtered.sort((a, b) => b.title.localeCompare(a.title))
+  } else if (sort === "featured") {
+    filtered.sort((a, b) => (b.featured ? 1 : 0) - (a.featured ? 1 : 0))
+  }
+
+  // Compute total counts
+  const totalMatches = filtered.length
+  const totalPages = Math.max(1, Math.ceil(totalMatches / pageSize))
+  const currentPage = Math.min(Math.max(1, page), totalPages)
+
+  // Sliced page products
+  const startIndex = (currentPage - 1) * pageSize
+  const paginatedProducts = filtered.slice(startIndex, startIndex + pageSize)
+
+  // Compute breakdown counts across total collection
+  const categoriesCount: Record<string, number> = {}
+  CATALOGUE_CATEGORIES.forEach((cat) => {
+    if (cat === "All") {
+      categoriesCount["All"] = ALL_CATALOGUE_PRODUCTS.length
+    } else {
+      categoriesCount[cat] = ALL_CATALOGUE_PRODUCTS.filter((p) => p.category === cat).length
+    }
+  })
+
+  const deploymentsCount: Record<string, number> = {
+    Cloud: ALL_CATALOGUE_PRODUCTS.filter((p) => p.deployment === "Cloud").length,
+    "On-Premises": ALL_CATALOGUE_PRODUCTS.filter((p) => p.deployment === "On-Premises").length,
+    Hybrid: ALL_CATALOGUE_PRODUCTS.filter((p) => p.deployment === "Hybrid").length,
+  }
+
+  return {
+    products: paginatedProducts,
+    totalMatches,
+    totalPages,
+    currentPage,
+    pageSize,
+    counts: {
+      total: ALL_CATALOGUE_PRODUCTS.length,
+      categories: categoriesCount,
+      deployments: deploymentsCount,
+    },
+  }
+}
+
+/**
+ * Get product by slug.
+ */
+export function getProductBySlug(slug: string): CatalogueProduct | undefined {
+  return ALL_CATALOGUE_PRODUCTS.find((p) => p.slug === slug)
+}
+
+/**
+ * Get related products based on category or deployment.
+ */
+export function getRelatedProducts(product: CatalogueProduct, limit: number = 4): CatalogueProduct[] {
+  return ALL_CATALOGUE_PRODUCTS
+    .filter(
+      (p) =>
+        p.slug !== product.slug &&
+        (p.category === product.category || p.deployment === product.deployment)
+    )
+    .slice(0, limit)
+}

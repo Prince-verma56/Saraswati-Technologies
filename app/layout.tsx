@@ -4,6 +4,7 @@ import "./globals.css"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { Toaster } from "@/components/ui/sonner"
 import { SmoothScrollProvider } from "@/components/providers/smooth-scroll-provider"
+import { CommerceProvider } from "@/components/providers/commerce-provider"
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -32,14 +33,19 @@ export default function RootLayout({
   return (
     <html
       lang="en"
+      suppressHydrationWarning
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-background text-foreground">
-        <SmoothScrollProvider enabled={false}>
-          {/* Note: Smooth scroll disabled globally for stability during foundation phase; can be enabled on interactive pages */}
+      <body
+        suppressHydrationWarning
+        className="min-h-full flex flex-col bg-background text-foreground"
+      >
+        <SmoothScrollProvider enabled={true}>
           <TooltipProvider delay={200}>
-            {children}
-            <Toaster position="top-right" richColors />
+            <CommerceProvider>
+              {children}
+              <Toaster position="bottom-left" />
+            </CommerceProvider>
           </TooltipProvider>
         </SmoothScrollProvider>
       </body>

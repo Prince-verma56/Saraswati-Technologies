@@ -1,5 +1,11 @@
-import { RoutePlaceholder } from "@/components/site/route-placeholder"
+import { notFound } from "next/navigation"
 import type { Metadata } from "next"
+import { POLICIES } from "@/components/policies/policy-data"
+import { PolicyView } from "@/components/policies/policy-view"
+
+interface PolicyPageProps {
+  params: Promise<{ slug: string }>
+}
 
 export function generateStaticParams() {
   return [
@@ -13,60 +19,30 @@ export function generateStaticParams() {
 
 export async function generateMetadata({
   params,
-}: {
-  params: Promise<{ slug: string }>
-}): Promise<Metadata> {
+}: PolicyPageProps): Promise<Metadata> {
   const { slug } = await params
-  const readableTitle =
-    slug === "privacy-policy"
-      ? "Privacy Policy"
-      : slug === "terms-and-conditions"
-      ? "Terms & Conditions"
-      : slug === "disclaimer"
-      ? "Service Disclaimer & Licensing"
-      : slug === "delivery-policy"
-      ? "Delivery Policy"
-      : slug === "refund-policy"
-      ? "Cancellation & Refund Policy"
-      : `Legal Policy: ${slug}`
+  const policy = POLICIES[slug]
+
+  if (!policy) {
+    return {
+      title: "Policy Not Found | Saraswati Technologies",
+      description: "Official legal and compliance policies for Saraswati Technologies.",
+    }
+  }
 
   return {
-    title: readableTitle,
-    description: `Official legal and compliance policies for Saraswati Technologies SAP hosting services.`,
+    title: `${policy.title} | Saraswati Technologies Legal & Compliance`,
+    description: `${policy.subtitle} Official terms governing SAP hosting, remote access, and Basis administration services.`,
   }
 }
 
-export default async function PolicyDetailPage({
-  params,
-}: {
-  params: Promise<{ slug: string }>
-}) {
+export default async function PolicyDetailPage({ params }: PolicyPageProps) {
   const { slug } = await params
-  const readableTitle =
-    slug === "privacy-policy"
-      ? "Privacy Policy"
-      : slug === "terms-and-conditions"
-      ? "Terms & Conditions"
-      : slug === "disclaimer"
-      ? "Service Disclaimer & Licensing"
-      : slug === "delivery-policy"
-      ? "Delivery Policy"
-      : slug === "refund-policy"
-      ? "Cancellation & Refund Policy"
-      : `Legal Policy: ${slug}`
+  const policy = POLICIES[slug]
 
-  return (
-    <RoutePlaceholder
-      title={readableTitle}
-      badge="Compliance & Legal"
-      description={`Official terms, service boundaries, and legal policies for ${readableTitle}.`}
-      targetPhase="Phase 06 (Secondary Public Pages)"
-      highlights={[
-        "Source disclaimer preserved: charges are for technical Basis support services, not proprietary SAP software",
-        "Licensing framework: systems operate under verified SAP NCL licensing guidelines",
-        "Scope limitation: support covers Basis component availability; no training or IMG functional issue fixes",
-        "Product fulfilment: delivery timeframes are product-specific (ranging from today to 1-2 hours)",
-      ]}
-    />
-  )
+  if (!policy) {
+    notFound()
+  }
+
+  return <PolicyView policy={policy} />
 }

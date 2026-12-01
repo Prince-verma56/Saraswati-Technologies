@@ -28,10 +28,10 @@ export const FOOTER_SECTIONS: FooterSection[] = [
   {
     title: "Solutions",
     links: [
-      { title: "SAP Hosting", href: "/solutions#sap-hosting" },
-      { title: "Managed Services", href: "/solutions#managed-services" },
-      { title: "Remote Access", href: "/solutions#remote-access" },
-      { title: "Backup & Recovery", href: "/solutions#backup-recovery" },
+      { title: "SAP Cloud Hosting", href: "/solutions#cloud-hosting" },
+      { title: "On-Premises Dedicated", href: "/solutions#on-premises-servers" },
+      { title: "Remote Server Access", href: "/solutions#remote-server-access" },
+      { title: "Backup & Recovery", href: "/solutions#backup-dr" },
     ],
   },
   {
@@ -45,10 +45,10 @@ export const FOOTER_SECTIONS: FooterSection[] = [
   {
     title: "Services",
     links: [
-      { title: "Infrastructure Hosting", href: "/services#hosting" },
-      { title: "System Monitoring 24x7", href: "/services#system-monitoring" },
-      { title: "Implementation & Upgrades", href: "/services#implementation-support" },
-      { title: "Basis Technical Support", href: "/services#basis-support" },
+      { title: "24x7 System Telemetry", href: "/services#monitoring-telemetry" },
+      { title: "Basis Administration", href: "/services#basis-administration" },
+      { title: "Landscape Migration", href: "/services#landscape-migration" },
+      { title: "HANA DB Administration", href: "/services#hana-administration" },
     ],
   },
   {

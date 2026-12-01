@@ -1,23 +1,19 @@
-import { RoutePlaceholder } from "@/components/site/route-placeholder"
 import type { Metadata } from "next"
+import { Container } from "@/components/layout/container"
+import { CheckoutView } from "@/components/checkout/checkout-view"
 
 export const metadata: Metadata = {
-  title: "Checkout",
-  description: "Checkout and provisioning request for selected SAP server environments.",
+  title: "Checkout & Provisioning Scoping | Saraswati Technologies",
+  description:
+    "Submit your technical SAP server specifications and sizing requirements for rapid 24–48 hour provisioning handover.",
 }
 
 export default function CheckoutPage() {
   return (
-    <RoutePlaceholder
-      title="Checkout & Provisioning"
-      badge="Commerce Prototype"
-      description="Enter contact details and delivery preferences for SAP remote server provisioning."
-      targetPhase="Phase 05 (Product Detail & Customer Commerce UI)"
-      highlights={[
-        "Customer details & GST validation for corporate billing",
-        "Product-specific SLA delivery agreement before confirmation",
-        "Frontend prototype only: actual payment gateway integration is deferred to backend phase",
-      ]}
-    />
+    <div className="w-full py-10 sm:py-14 bg-background">
+      <Container>
+        <CheckoutView />
+      </Container>
+    </div>
   )
 }

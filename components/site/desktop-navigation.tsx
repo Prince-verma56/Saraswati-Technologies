@@ -60,12 +60,12 @@ export function DesktopNavigation() {
                 {item.children.map((sub) => (
                   <DropdownMenuItem
                     key={sub.title}
-                    className="p-2.5 rounded-lg cursor-pointer hover:bg-surface-soft transition-colors focus:bg-surface-soft"
+                    className="p-2.5 rounded-lg cursor-pointer hover:bg-surface-soft focus:bg-surface-soft transition-colors group"
                     render={<Link href={sub.href} />}
                   >
-                    <div className="flex flex-col gap-0.5">
+                    <div className="flex flex-col gap-0.5 w-full">
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-semibold text-ink group-hover:text-primary">
+                        <span className="text-xs font-semibold text-ink group-hover:text-primary group-focus:text-primary transition-colors">
                           {sub.title}
                         </span>
                         {sub.badge && (
@@ -74,7 +74,7 @@ export function DesktopNavigation() {
                           </span>
                         )}
                       </div>
-                      <span className="text-[11px] text-muted-foreground line-clamp-1">
+                      <span className="text-[11px] text-muted-foreground group-hover:text-ink group-focus:text-ink transition-colors line-clamp-1">
                         {sub.description}
                       </span>
                     </div>
@@ -82,7 +82,7 @@ export function DesktopNavigation() {
                 ))}
                 <div className="pt-1 mt-1 border-t border-border/60">
                   <DropdownMenuItem
-                    className="p-2 rounded-lg text-xs font-medium text-primary hover:bg-primary/5 justify-between cursor-pointer"
+                    className="p-2 rounded-lg text-xs font-semibold text-primary hover:bg-primary/10 focus:bg-primary/10 justify-between cursor-pointer"
                     render={<Link href={item.href} />}
                   >
                     <span>View All {item.title}</span>

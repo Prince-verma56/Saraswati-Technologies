@@ -1,24 +1,22 @@
-import { RoutePlaceholder } from "@/components/site/route-placeholder"
 import type { Metadata } from "next"
+import { SolutionsHero } from "@/components/solutions/solutions-hero"
+import { SolutionsGrid } from "@/components/solutions/solutions-grid"
+import { SolutionsComparison } from "@/components/solutions/solutions-comparison"
+import { SolutionsCta } from "@/components/solutions/solutions-cta"
 
 export const metadata: Metadata = {
-  title: "SAP Infrastructure Solutions",
-  description: "Enterprise SAP hosting, managed services, remote server access, and backup & recovery solutions.",
+  title: "SAP Infrastructure Solutions | Cloud & On-Premises Hosting",
+  description:
+    "Architectural blueprints for mission-critical SAP ERP, S/4HANA, and HANA in-memory databases with 24x7 Basis administration and 99.9% uptime SLA.",
 }
 
 export default function SolutionsPage() {
   return (
-    <RoutePlaceholder
-      title="SAP Infrastructure Solutions"
-      badge="Enterprise Solutions"
-      description="Architectural solutions for mission-critical SAP ERP, S/4HANA, and HANA in-memory database deployments."
-      targetPhase="Phase 06 (Secondary Public Pages)"
-      highlights={[
-        "SAP Cloud & On-Premises Hosting architecture blueprints",
-        "Managed 24x7x365 technical Basis administration and monitoring",
-        "High-performance SSL remote server access with same-day provisioning",
-        "Automated daily backup routines and disaster recovery SLA definitions",
-      ]}
-    />
+    <div className="w-full">
+      <SolutionsHero />
+      <SolutionsGrid />
+      <SolutionsComparison />
+      <SolutionsCta />
+    </div>
   )
 }

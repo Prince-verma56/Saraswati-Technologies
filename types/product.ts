@@ -32,6 +32,7 @@ export interface Product {
   deliveryEstimate?: string // e.g. "Today", "1-2 hours", product-specific only
   availabilityStatus?: 'available' | 'request-pricing' | 'consultation-required'
   isFeatured?: boolean
+  image?: string | null
   thumbnailUrl?: string
   legacyCategoryCode?: string
 }
