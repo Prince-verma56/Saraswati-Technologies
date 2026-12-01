@@ -98,7 +98,7 @@ export function ContactForm() {
   }
 
   return (
-    <div className="p-6 sm:p-8 rounded-3xl bg-white border border-border/80 shadow-xs text-left space-y-5">
+    <div data-motion="softReveal" className="p-6 sm:p-8 rounded-3xl bg-white border border-border/80 shadow-xs text-left space-y-5">
       <div className="border-b border-border/60 pb-3">
         <h3 className="text-base sm:text-lg font-bold text-ink tracking-tight">
           Send Technical Requirements

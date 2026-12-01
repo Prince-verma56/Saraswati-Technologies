@@ -6,7 +6,6 @@ export function ContactDetails() {
     <div className="space-y-6 text-left">
       <div className="space-y-2">
         <div className="inline-flex items-center gap-2">
-          <span className="w-5 h-0.5 bg-primary rounded-full" />
           <span className="text-xs font-bold tracking-widest text-primary uppercase">
             Official Channels
           </span>

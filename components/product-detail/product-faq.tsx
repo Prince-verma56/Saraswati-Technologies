@@ -59,7 +59,7 @@ export function ProductFaq() {
             value={item.id}
             className="rounded-2xl border border-border/70 bg-white px-4 shadow-2xs"
           >
-            <AccordionTrigger className="text-xs font-bold text-ink hover:no-underline hover:text-primary py-3.5">
+            <AccordionTrigger className="text-xs font-bold text-ink hover:no-underline hover:text-deep-blue py-3.5">
               {item.question}
             </AccordionTrigger>
             <AccordionContent className="text-xs text-muted-foreground leading-relaxed pb-3.5">

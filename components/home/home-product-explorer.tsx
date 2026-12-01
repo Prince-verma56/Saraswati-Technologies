@@ -1,19 +1,13 @@
 "use client"
 
 import * as React from "react"
+import { AnimatePresence, LayoutGroup, motion } from "motion/react"
 import Link from "next/link"
 import { Container } from "@/components/layout/container"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Checkbox } from "@/components/ui/checkbox"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
 import {
   Sheet,
   SheetContent,
@@ -22,6 +16,13 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { ProductImage } from "@/components/media/product-image"
 import { useCommerce, generateLineId } from "@/components/providers/commerce-provider"
 import { getProductImage } from "@/data/catalogue/product-images"
@@ -30,7 +31,6 @@ import { showCartToast } from "@/components/cart/cart-toast"
 import { useReducedMotion } from "@/hooks/use-reduced-motion"
 import {
   Search,
-  Filter,
   RotateCcw,
   ArrowRight,
   ShoppingCart,
@@ -44,36 +44,19 @@ import {
 } from "lucide-react"
 import {
   ALL_CATALOGUE_PRODUCTS,
-  ProductCategory,
-  ProductDeployment,
 } from "@/data/catalogue/products-data"
+import { queryProducts } from "@/data/catalogue/products-repository"
+import type { ProductCategory, ProductDeployment } from "@/data/catalogue/products-data"
 import { cn } from "@/lib/utils"
 
-// ── Category definitions with icons ─────────────────────────────────────────
-const CATEGORIES: {
-  label: string
-  value: ProductCategory | "All"
-  Icon: React.ElementType
-}[] = [
+const CATEGORIES = [
   { label: "All Products", value: "All", Icon: Layers },
   { label: "ERP Solutions", value: "ERP Solutions", Icon: LayoutGrid },
   { label: "Database & Platform", value: "Database & Platform", Icon: Database },
   { label: "Analytics & BI", value: "Analytics & BI", Icon: BarChart2 },
   { label: "Industry Solutions", value: "Industry Solutions", Icon: Briefcase },
   { label: "Add-Ons & Tools", value: "Add-Ons & Tools", Icon: Wrench },
-]
-
-// ── Animation key so React re-mounts cards when filter changes ───────────────
-function useFilterAnimKey(deps: unknown[]): number {
-  const [key, setKey] = React.useState(0)
-  const isFirst = React.useRef(true)
-  React.useEffect(() => {
-    if (isFirst.current) { isFirst.current = false; return }
-    setKey((k) => k + 1)
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, deps)
-  return key
-}
+] satisfies { label: string; value: ProductCategory | "All"; Icon: typeof Layers }[]
 
 export function HomeProductExplorer() {
   const { addToCart, openCartDrawer, setLastAddedLineId } = useCommerce()
@@ -84,48 +67,23 @@ export function HomeProductExplorer() {
   const [sortOrder, setSortOrder] = React.useState<"name-asc" | "name-desc" | "featured">("featured")
   const [mobileFilterOpen, setMobileFilterOpen] = React.useState(false)
 
-  // Filter products dynamically from verified catalogue
-  const filteredProducts = React.useMemo(() => {
-    let result = ALL_CATALOGUE_PRODUCTS
+  // Share the catalogue's canonical filtering and facet counts.
+  const queryResult = React.useMemo(() => queryProducts({
+    query: searchQuery,
+    category: selectedCategory,
+    deployments: selectedDeployments,
+    sort: sortOrder,
+    page: 1,
+    pageSize: 8,
+  }), [searchQuery, selectedCategory, selectedDeployments, sortOrder])
 
-    if (selectedCategory !== "All") {
-      result = result.filter((p) => p.category === selectedCategory)
-    }
-    if (selectedDeployments.length > 0) {
-      result = result.filter((p) => selectedDeployments.includes(p.deployment))
-    }
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase()
-      result = result.filter(
-        (p) =>
-          p.title.toLowerCase().includes(q) ||
-          p.shortDescription.toLowerCase().includes(q) ||
-          p.category.toLowerCase().includes(q)
-      )
-    }
+  const displayedProducts = queryResult.products
 
-    return [...result].sort((a, b) => {
-      if (sortOrder === "name-asc") return a.title.localeCompare(b.title)
-      if (sortOrder === "name-desc") return b.title.localeCompare(a.title)
-      return (b.featured ? 1 : 0) - (a.featured ? 1 : 0)
-    })
-  }, [searchQuery, selectedCategory, selectedDeployments, sortOrder])
-
-  const displayedProducts = filteredProducts.slice(0, 8)
-
-  // Bump this key every time filters change → forces card DOM nodes to re-mount
-  // so CSS animation runs fresh on each filter change
-  const animKey = useFilterAnimKey([selectedCategory, selectedDeployments, searchQuery, sortOrder])
-
-  const deploymentCounts = React.useMemo(() => ({
-    Cloud: ALL_CATALOGUE_PRODUCTS.filter((p) => p.deployment === "Cloud").length,
-    "On-Premises": ALL_CATALOGUE_PRODUCTS.filter((p) => p.deployment === "On-Premises").length,
-    Hybrid: ALL_CATALOGUE_PRODUCTS.filter((p) => p.deployment === "Hybrid").length,
-  }), [])
-
-  const handleToggleDeployment = (dep: ProductDeployment) => {
-    setSelectedDeployments((prev) =>
-      prev.includes(dep) ? prev.filter((d) => d !== dep) : [...prev, dep]
+  const handleToggleDeployment = (deployment: ProductDeployment) => {
+    setSelectedDeployments((current) =>
+      current.includes(deployment)
+        ? current.filter((value) => value !== deployment)
+        : [...current, deployment]
     )
   }
 
@@ -216,16 +174,15 @@ export function HomeProductExplorer() {
   return (
     <section className="w-full py-12 sm:py-16 md:py-20 bg-surface-soft/40" id="products">
       <Container>
-        {/* Section Heading & Search Row */}
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-8">
-          <div>
+        {/* Editorial heading and responsive catalogue search */}
+        <div className="mb-6 grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(20rem,0.65fr)] xl:items-end">
+          <div className="max-w-2xl">
             <div className="inline-flex items-center gap-2 mb-2">
-              <span className="w-4 h-0.5 bg-primary/70 rounded-full" />
               <span className="text-xs font-bold tracking-widest text-primary uppercase">
                 Our Products
               </span>
             </div>
-            <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold text-ink tracking-tight">
+            <h2 data-motion="textLineReveal" className="text-2xl sm:text-3xl md:text-4xl font-bold text-ink tracking-tight">
               Explore Our SAP Products
             </h2>
             <p className="text-xs sm:text-sm text-muted-foreground mt-1 max-w-xl">
@@ -233,193 +190,142 @@ export function HomeProductExplorer() {
             </p>
           </div>
 
-          {/* Search Control */}
-          <div className="relative w-full lg:w-96">
-            <Input
-              type="text"
-              placeholder="Search for SAP products, modules or licenses..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="h-11 pl-4 pr-11 rounded-full border-border bg-white text-xs placeholder:text-muted-foreground shadow-2xs focus-visible:ring-primary"
-            />
-            <div className="absolute right-1.5 top-1.5 size-8 rounded-full bg-primary flex items-center justify-center text-white pointer-events-none">
-              <Search className="size-3.5" />
+          <div className="w-full xl:max-w-xl xl:justify-self-end">
+            <div className="relative w-full">
+              <label htmlFor="home-product-search" className="mb-1.5 block text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                Search catalogue
+              </label>
+              <Input
+                id="home-product-search"
+                type="text"
+                placeholder="Search SAP products, modules or licenses..."
+                value={searchQuery}
+                onChange={(event) => setSearchQuery(event.target.value)}
+                className="h-11 rounded-full border-border bg-white pl-4 pr-11 text-xs shadow-2xs placeholder:text-muted-foreground focus-visible:ring-primary"
+              />
+              <Search className="pointer-events-none absolute right-4 top-[2.2rem] size-4 text-primary" aria-hidden="true" />
             </div>
           </div>
         </div>
 
-        {/* ── Horizontal Category Tabs with Icons ──────────────────────────── */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-3 mb-8 no-scrollbar">
-          {CATEGORIES.map((cat) => {
-            const isSelected = selectedCategory === cat.value
-            const count =
-              cat.value === "All"
-                ? ALL_CATALOGUE_PRODUCTS.length
-                : ALL_CATALOGUE_PRODUCTS.filter((p) => p.category === cat.value).length
-            const { Icon } = cat
+        <nav
+          aria-label="Filter products by category"
+          className="no-scrollbar mb-7 flex items-center gap-2 overflow-x-auto pb-2 lg:flex-wrap lg:overflow-visible"
+        >
+          {CATEGORIES.map(({ label, value, Icon }) => {
+            const isSelected = selectedCategory === value
+            const count = value === "All"
+              ? queryResult.counts.categories.All
+              : queryResult.counts.categories[value]
 
             return (
               <button
-                key={cat.label}
-                onClick={() => setSelectedCategory(cat.value)}
-                className={cn(
-                  "inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition-all duration-200 cursor-pointer select-none outline-none focus-visible:ring-2 focus-visible:ring-primary shrink-0",
-                  isSelected
-                    ? "bg-primary text-white shadow-xs"
-                    : "bg-white text-ink border border-border/80 hover:border-primary/40 hover:bg-surface-soft hover:text-primary"
-                )}
+                key={label}
+                type="button"
+                onClick={() => setSelectedCategory(value)}
                 aria-pressed={isSelected}
+                className={cn(
+                  "inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full border px-3.5 py-2 text-xs font-semibold outline-none transition-[background-color,border-color,color,box-shadow] duration-300 focus-visible:ring-2 focus-visible:ring-primary sm:px-4",
+                  isSelected
+                    ? "border-primary bg-primary text-white shadow-xs"
+                    : "border-border/80 bg-white text-ink hover:border-primary/40 hover:bg-surface-soft hover:text-primary"
+                )}
               >
-                <Icon
-                  className={cn(
-                    "size-3.5 shrink-0 transition-colors",
-                    isSelected ? "text-white" : "text-muted-foreground"
-                  )}
-                />
-                <span>{cat.label}</span>
-                <span
-                  className={cn(
-                    "text-[10px] font-mono px-1.5 rounded-full leading-5",
-                    isSelected ? "bg-white/20 text-white" : "bg-surface-soft text-muted-foreground"
-                  )}
-                >
+                <Icon className="size-3.5 shrink-0" aria-hidden="true" />
+                <span>{label}</span>
+                <span className={cn(
+                  "rounded-full px-1.5 text-[10px] font-mono leading-5 tabular-nums",
+                  isSelected ? "bg-white/20 text-white" : "bg-surface-soft text-muted-foreground"
+                )}>
                   {count}
                 </span>
               </button>
             )
           })}
-        </div>
+        </nav>
 
-        {/* Filter Sidebar + Product Grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* ── Desktop Left Sidebar ─────────────────────────────────────── */}
-          <div className="hidden lg:block lg:col-span-3 p-5 rounded-2xl bg-white border border-border/80 shadow-xs space-y-6 sticky top-24">
-            <div className="flex items-center justify-between pb-3 border-b border-border/60">
-              <div className="flex items-center gap-2">
-                <Filter className="size-4 text-primary" />
-                <h3 className="text-sm font-bold text-ink">Refine Results</h3>
-              </div>
+        {/* Deployment filters complement the category tabs above. */}
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+          <aside className="hidden space-y-5 rounded-2xl border border-border/80 bg-white p-5 shadow-xs lg:sticky lg:top-24 lg:col-span-3 lg:block">
+            <div className="flex items-center justify-between border-b border-border/60 pb-3">
+              <h3 className="text-sm font-bold text-ink">Refine Results</h3>
               {isFilterActive && (
                 <button
+                  type="button"
                   onClick={handleResetFilters}
-                  className="text-xs text-primary font-medium hover:underline cursor-pointer flex items-center gap-1"
+                  className="inline-flex items-center gap-1 text-xs font-medium text-primary transition-colors hover:text-deep-blue focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 >
-                  <RotateCcw className="size-3" />
-                  <span>Reset All</span>
+                  <RotateCcw className="size-3" aria-hidden="true" /> Reset All
                 </button>
               )}
             </div>
-
-            {/* Deployment Filter */}
             <div className="space-y-3">
-              <h4 className="text-xs font-bold text-ink uppercase tracking-wider">Deployment</h4>
-              {(["Cloud", "On-Premises", "Hybrid"] as ProductDeployment[]).map((dep) => (
-                <div key={dep} className="flex items-center justify-between">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-ink">Deployment</h4>
+              {(["Cloud", "On-Premises"] as const).map((deployment) => (
+                <div key={deployment} className="flex items-center justify-between gap-3">
                   <div className="flex items-center gap-2">
                     <Checkbox
-                      id={`home-dep-${dep}`}
-                      checked={selectedDeployments.includes(dep)}
-                      onCheckedChange={() => handleToggleDeployment(dep)}
+                      id={`home-dep-${deployment}`}
+                      checked={selectedDeployments.includes(deployment)}
+                      onCheckedChange={() => handleToggleDeployment(deployment)}
                     />
-                    <label
-                      htmlFor={`home-dep-${dep}`}
-                      className="text-xs text-body hover:text-ink cursor-pointer select-none"
-                    >
-                      {dep === "Cloud" ? "Cloud (SaaS)" : dep}
+                    <label htmlFor={`home-dep-${deployment}`} className="cursor-pointer select-none text-xs text-body transition-colors hover:text-ink">
+                      {deployment === "Cloud" ? "Cloud (SaaS)" : deployment}
                     </label>
                   </div>
-                  <span className="text-[11px] font-mono text-muted-foreground">
-                    ({deploymentCounts[dep]})
+                  <span className="text-[11px] tabular-nums text-muted-foreground">
+                    ({queryResult.counts.deployments[deployment] || 0})
                   </span>
                 </div>
               ))}
             </div>
+          </aside>
 
-            {/* Solution Family Quick Filter */}
-            <div className="space-y-1 pt-4 border-t border-border/60">
-              <h4 className="text-xs font-bold text-ink uppercase tracking-wider mb-3">Solution Family</h4>
-              {CATEGORIES.filter((c) => c.value !== "All").map((c) => {
-                const isActive = selectedCategory === c.value
-                const { Icon } = c
-                return (
-                  <button
-                    key={c.label}
-                    onClick={() => setSelectedCategory(c.value)}
-                    className={cn(
-                      "flex items-center justify-between w-full text-xs text-left py-1.5 px-2 rounded-lg transition-colors select-none cursor-pointer gap-2",
-                      isActive
-                        ? "text-primary font-bold bg-primary/5"
-                        : "text-body hover:text-ink hover:bg-surface-soft"
-                    )}
-                  >
-                    <span className="flex items-center gap-2">
-                      <Icon
-                        className={cn(
-                          "size-3.5 shrink-0",
-                          isActive ? "text-primary" : "text-muted-foreground"
-                        )}
-                      />
-                      {c.label}
-                    </span>
-                    <span className="text-[10px] text-muted-foreground font-mono shrink-0">
-                      ({ALL_CATALOGUE_PRODUCTS.filter((p) => p.category === c.value).length})
-                    </span>
-                  </button>
-                )
-              })}
-            </div>
-          </div>
-
-          {/* ── Right: Grid top bar + Product Cards ─────────────────────── */}
-          <div className="lg:col-span-9 space-y-4">
+          {/* Product grid and concise result controls */}
+          <div className="space-y-4 lg:col-span-9">
             {/* Status Bar */}
             <div className="flex items-center justify-between gap-4 p-3 rounded-xl bg-white border border-border/80 shadow-2xs">
               <div className="flex items-center gap-2">
-                {/* Mobile Filter Sheet */}
                 <Sheet open={mobileFilterOpen} onOpenChange={setMobileFilterOpen}>
                   <SheetTrigger
-                    className="lg:hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border text-xs font-semibold text-ink hover:bg-surface-soft"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-ink transition-colors hover:border-primary/40 hover:bg-surface-soft hover:text-deep-blue lg:hidden"
                     render={<Button variant="outline" size="sm" />}
                   >
-                    <Filter className="size-3 text-primary" />
-                    <span>Filters</span>
+                    Refine
                     {selectedDeployments.length > 0 && (
-                      <Badge className="size-4 p-0 text-[10px] flex items-center justify-center bg-primary text-white">
+                      <Badge className="flex size-4 items-center justify-center bg-primary p-0 text-[10px] text-white">
                         {selectedDeployments.length}
                       </Badge>
                     )}
                   </SheetTrigger>
-
-                  <SheetContent side="right" className="w-[300px] p-6 space-y-6">
+                  <SheetContent side="right" data-lenis-prevent className="w-[min(88vw,360px)] space-y-6 overflow-y-auto p-6">
                     <SheetHeader>
                       <SheetTitle className="text-base text-ink">Refine SAP Products</SheetTitle>
                       <SheetDescription className="text-xs text-muted-foreground">
-                        Filter by deployment architecture and solution family.
+                        Filter by deployment model. Product categories are available above the results.
                       </SheetDescription>
                     </SheetHeader>
-
                     <div className="space-y-3">
-                      <h4 className="text-xs font-bold text-ink uppercase tracking-wider">Deployment</h4>
-                      {(["Cloud", "On-Premises", "Hybrid"] as ProductDeployment[]).map((dep) => (
-                        <div key={dep} className="flex items-center justify-between">
-                          <div className="flex items-center gap-2">
+                      <h4 className="text-xs font-bold uppercase tracking-wider text-ink">Deployment</h4>
+                      {(["Cloud", "On-Premises"] as const).map((deployment) => (
+                        <div key={deployment} className="flex items-center justify-between gap-3 text-xs text-body">
+                          <span className="flex items-center gap-2">
                             <Checkbox
-                              id={`m-dep-${dep}`}
-                              checked={selectedDeployments.includes(dep)}
-                              onCheckedChange={() => handleToggleDeployment(dep)}
+                              id={`mobile-dep-${deployment}`}
+                              checked={selectedDeployments.includes(deployment)}
+                              onCheckedChange={() => handleToggleDeployment(deployment)}
                             />
-                            <label htmlFor={`m-dep-${dep}`} className="text-xs text-body">{dep}</label>
-                          </div>
-                          <span className="text-[11px] font-mono text-muted-foreground">
-                            ({deploymentCounts[dep]})
+                            <label htmlFor={`mobile-dep-${deployment}`} className="cursor-pointer select-none transition-colors hover:text-ink">
+                              {deployment === "Cloud" ? "Cloud (SaaS)" : deployment}
+                            </label>
                           </span>
+                          <span className="tabular-nums text-muted-foreground">({queryResult.counts.deployments[deployment] || 0})</span>
                         </div>
                       ))}
                     </div>
-
-                    <div className="border-t border-border pt-4 flex gap-2">
+                    <div className="flex gap-2 border-t border-border pt-4">
                       <Button size="sm" className="w-full" onClick={() => setMobileFilterOpen(false)}>
-                        Apply Filters ({filteredProducts.length})
+                        Show {queryResult.totalMatches} Products
                       </Button>
                       <Button variant="outline" size="sm" onClick={handleResetFilters}>
                         Reset
@@ -427,10 +333,9 @@ export function HomeProductExplorer() {
                     </div>
                   </SheetContent>
                 </Sheet>
-
                 <span className="text-xs text-muted-foreground">
                   Showing <strong className="text-ink font-semibold">{displayedProducts.length}</strong> of{" "}
-                  {filteredProducts.length} Products
+                  {queryResult.totalMatches} Products
                 </span>
               </div>
 
@@ -453,19 +358,29 @@ export function HomeProductExplorer() {
               </div>
             </div>
 
-            {/* Product Card Grid — key forces re-render + CSS animation on filter change */}
+            {/* Product Card Grid */}
             {displayedProducts.length > 0 ? (
               <>
+                <LayoutGroup id="home-catalogue-products">
                 <div
-                  key={animKey}
-                  className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4"
+                  className="flex sm:grid sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 overflow-x-auto sm:overflow-visible snap-x snap-mandatory gap-3.5 sm:gap-4 pb-2 -mx-4 px-4 sm:mx-0 sm:px-0 sm:pb-0 no-scrollbar"
                 >
-                  {displayedProducts.map((product, i) => (
-                    <div
-                      key={product.id}
+                  <AnimatePresence initial={false} mode="popLayout">
+                  {displayedProducts.map((product) => (
+                    <motion.div
+                      key={product.slug}
+                      layout={!prefersReducedMotion}
+                      initial={prefersReducedMotion ? false : { opacity: 1, y: 7, scale: 1 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={prefersReducedMotion ? undefined : { opacity: 0.72, y: -4, scale: 1 }}
+                      transition={{
+                        layout: { duration: prefersReducedMotion ? 0 : 0.28, ease: [0.22, 1, 0.36, 1] },
+                        opacity: { duration: prefersReducedMotion ? 0 : 0.2 },
+                        y: { duration: prefersReducedMotion ? 0 : 0.3, ease: [0.22, 1, 0.36, 1] },
+                        scale: { duration: prefersReducedMotion ? 0 : 0.3, ease: [0.22, 1, 0.36, 1] },
+                      }}
                       data-product-card={product.id}
-                      className="card-appear group relative flex flex-col justify-between p-4 rounded-2xl bg-white border border-border/80 shadow-2xs hover:shadow-card hover:border-primary/40 transition-all outline-none"
-                      style={{ animationDelay: `${i * 40}ms` }}
+                      className="group relative flex flex-col justify-between p-4 rounded-2xl bg-white border border-border/80 shadow-2xs hover:shadow-card hover:border-primary/40 transition-[border-color,box-shadow] outline-none w-[76vw] max-w-[280px] sm:w-auto shrink-0 snap-start"
                     >
                       <div>
                         {/* Top: SAP Badge + Deployment */}
@@ -481,6 +396,7 @@ export function HomeProductExplorer() {
                         {/* 3D Visual Asset */}
                         <div
                           data-product-image={product.id}
+                          data-motion="mediaReveal"
                           className="relative w-full h-18 flex items-center justify-center mb-3"
                         >
                           <ProductImage
@@ -493,7 +409,7 @@ export function HomeProductExplorer() {
 
                         {/* Title & Description */}
                         <Link href={`/products/${product.slug}`}>
-                          <h3 className="text-sm font-bold text-ink group-hover:text-primary transition-colors tracking-tight line-clamp-1">
+                          <h3 className="text-sm font-bold text-ink group-hover:text-deep-blue transition-colors tracking-tight line-clamp-1">
                             {product.title}
                           </h3>
                         </Link>
@@ -506,7 +422,7 @@ export function HomeProductExplorer() {
                       <div className="pt-3 mt-3 border-t border-border/60 flex items-center justify-between text-xs font-semibold text-primary">
                         <Link
                           href={`/products/${product.slug}`}
-                          className="text-[11px] font-medium text-muted-foreground hover:text-primary transition-colors inline-flex items-center gap-1"
+                          className="text-[11px] font-medium text-muted-foreground hover:text-deep-blue transition-colors inline-flex items-center gap-1"
                         >
                           <span>View Details</span>
                           <ArrowRight className="size-3" />
@@ -521,16 +437,18 @@ export function HomeProductExplorer() {
                           <ShoppingCart className="size-3.5" />
                         </button>
                       </div>
-                    </div>
+                    </motion.div>
                   ))}
+                  </AnimatePresence>
                 </div>
+                </LayoutGroup>
 
                 {/* View Full Catalogue */}
                 <div className="pt-4 flex justify-center">
                   <Button
                     size="lg"
                     variant="outline"
-                    className="gap-2 rounded-full px-6 border-border/80 bg-white hover:bg-surface-soft text-ink hover:text-primary text-xs font-semibold shadow-xs"
+                    className="gap-2 rounded-full px-6 border-border/80 bg-white hover:bg-surface-soft text-ink hover:text-deep-blue text-xs font-semibold shadow-xs"
                     render={<Link href="/products" />}
                   >
                     <span>View All {ALL_CATALOGUE_PRODUCTS.length} Systems in Full Catalogue</span>
@@ -547,7 +465,7 @@ export function HomeProductExplorer() {
                 <div>
                   <h3 className="text-base font-bold text-ink">No matching SAP products found</h3>
                   <p className="text-xs text-muted-foreground mt-1 max-w-sm mx-auto">
-                    Try adjusting your search query, clearing filters, or browsing by all solution categories.
+                  Try adjusting your search query, clearing filters, or browsing all product families.
                   </p>
                 </div>
                 <Button size="sm" variant="outline" onClick={handleResetFilters} className="gap-1.5">

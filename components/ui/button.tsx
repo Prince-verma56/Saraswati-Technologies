@@ -10,7 +10,7 @@ const buttonVariants = cva(
         default:
           "bg-primary text-primary-foreground hover:bg-primary/90 hover:shadow-md hover:-translate-y-px active:translate-y-0 active:shadow-none",
         outline:
-          "border-border bg-background text-foreground hover:bg-primary hover:text-primary-foreground hover:border-primary hover:shadow-md hover:-translate-y-px active:translate-y-0 dark:border-input dark:bg-input/30 dark:hover:bg-primary dark:hover:border-primary",
+          "border-border bg-background text-foreground hover:bg-surface-soft hover:text-deep-blue hover:border-primary/40 hover:shadow-sm hover:-translate-y-px active:translate-y-0 dark:border-input dark:bg-input/30 dark:hover:bg-surface-soft dark:hover:text-deep-blue dark:hover:border-primary/40",
         secondary:
           "bg-secondary text-secondary-foreground hover:bg-primary hover:text-primary-foreground hover:shadow-sm hover:-translate-y-px active:translate-y-0",
         ghost:

@@ -81,7 +81,7 @@ export function ProductDetailView({
                 )}
               </div>
 
-              <h1 className="text-2xl sm:text-3xl md:text-4xl font-extrabold text-ink tracking-tight">
+              <h1 data-motion="textLineReveal" className="text-2xl sm:text-3xl md:text-4xl font-extrabold text-ink tracking-tight">
                 {product.title}
               </h1>
 
@@ -91,7 +91,7 @@ export function ProductDetailView({
             </div>
 
             {/* Media Presentation (16:10 Slot) */}
-            <div className="rounded-3xl border border-border/80 bg-white p-6 sm:p-8 shadow-xs flex flex-col items-center justify-center min-h-[260px] sm:min-h-[320px]">
+            <div data-motion="mediaReveal" className="rounded-3xl border border-border/80 bg-white p-6 sm:p-8 shadow-xs flex flex-col items-center justify-center min-h-[260px] sm:min-h-[320px]">
               <div
                 id="product-hero-image"
                 className="w-full max-w-md aspect-[16/10] flex items-center justify-center"
@@ -129,7 +129,7 @@ export function ProductDetailView({
           </div>
 
           {/* Right Column (4-5 cols): Sticky Purchase / Scoping Panel */}
-          <div className="lg:col-span-5 xl:col-span-4 lg:sticky lg:top-24">
+          <div data-motion="softReveal" className="lg:col-span-5 xl:col-span-4 lg:sticky lg:top-24">
             <ProductPurchasePanel product={product} />
           </div>
         </div>

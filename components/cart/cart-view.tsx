@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { AnimatePresence, motion } from "motion/react"
 import Link from "next/link"
 import { useCommerce } from "@/components/providers/commerce-provider"
 import { ProductImage } from "@/components/media/product-image"
@@ -14,10 +15,12 @@ import {
   Clock,
   RotateCcw,
 } from "lucide-react"
+import { useReducedMotion } from "@/hooks/use-reduced-motion"
 
 const DURATION_OPTIONS = [1, 3, 6, 12]
 
 export function CartView() {
+  const prefersReducedMotion = useReducedMotion()
   const {
     cart,
     removeFromCart,
@@ -36,7 +39,6 @@ export function CartView() {
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border/80 pb-4">
         <div>
           <div className="inline-flex items-center gap-2">
-            <span className="w-4 h-0.5 bg-primary rounded-full" />
             <span className="text-xs font-bold tracking-widest text-primary uppercase">
               System Configuration Bag
             </span>
@@ -60,9 +62,15 @@ export function CartView() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         {/* Left Column: Cart Items List */}
         <div className="lg:col-span-8 space-y-4">
-          {cart.map((item) => (
-            <div
+          <AnimatePresence initial={false}>
+            {cart.map((item) => (
+            <motion.div
               key={item.id}
+              layout={!prefersReducedMotion}
+              initial={prefersReducedMotion ? false : { opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={prefersReducedMotion ? undefined : { opacity: 0, y: -6 }}
+              transition={{ duration: prefersReducedMotion ? 0 : 0.2, ease: "easeOut" }}
               className="p-5 sm:p-6 rounded-3xl bg-white border border-border/80 shadow-2xs hover:border-primary/40 transition-colors"
             >
               <div className="flex flex-col sm:flex-row items-start gap-4 sm:gap-5">
@@ -107,7 +115,7 @@ export function CartView() {
                   </div>
 
                   <Link href={`/products/${item.productSlug}`}>
-                    <h3 className="text-base sm:text-lg font-bold text-ink hover:text-primary transition-colors">
+                    <h3 className="text-base sm:text-lg font-bold text-ink hover:text-deep-blue transition-colors">
                       {item.productTitle}
                     </h3>
                   </Link>
@@ -184,8 +192,9 @@ export function CartView() {
                   </div>
                 </div>
               </div>
-            </div>
-          ))}
+            </motion.div>
+            ))}
+          </AnimatePresence>
 
           {/* Continue Shopping Link */}
           <div className="pt-2">

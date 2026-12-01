@@ -233,7 +233,7 @@ export function ProductPurchasePanel({ product }: ProductPurchasePanelProps) {
           <Button
             variant="outline"
             size="lg"
-            className="h-10 text-xs font-semibold border-border/80 hover:border-primary/40 hover:text-primary gap-1.5"
+            className="h-10 text-xs font-semibold border-border/80 hover:border-primary/40 hover:text-deep-blue gap-1.5"
             render={<Link href={`/contact?product=${encodeURIComponent(product.slug)}`} />}
           >
             <Send className="size-3.5" />

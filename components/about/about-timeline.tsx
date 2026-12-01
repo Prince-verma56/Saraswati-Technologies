@@ -43,7 +43,7 @@ export function AboutTimeline() {
           <Badge variant="outline" className="text-xs font-semibold uppercase tracking-wider">
             Our Journey
           </Badge>
-          <h2 className="text-2xl sm:text-3xl font-extrabold text-ink tracking-tight">
+          <h2 data-motion="textLineReveal" className="text-2xl sm:text-3xl font-extrabold text-ink tracking-tight">
             A Decade of Continuous Technical Evolution
           </h2>
           <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
@@ -51,7 +51,7 @@ export function AboutTimeline() {
           </p>
         </div>
 
-        <div className="max-w-3xl mx-auto space-y-6">
+        <div data-motion="staggerReveal" className="max-w-3xl mx-auto space-y-6">
           {MILESTONES.map((item, idx) => (
             <div
               key={idx}

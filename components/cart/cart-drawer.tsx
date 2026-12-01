@@ -56,7 +56,7 @@ export function CartDrawer() {
           <div className="flex items-center justify-between pr-8">
             <div className="space-y-1">
               <div className="inline-flex items-center gap-2">
-                <span className="size-2 rounded-full bg-primary animate-pulse" />
+                <span className="size-2 rounded-full bg-primary" />
                 <span className="text-[11px] font-mono font-bold tracking-wider text-primary uppercase">
                   Active System Bag
                 </span>
@@ -75,7 +75,7 @@ export function CartDrawer() {
         </SheetHeader>
 
         {/* ── 2. Scrollable Body: Cart Items or Empty State ───────────────── */}
-        <div className="flex-1 overflow-y-scroll p-4 sm:p-5 space-y-3.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden overscroll-contain">
+        <div data-lenis-prevent className="flex-1 overflow-y-scroll p-4 sm:p-5 space-y-3.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden overscroll-contain">
           {cart.length === 0 ? (
             /* Empty State */
             <div className="py-12 sm:py-16 text-center space-y-4 flex flex-col items-center justify-center">
@@ -147,7 +147,7 @@ export function CartDrawer() {
                       <Link
                         href={`/products/${item.productSlug}`}
                         onClick={closeCartDrawer}
-                        className="block text-xs sm:text-sm font-bold text-ink hover:text-primary transition-colors line-clamp-1"
+                        className="block text-xs sm:text-sm font-bold text-ink hover:text-deep-blue transition-colors line-clamp-1"
                       >
                         {item.productTitle}
                       </Link>

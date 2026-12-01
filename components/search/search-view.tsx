@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { motion } from "motion/react"
 import Link from "next/link"
 import { useRouter, useSearchParams, usePathname } from "next/navigation"
 import {
@@ -182,14 +183,12 @@ export function SearchView() {
       {/* Header and Search Input */}
       <div className="space-y-4 max-w-2xl mx-auto text-center">
         <div className="inline-flex items-center gap-2">
-          <span className="w-4 h-0.5 bg-primary rounded-full" />
           <span className="text-xs font-bold tracking-widest text-primary uppercase">
             Global Search
           </span>
-          <span className="w-4 h-0.5 bg-primary rounded-full" />
         </div>
 
-        <h1 className="text-2xl sm:text-3xl md:text-4xl font-extrabold text-ink tracking-tight">
+        <h1 data-motion="textLineReveal" className="text-2xl sm:text-3xl md:text-4xl font-extrabold text-ink tracking-tight">
           Find Any SAP System, Module, or Blueprint
         </h1>
 
@@ -272,10 +271,12 @@ export function SearchView() {
 
       {/* Products Grid */}
       {matchingProducts.length > 0 ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4">
+        <div data-motion="softReveal" className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4">
           {matchingProducts.map((product) => (
-            <div
+            <motion.div
               key={product.id}
+              layout={!prefersReducedMotion}
+              transition={{ duration: prefersReducedMotion ? 0 : 0.2, ease: "easeOut" }}
               data-search-card={product.id}
               className="group flex flex-col justify-between p-4 rounded-2xl bg-white border border-border/80 shadow-2xs hover:shadow-card hover:border-primary/40 transition-all text-left"
             >
@@ -302,7 +303,7 @@ export function SearchView() {
                 </div>
 
                 <Link href={`/products/${product.slug}`}>
-                  <h3 className="text-xs sm:text-sm font-bold text-ink group-hover:text-primary transition-colors line-clamp-1">
+                  <h3 className="text-xs sm:text-sm font-bold text-ink group-hover:text-deep-blue transition-colors line-clamp-1">
                     {product.title}
                   </h3>
                 </Link>
@@ -319,7 +320,7 @@ export function SearchView() {
                 <Button
                   size="sm"
                   variant="outline"
-                  className="w-full text-xs h-8 border-border hover:border-primary/40 hover:text-primary"
+                  className="w-full text-xs h-8 border-border hover:border-primary/40 hover:text-deep-blue"
                   render={<Link href={`/products/${product.slug}`} />}
                 >
                   View Details
@@ -334,7 +335,7 @@ export function SearchView() {
                   <ShoppingCart className="size-3.5" />
                 </Button>
               </div>
-            </div>
+            </motion.div>
           ))}
         </div>
       ) : (

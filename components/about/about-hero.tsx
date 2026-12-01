@@ -9,13 +9,12 @@ export function AboutHero() {
       <Container>
         <div className="max-w-3xl space-y-5 text-left">
           <div className="inline-flex items-center gap-2">
-            <span className="w-5 h-0.5 bg-primary rounded-full" />
             <span className="text-xs font-bold tracking-widest text-primary uppercase">
               About Saraswati Technologies
             </span>
           </div>
 
-          <h1 className="text-3xl sm:text-4xl md:text-5xl font-extrabold text-ink tracking-tight leading-[1.12]">
+          <h1 data-motion="textLineReveal" className="text-3xl sm:text-4xl md:text-5xl font-extrabold text-ink tracking-tight leading-[1.12]">
             Dedicated SAP Infrastructure Engineers Since 2015
           </h1>
 
@@ -24,7 +23,7 @@ export function AboutHero() {
           </p>
 
           {/* Key Facts Pill Grid */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-6 border-t border-border/60 text-xs">
+          <div data-motion="staggerReveal" className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-6 border-t border-border/60 text-xs">
             <div className="p-3 rounded-2xl bg-white border border-border/70 shadow-2xs">
               <span className="text-[11px] font-semibold text-muted-foreground uppercase block">Founded</span>
               <p className="text-lg font-extrabold text-ink mt-0.5">2015</p>

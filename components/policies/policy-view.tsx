@@ -4,6 +4,7 @@ import { PolicyDoc, POLICIES } from "./policy-data"
 import { Container } from "@/components/layout/container"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { PageFeedback } from "@/components/content/page-feedback"
 import {
   FileText,
   ShieldCheck,
@@ -85,7 +86,7 @@ export function PolicyView({ policy }: PolicyViewProps) {
                   Effective: {policy.effectiveDate}
                 </span>
               </div>
-              <h1 className="text-2xl sm:text-3xl md:text-4xl font-extrabold text-ink tracking-tight">
+              <h1 data-motion="contentCrossfade" className="text-2xl sm:text-3xl md:text-4xl font-extrabold text-ink tracking-tight">
                 {policy.title}
               </h1>
               <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
@@ -125,6 +126,9 @@ export function PolicyView({ policy }: PolicyViewProps) {
               </Button>
             </div>
           </article>
+        </div>
+        <div className="mt-8">
+          <PageFeedback question="Was this information helpful?" />
         </div>
       </Container>
     </div>

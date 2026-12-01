@@ -13,7 +13,7 @@ export function ServicesCta() {
             24x7 Basis Escalation Desk
           </span>
 
-          <h2 className="text-2xl sm:text-3xl font-extrabold text-ink tracking-tight">
+          <h2 data-motion="textLineReveal" className="text-2xl sm:text-3xl font-extrabold text-ink tracking-tight">
             Need Expert SAP Infrastructure Support?
           </h2>
 

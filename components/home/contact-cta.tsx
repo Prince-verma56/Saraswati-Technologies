@@ -15,7 +15,7 @@ export function ContactCta() {
   return (
     <section className="w-full py-12 sm:py-16 md:py-20" aria-labelledby="cta-heading">
       <Container>
-        <div className="relative rounded-3xl overflow-hidden border border-border/80 shadow-elevated min-h-[220px] sm:min-h-[240px] lg:min-h-[260px] flex items-center">
+        <div data-motion="mediaReveal" className="relative rounded-3xl overflow-hidden border border-border/80 shadow-elevated min-h-[220px] sm:min-h-[240px] lg:min-h-[260px] flex items-center">
           {/* ── 1. Full-Bleed Panoramic Mountain Background ─────────────────── */}
           <div className="absolute inset-0 z-0 w-full h-full select-none pointer-events-none">
             <Image
@@ -59,6 +59,7 @@ export function ContactCta() {
               </div>
 
               <h2
+                data-motion="textLineReveal"
                 id="cta-heading"
                 className="text-2xl sm:text-3xl md:text-[2rem] lg:text-[2.25rem] font-extrabold text-ink tracking-tight leading-[1.15]"
                 style={{
@@ -82,7 +83,7 @@ export function ContactCta() {
             <div className="flex items-center gap-3 shrink-0">
               <Button
                 size="lg"
-                className="gap-2.5 rounded-full px-8 bg-ink hover:bg-primary text-white text-sm shadow-card h-12 font-bold transition-all duration-300 hover:scale-105 active:scale-95 group"
+                className="motion-sheen gap-2.5 rounded-full px-8 bg-ink hover:bg-primary text-white text-sm shadow-card h-12 font-bold transition-all duration-300 hover:scale-[1.02] active:scale-[0.98] group"
                 render={<Link href="/contact" />}
               >
                 <span>Get a Quote</span>

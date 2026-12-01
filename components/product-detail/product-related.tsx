@@ -62,7 +62,7 @@ export function ProductRelated({ products }: ProductRelatedProps) {
                 />
               </div>
 
-              <h4 className="text-xs font-bold text-ink group-hover:text-primary transition-colors line-clamp-1">
+              <h4 className="text-xs font-bold text-ink group-hover:text-deep-blue transition-colors line-clamp-1">
                 {item.title}
               </h4>
               <p className="text-[11px] text-muted-foreground line-clamp-2 mt-1 leading-snug">

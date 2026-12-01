@@ -65,7 +65,7 @@ export function AccountFavorites() {
         </Button>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+      <div data-motion="staggerReveal" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {favoritedProducts.map((product) => (
           <div
             key={product.id}
@@ -95,7 +95,7 @@ export function AccountFavorites() {
               </div>
 
               <Link href={`/products/${product.slug}`}>
-                <h4 className="text-xs sm:text-sm font-bold text-ink hover:text-primary transition-colors line-clamp-1">
+                <h4 className="text-xs sm:text-sm font-bold text-ink hover:text-deep-blue transition-colors line-clamp-1">
                   {product.title}
                 </h4>
               </Link>

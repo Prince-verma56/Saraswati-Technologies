@@ -40,8 +40,10 @@ export function SiteHeader() {
     <>
       <header
         id="site-header"
+        data-hero-nav
+        data-entry-state={isHome ? "loading" : undefined}
         className={cn(
-          "fixed top-0 inset-x-0 z-40 w-full transition-all duration-300 ease-in-out",
+          "fixed top-0 inset-x-0 z-40 w-full transition-[background-color,border-color,box-shadow,backdrop-filter] duration-300 ease-in-out",
           showBackground
             ? "bg-background/85 backdrop-blur-md border-b border-border/70 shadow-xs"
             : "bg-transparent border-b border-transparent shadow-none"
@@ -49,7 +51,7 @@ export function SiteHeader() {
       >
         <Container fluid className="flex items-center justify-between h-16 sm:h-18 px-4 sm:px-8 md:px-10 lg:px-14 xl:px-16 2xl:px-20 max-w-[1680px] mx-auto">
           {/* Left: Brand Identity */}
-          <div className="flex items-center shrink-0">
+          <div data-hero-nav-brand className="flex items-center shrink-0">
             <SiteBrand />
           </div>
 
@@ -59,7 +61,7 @@ export function SiteHeader() {
           </div>
 
           {/* Right: Actions & Mobile Drawer Trigger */}
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div data-hero-nav-actions className="flex items-center gap-2 sm:gap-3">
             <SiteActions />
             <MobileNavigation />
           </div>

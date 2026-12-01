@@ -1,9 +1,8 @@
 "use client"
 
 import * as React from "react"
-import Lenis from "lenis"
-import gsap from "gsap"
-import { ScrollTrigger } from "gsap/ScrollTrigger"
+import Lenis, { type ScrollToOptions } from "lenis"
+import { gsap, ScrollTrigger } from "@/lib/animation/gsap"
 import { useReducedMotion } from "@/hooks/use-reduced-motion"
 
 interface SmoothScrollProviderProps {
@@ -11,56 +10,105 @@ interface SmoothScrollProviderProps {
   enabled?: boolean
 }
 
-/**
- * Global smooth-scroll and animation synchronization provider.
- * Integrates Lenis with GSAP ScrollTrigger ticker without competing animation loops.
- * Respects `prefers-reduced-motion` and disables smooth scrolling automatically if detected.
- */
+interface SmoothScrollContextValue {
+  scrollTo: (target: number | string | Element, options?: ScrollToOptions) => void
+}
+
+const SmoothScrollContext = React.createContext<SmoothScrollContextValue | null>(null)
+
+/** One app-level Lenis instance synchronized to GSAP's single ticker. */
 export function SmoothScrollProvider({
   children,
   enabled = true,
 }: SmoothScrollProviderProps) {
   const prefersReducedMotion = useReducedMotion()
+  const lenisRef = React.useRef<Lenis | null>(null)
 
   React.useEffect(() => {
-    // If reduced motion is requested or smooth scroll is disabled, do not instantiate Lenis
-    if (!enabled || prefersReducedMotion) {
-      return
-    }
-
-    if (typeof window === "undefined") {
-      return
-    }
-
-    // Register GSAP ScrollTrigger plugin
-    gsap.registerPlugin(ScrollTrigger)
+    if (!enabled || prefersReducedMotion) return
 
     const lenis = new Lenis({
-      duration: 1.1,
-      easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
-      orientation: "vertical",
-      gestureOrientation: "vertical",
+      // A slightly lower interpolation gives wheel input a calmer, more even settle.
+      lerp: 0.085,
       smoothWheel: true,
-      touchMultiplier: 1.5,
+      syncTouch: false,
+      touchMultiplier: 1,
+      wheelMultiplier: 0.9,
+      anchors: false,
+      autoRaf: false,
+      allowNestedScroll: false,
+      prevent: (node) => node.closest("[data-lenis-prevent]") !== null,
+      stopInertiaOnNavigate: true,
+      respectReducedMotion: true,
     })
 
-    // Synchronize Lenis scroll events with GSAP ScrollTrigger
+    lenisRef.current = lenis
     lenis.on("scroll", ScrollTrigger.update)
 
-    // Add Lenis update to GSAP ticker so they share a single requestAnimationFrame loop
-    const tickerCallback = (time: number) => {
-      lenis.raf(time * 1000)
+    const syncPreloaderScrollState = () => {
+      if (document.documentElement.dataset.sitePreloaderActive === "true") {
+        lenis.stop()
+      } else {
+        lenis.start()
+      }
     }
+    const preloaderObserver = new MutationObserver(syncPreloaderScrollState)
+    preloaderObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-site-preloader-active"],
+    })
+    syncPreloaderScrollState()
 
+    const tickerCallback = (time: number) => lenis.raf(time * 1000)
     gsap.ticker.add(tickerCallback)
-    gsap.ticker.lagSmoothing(0)
 
     return () => {
+      preloaderObserver.disconnect()
       gsap.ticker.remove(tickerCallback)
+      lenis.off("scroll", ScrollTrigger.update)
       lenis.destroy()
-      ScrollTrigger.getAll().forEach((trigger) => trigger.kill())
+      if (lenisRef.current === lenis) lenisRef.current = null
     }
   }, [enabled, prefersReducedMotion])
 
-  return <>{children}</>
+  const scrollTo = React.useCallback(
+    (target: number | string | Element, options: ScrollToOptions = {}) => {
+      const lenis = lenisRef.current
+      if (lenis) {
+        lenis.scrollTo(target, options)
+        return
+      }
+
+      if (typeof window === "undefined") return
+      const offset = options.offset ?? 0
+      const element = typeof target === "string"
+        ? document.querySelector<HTMLElement>(target)
+        : typeof target === "number"
+          ? null
+          : target
+      const top = typeof target === "number"
+        ? target + offset
+        : element
+          ? element.getBoundingClientRect().top + window.scrollY + offset
+          : 0
+      window.scrollTo({ top: Number.isFinite(top) ? Math.max(0, top) : 0, behavior: "auto" })
+    },
+    []
+  )
+
+  const value = React.useMemo(() => ({ scrollTo }), [scrollTo])
+
+  return (
+    <SmoothScrollContext.Provider value={value}>
+      {children}
+    </SmoothScrollContext.Provider>
+  )
+}
+
+export function useSmoothScroll() {
+  const context = React.useContext(SmoothScrollContext)
+  if (!context) {
+    throw new Error("useSmoothScroll must be used within SmoothScrollProvider")
+  }
+  return context
 }

@@ -108,12 +108,12 @@ export function FeaturedSolutions() {
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
           <div>
             <div className="inline-flex items-center gap-2 mb-2">
-              <span className="w-4 h-0.5 bg-primary/70 rounded-full" />
               <span className="text-xs font-bold tracking-widest text-primary uppercase">
                 Our Solutions
               </span>
             </div>
             <h2
+              data-motion="textLineReveal"
               id="solutions-heading"
               className="text-2xl sm:text-3xl md:text-4xl font-bold text-ink tracking-tight"
             >
@@ -124,7 +124,7 @@ export function FeaturedSolutions() {
           <Button
             variant="outline"
             size="sm"
-            className="self-start sm:self-auto gap-1.5 rounded-full border-border bg-white text-xs font-semibold hover:border-primary/40 hover:text-primary shrink-0"
+            className="self-start sm:self-auto gap-1.5 rounded-full border-border bg-white text-xs font-semibold hover:border-primary/40 hover:text-deep-blue shrink-0"
             render={<Link href="/products" />}
           >
             <span>View All Products</span>
@@ -132,15 +132,18 @@ export function FeaturedSolutions() {
           </Button>
         </div>
 
-        {/* 5-Card Responsive Solutions Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+        {/* 5-Card Responsive Solutions Grid (horizontal snap scroll on mobile/tablet, 5-col grid on desktop) */}
+        <div
+          data-motion="staggerReveal"
+          className="flex lg:grid lg:grid-cols-5 overflow-x-auto lg:overflow-visible snap-x snap-mandatory gap-4 pb-2 -mx-4 px-4 sm:-mx-8 sm:px-8 md:-mx-10 md:px-10 lg:mx-0 lg:px-0 lg:pb-0 no-scrollbar"
+        >
           {FEATURED_SOLUTIONS.map((sol) => (
             <div
               key={sol.id}
               data-solution-card={sol.id}
               className={cn(
-                "group relative flex flex-col justify-between p-5 rounded-2xl transition-all duration-200 outline-none select-none",
-                "hover:-translate-y-1 hover:shadow-card",
+                "motion-sheen group relative flex flex-col justify-between p-5 rounded-2xl transition-[border-color,box-shadow] duration-200 outline-none select-none w-[78vw] max-w-[290px] sm:w-[270px] lg:w-auto shrink-0 snap-start",
+                "hover:shadow-card",
                 sol.isHighlighted
                   ? "bg-gradient-to-br from-[#0c1c50] via-[#1447ba] to-[#5a39e8] text-white shadow-card"
                   : "bg-white border border-border/80 shadow-xs hover:border-primary/40"
@@ -168,7 +171,7 @@ export function FeaturedSolutions() {
                       "text-base font-bold tracking-tight hover:underline",
                       sol.isHighlighted
                         ? "text-white"
-                        : "text-ink group-hover:text-primary transition-colors"
+                        : "text-ink group-hover:text-deep-blue transition-colors"
                     )}
                   >
                     {sol.title}
@@ -192,7 +195,7 @@ export function FeaturedSolutions() {
                     "text-xs font-semibold inline-flex items-center gap-1 transition-colors",
                     sol.isHighlighted
                       ? "text-white/90 hover:text-white"
-                      : "text-muted-foreground hover:text-primary"
+                      : "text-muted-foreground hover:text-deep-blue"
                   )}
                 >
                   <span>Explore</span>

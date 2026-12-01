@@ -37,13 +37,12 @@ export function AboutStory() {
           {/* Left Text */}
           <div className="lg:col-span-6 space-y-4 text-left">
             <div className="inline-flex items-center gap-2">
-              <span className="w-4 h-0.5 bg-primary/70 rounded-full" />
               <span className="text-xs font-bold tracking-widest text-primary uppercase">
                 Our Genesis & Mission
               </span>
             </div>
 
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-ink tracking-tight">
+            <h2 data-motion="textLineReveal" className="text-2xl sm:text-3xl font-extrabold text-ink tracking-tight">
               Bridging the Gap Between Complex SAP Architecture and Reliable Infrastructure
             </h2>
 
@@ -57,7 +56,7 @@ export function AboutStory() {
           </div>
 
           {/* Right Core Principles Grid */}
-          <div className="lg:col-span-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div data-motion="staggerReveal" className="lg:col-span-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
             {PRINCIPLES.map((principle, idx) => {
               const Icon = principle.icon
               return (

@@ -10,13 +10,12 @@ export function ReviewsHero() {
       <Container>
         <div className="max-w-3xl space-y-5 text-left">
           <div className="inline-flex items-center gap-2">
-            <span className="w-5 h-0.5 bg-primary rounded-full" />
             <span className="text-xs font-bold tracking-widest text-primary uppercase">
               Client Testimonials & Feedback
             </span>
           </div>
 
-          <h1 className="text-3xl sm:text-4xl md:text-5xl font-extrabold text-ink tracking-tight leading-[1.12]">
+          <h1 data-motion="textLineReveal" className="text-3xl sm:text-4xl md:text-5xl font-extrabold text-ink tracking-tight leading-[1.12]">
             Trusted by Enterprise Leaders Worldwide
           </h1>
 

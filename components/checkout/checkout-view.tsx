@@ -168,7 +168,6 @@ export function CheckoutView() {
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border/80 pb-4">
           <div>
             <div className="inline-flex items-center gap-2">
-              <span className="w-4 h-0.5 bg-primary rounded-full" />
               <span className="text-xs font-bold tracking-widest text-primary uppercase">
                 Checkout & Provisioning Scoping
               </span>
@@ -229,7 +228,7 @@ export function CheckoutView() {
       {step === 1 && (
         <form
           onSubmit={handleProceedToStep2}
-          className="p-6 sm:p-8 rounded-3xl bg-white border border-border/80 shadow-xs space-y-5"
+          className="animate-in fade-in slide-in-from-right-2 duration-200 p-6 sm:p-8 rounded-3xl bg-white border border-border/80 shadow-xs space-y-5"
         >
           <div className="border-b border-border/60 pb-3">
             <h3 className="text-base font-bold text-ink">
@@ -331,7 +330,7 @@ export function CheckoutView() {
       {step === 2 && (
         <form
           onSubmit={handleProceedToStep3}
-          className="p-6 sm:p-8 rounded-3xl bg-white border border-border/80 shadow-xs space-y-5"
+          className="animate-in fade-in slide-in-from-right-2 duration-200 p-6 sm:p-8 rounded-3xl bg-white border border-border/80 shadow-xs space-y-5"
         >
           <div className="border-b border-border/60 pb-3">
             <h3 className="text-base font-bold text-ink">
@@ -438,7 +437,7 @@ export function CheckoutView() {
 
       {/* Step 3: Review & Terms Confirmation */}
       {step === 3 && (
-        <div className="p-6 sm:p-8 rounded-3xl bg-white border border-border/80 shadow-xs space-y-6">
+        <div className="animate-in fade-in slide-in-from-right-2 duration-200 p-6 sm:p-8 rounded-3xl bg-white border border-border/80 shadow-xs space-y-6">
           <div className="border-b border-border/60 pb-3">
             <h3 className="text-base font-bold text-ink">
               Step 3: Review Requisition & Compliance Terms

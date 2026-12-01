@@ -184,7 +184,7 @@ export function SiteFooter() {
         {/* ── 2. Top Footer Composition (5 Columns) ────────────────────────── */}
         <div className="relative z-10 pt-8 sm:pt-10 pb-8 sm:pb-10">
           <Container>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-8 lg:gap-6 xl:gap-10">
+            <div data-motion="staggerReveal" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-8 lg:gap-6 xl:gap-10">
               {/* ── Column 1: Brand Identity & Verified Contact Details ─────── */}
               <div className="lg:col-span-4 space-y-4 text-left">
                 {/* Brand Logo & Typographic Lockup */}
@@ -210,7 +210,7 @@ export function SiteFooter() {
                   </div>
 
                   <div className="flex flex-col">
-                    <span className="text-[16px] font-bold text-ink tracking-tight leading-none group-hover:text-primary transition-colors">
+                    <span className="text-[16px] font-bold text-ink tracking-tight leading-none group-hover:text-deep-blue transition-colors">
                       Saraswati Technologies
                     </span>
                     <span className="text-[11px] font-medium text-muted-foreground tracking-tight leading-tight mt-0.5">
@@ -237,7 +237,7 @@ export function SiteFooter() {
                   <div className="flex items-center gap-2.5 text-body">
                     <Clock className="size-3.5 text-primary shrink-0" />
                     <span className="inline-flex items-center gap-1.5 font-medium text-ink">
-                      <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse inline-block" />
+                      <span className="size-1.5 rounded-full bg-emerald-500 inline-block" />
                       {COMPANY_CONTACT_DETAILS.timings}
                     </span>
                   </div>
@@ -250,7 +250,7 @@ export function SiteFooter() {
                         <React.Fragment key={phone}>
                           <a
                             href={`tel:${phone.replace(/[^+\d]/g, "")}`}
-                            className="hover:text-primary transition-colors"
+                            className="hover:text-deep-blue transition-colors"
                           >
                             {phone}
                           </a>
@@ -283,7 +283,7 @@ export function SiteFooter() {
                     <li key={link.title}>
                       <Link
                         href={link.href}
-                        className="text-muted-foreground hover:text-primary transition-colors duration-200 inline-block py-0.5"
+                        className="text-muted-foreground hover:text-deep-blue transition-colors duration-200 inline-block py-0.5"
                       >
                         {link.title}
                       </Link>
@@ -302,7 +302,7 @@ export function SiteFooter() {
                     <li key={link.title}>
                       <Link
                         href={link.href}
-                        className="text-muted-foreground hover:text-primary transition-colors duration-200 inline-block py-0.5"
+                        className="text-muted-foreground hover:text-deep-blue transition-colors duration-200 inline-block py-0.5"
                       >
                         {link.title}
                       </Link>
@@ -321,7 +321,7 @@ export function SiteFooter() {
                     <li key={link.title}>
                       <Link
                         href={link.href}
-                        className="text-muted-foreground hover:text-primary transition-colors duration-200 inline-block py-0.5"
+                        className="text-muted-foreground hover:text-deep-blue transition-colors duration-200 inline-block py-0.5"
                       >
                         {link.title}
                       </Link>
@@ -346,7 +346,7 @@ export function SiteFooter() {
                     href={WHATSAPP_DEEP_LINK}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="group inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-white border border-border/90 text-ink hover:text-primary hover:border-primary/50 hover:bg-surface-soft shadow-xs text-xs font-semibold transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                    className="group inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-white border border-border/90 text-ink hover:text-deep-blue hover:border-primary/50 hover:bg-surface-soft shadow-xs text-xs font-semibold transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] outline-none focus-visible:ring-2 focus-visible:ring-primary"
                     aria-label="Chat with our engineering team on WhatsApp"
                   >
                     <WhatsAppIcon className="size-4 text-[#25D366] transition-transform group-hover:scale-110" />
@@ -363,7 +363,7 @@ export function SiteFooter() {
                         href={href}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="size-8 rounded-full border border-border/80 bg-white hover:bg-surface-soft hover:border-primary/40 text-muted-foreground hover:text-primary flex items-center justify-center transition-all duration-200 hover:scale-105 shadow-2xs outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                        className="size-8 rounded-full border border-border/80 bg-white hover:bg-surface-soft hover:border-primary/40 text-muted-foreground hover:text-deep-blue flex items-center justify-center transition-all duration-200 hover:scale-105 shadow-2xs outline-none focus-visible:ring-2 focus-visible:ring-primary"
                         aria-label={ariaLabel}
                       >
                         <Icon className="size-3.5" />
@@ -388,6 +388,7 @@ export function SiteFooter() {
         >
           <div className="relative z-10 flex flex-col items-center justify-center px-4 pointer-events-none select-none">
             <div
+              data-motion="mediaReveal"
               className="w-full text-center font-black tracking-[-0.035em] uppercase leading-none text-[8.5vw] sm:text-[8vw] lg:text-[7.5vw] xl:text-[7vw] bg-gradient-to-b from-[#111A3A]/25 via-[#176BFF]/18 to-[#111A3A]/[0.05] bg-clip-text text-transparent pointer-events-none select-none drop-shadow-[0_1px_1px_rgba(255,255,255,0.85)]"
               style={{
                 fontFamily: "var(--font-sans), system-ui, sans-serif",
@@ -460,17 +461,17 @@ export function SiteFooter() {
                     ♥
                   </span>
                   <span>by</span>
-                  <span className="font-bold text-ink group-hover:text-primary transition-colors underline decoration-border underline-offset-4 group-hover:decoration-primary">
+                  <span className="font-bold text-ink group-hover:text-deep-blue transition-colors underline decoration-border underline-offset-4 group-hover:decoration-primary">
                     THE ANGAAR LABS
                   </span>
-                  <ExternalLink className="size-2.5 text-muted-foreground group-hover:text-primary transition-colors ml-0.5" />
+                  <ExternalLink className="size-2.5 text-muted-foreground group-hover:text-deep-blue transition-colors ml-0.5" />
                 </a>
 
                 {/* Back to Top Circular Button */}
                 <button
                   type="button"
                   onClick={handleScrollToTop}
-                  className="size-7 rounded-full border border-border/80 bg-white hover:bg-surface-soft hover:border-primary/40 text-muted-foreground hover:text-primary flex items-center justify-center transition-all duration-200 hover:-translate-y-0.5 outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer shrink-0 shadow-2xs"
+                  className="size-7 rounded-full border border-border/80 bg-white hover:bg-surface-soft hover:border-primary/40 text-muted-foreground hover:text-deep-blue flex items-center justify-center transition-all duration-200 hover:-translate-y-0.5 outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer shrink-0 shadow-2xs"
                   aria-label="Back to top of page"
                   title="Back to top"
                 >

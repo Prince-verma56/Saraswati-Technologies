@@ -98,11 +98,11 @@ export function ReviewsGrid() {
   return (
     <section className="py-16 sm:py-20 bg-background">
       <Container>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div data-motion="staggerReveal" className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {TESTIMONIALS.map((t) => (
             <div
               key={t.id}
-              className="p-6 sm:p-8 rounded-3xl bg-white border border-border/80 shadow-2xs hover:shadow-card hover:border-primary/40 transition-all flex flex-col justify-between text-left space-y-6"
+              className="p-6 sm:p-8 rounded-3xl bg-white border border-border/80 shadow-2xs hover:shadow-card hover:border-primary/40 transition-[border-color,box-shadow] flex flex-col justify-between text-left space-y-6"
             >
               <div className="space-y-4">
                 <div className="flex items-center justify-between">

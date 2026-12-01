@@ -3,6 +3,7 @@ import { ServicesHero } from "@/components/services/services-hero"
 import { ServicesList } from "@/components/services/services-list"
 import { ServicesScopeCallout } from "@/components/services/services-scope-callout"
 import { ServicesCta } from "@/components/services/services-cta"
+import { PageFeedback } from "@/components/content/page-feedback"
 
 export const metadata: Metadata = {
   title: "SAP Managed Services & Technical Basis Support | 24x7 NOC",
@@ -16,6 +17,7 @@ export default function ServicesPage() {
       <ServicesHero />
       <ServicesList />
       <ServicesScopeCallout />
+      <PageFeedback question="Was this services overview useful?" />
       <ServicesCta />
     </div>
   )

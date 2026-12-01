@@ -35,7 +35,7 @@ export function SiteBrand({ className, onClick }: SiteBrandProps) {
 
       {/* Brand Typographic Identity */}
       <div className="flex flex-col text-left">
-        <span className="text-[15px] sm:text-[16px] font-bold text-ink tracking-tight leading-none group-hover:text-primary transition-colors">
+        <span className="text-[15px] sm:text-[16px] font-bold text-ink tracking-tight leading-none group-hover:text-deep-blue transition-colors">
           Saraswati Technologies
         </span>
         <span className="text-[10px] sm:text-[11px] font-medium text-muted-foreground tracking-tight leading-tight mt-0.5">

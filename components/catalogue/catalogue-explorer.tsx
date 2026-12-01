@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { AnimatePresence, LayoutGroup, motion } from "motion/react"
 import Link from "next/link"
 import { useRouter, useSearchParams, usePathname } from "next/navigation"
 import { Container } from "@/components/layout/container"
@@ -32,6 +33,7 @@ import { useReducedMotion } from "@/hooks/use-reduced-motion"
 import {
   Search,
   Filter,
+  ChevronDown,
   RotateCcw,
   ShoppingCart,
   ChevronLeft,
@@ -69,6 +71,7 @@ export function CatalogueExplorer({
   const searchParams = useSearchParams()
   const { addToCart, openCartDrawer, setLastAddedLineId } = useCommerce()
   const prefersReducedMotion = useReducedMotion()
+  const searchInputRef = React.useRef<HTMLInputElement>(null)
 
   // Read URL search params
   const urlQuery = searchParams.get("q") || ""
@@ -164,7 +167,10 @@ export function CatalogueExplorer({
 
   const handlePageChange = (newPage: number) => {
     updateUrl({ page: newPage })
-    window.scrollTo({ top: 300, behavior: "smooth" })
+  }
+
+  const focusSearch = () => {
+    requestAnimationFrame(() => searchInputRef.current?.focus({ preventScroll: true }))
   }
 
   const handleQuickAdd = (
@@ -251,35 +257,37 @@ export function CatalogueExplorer({
   return (
     <div className="w-full pb-20">
       {/* 1. Header / Page Hero Introduction */}
-      <section className="pt-10 pb-12 sm:pt-14 sm:pb-16 bg-gradient-to-b from-surface-soft/80 to-background border-b border-border/70">
+      <section className="border-b border-border/70 bg-surface-soft/35 py-10 sm:py-14 lg:py-16">
         <Container>
-          <div className="max-w-3xl space-y-4 text-left">
-            <div className="inline-flex items-center gap-2">
-              <span className="w-4 h-0.5 bg-primary/70 rounded-full" />
-              <span className="text-xs font-bold tracking-widest text-primary uppercase">
-                SAP Product Catalogue
-              </span>
+          <div className="grid gap-8 lg:grid-cols-12 lg:items-end lg:gap-12">
+            <div className="lg:col-span-7">
+              <div className="mb-5 flex items-center gap-3">
+                <span className="size-2 rounded-sm bg-primary" aria-hidden="true" />
+                <span className="text-xs font-bold tracking-widest text-primary uppercase">
+                  SAP Product Catalogue
+                </span>
+              </div>
+
+              <h1 data-motion="textLineReveal" className="max-w-[18ch] text-[clamp(3.2rem,6.5vw,6.4rem)] font-semibold leading-[0.94] tracking-[-0.055em] text-ink">
+                {title}
+              </h1>
             </div>
 
-            <h1 className="text-3xl sm:text-4xl md:text-5xl font-extrabold text-ink tracking-tight leading-tight">
-              {title}
-            </h1>
-
-            <p className="text-sm sm:text-base text-body leading-relaxed max-w-2xl">
-              {subtitle}
-            </p>
-
-            {/* Prominent Search Bar */}
-            <div className="pt-3 max-w-xl">
+            <div data-motion="softReveal" className="max-w-xl border-l-2 border-primary/25 pl-4 lg:col-span-5 lg:justify-self-end">
+              <p className="text-sm leading-relaxed text-body sm:text-base">
+                {subtitle}
+              </p>
               <div className="relative">
                 <Input
+                  ref={searchInputRef}
+                  aria-label="Search SAP product catalogue"
                   type="text"
                   placeholder="Search 50+ SAP systems by name, module acronym, or description..."
                   value={searchQuery}
                   onChange={handleSearchChange}
-                  className="h-12 pl-4 pr-12 rounded-full border-border bg-white text-xs sm:text-sm placeholder:text-muted-foreground shadow-xs focus-visible:ring-primary"
+                  className="mt-5 h-12 rounded-xl border-border bg-white pl-4 pr-12 text-xs shadow-xs placeholder:text-muted-foreground focus-visible:ring-primary sm:text-sm"
                 />
-                <div className="absolute right-1.5 top-1.5 size-9 rounded-full bg-primary flex items-center justify-center text-white pointer-events-none">
+                <div className="pointer-events-none absolute right-1.5 top-[1.375rem] flex size-9 items-center justify-center rounded-lg bg-primary text-white">
                   <Search className="size-4" />
                 </div>
               </div>
@@ -325,7 +333,7 @@ export function CatalogueExplorer({
         {/* Layout: Sidebar Filters + Products Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           {/* Desktop Filter Sidebar */}
-          <aside className="hidden lg:block lg:col-span-3 p-5 rounded-2xl bg-white border border-border shadow-xs space-y-6 sticky top-24">
+          <aside className="sticky top-24 hidden space-y-5 rounded-2xl border border-border bg-white p-5 shadow-xs lg:col-span-3 lg:block">
             <div className="flex items-center justify-between pb-3 border-b border-border">
               <div className="flex items-center gap-2 text-xs font-bold text-ink uppercase tracking-wider">
                 <Filter className="size-3.5 text-primary" />
@@ -342,56 +350,40 @@ export function CatalogueExplorer({
               )}
             </div>
 
-            {/* Deployment Filter */}
-            <div className="space-y-3">
-              <h4 className="text-xs font-bold text-ink">Deployment Architecture</h4>
-              {CATALOGUE_DEPLOYMENTS.map((dep) => (
-                <div key={dep} className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <Checkbox
-                      id={`cat-dep-${dep}`}
-                      checked={selectedDeployments.includes(dep)}
-                      onCheckedChange={() => handleToggleDeployment(dep)}
-                    />
-                    <label
-                      htmlFor={`cat-dep-${dep}`}
-                      className="text-xs text-body cursor-pointer select-none"
-                    >
-                      {dep === "Cloud"
-                        ? "SAP Cloud Server"
-                        : dep === "On-Premises"
-                        ? "SAP On-Premises Server"
-                        : "Hybrid Deployment"}
-                    </label>
+            <details open className="group/filter">
+              <summary className="cursor-pointer list-none border-b border-border/60 pb-3 text-xs font-bold text-ink focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary [&::-webkit-details-marker]:hidden">
+                <span className="flex items-center justify-between gap-2">
+                  <span>Deployment Architecture</span>
+                  <ChevronDown className="size-3.5 text-primary transition-transform duration-200 group-open/filter:rotate-180" aria-hidden="true" />
+                </span>
+              </summary>
+              <div className="space-y-3 pt-3">
+                {CATALOGUE_DEPLOYMENTS.map((dep) => (
+                  <div key={dep} className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2">
+                      <Checkbox
+                        id={`cat-dep-${dep}`}
+                        checked={selectedDeployments.includes(dep)}
+                        onCheckedChange={() => handleToggleDeployment(dep)}
+                      />
+                      <label
+                        htmlFor={`cat-dep-${dep}`}
+                        className="cursor-pointer select-none text-xs text-body"
+                      >
+                        {dep === "Cloud"
+                          ? "SAP Cloud Server"
+                          : dep === "On-Premises"
+                            ? "SAP On-Premises Server"
+                            : "Hybrid Deployment"}
+                      </label>
+                    </div>
+                    <span className="text-[11px] tabular-nums text-muted-foreground">
+                      ({queryResult.counts.deployments[dep] || 0})
+                    </span>
                   </div>
-                  <span className="text-[11px] font-mono text-muted-foreground">
-                    ({queryResult.counts.deployments[dep] || 0})
-                  </span>
-                </div>
-              ))}
-            </div>
-
-            {/* Category Quick Filter */}
-            <div className="space-y-3 pt-4 border-t border-border">
-              <h4 className="text-xs font-bold text-ink">Solution Family</h4>
-              {CATALOGUE_CATEGORIES.filter((c) => c !== "All").map((c) => (
-                <button
-                  key={c}
-                  onClick={() => handleCategorySelect(c)}
-                  className={cn(
-                    "flex items-center justify-between w-full text-xs text-left py-1 transition-colors select-none",
-                    selectedCategory === c
-                      ? "text-primary font-bold"
-                      : "text-body hover:text-ink"
-                  )}
-                >
-                  <span>{c}</span>
-                  <span className="text-[10px] text-muted-foreground font-mono">
-                    ({queryResult.counts.categories[c] || 0})
-                  </span>
-                </button>
-              ))}
-            </div>
+                ))}
+              </div>
+            </details>
 
             {/* Service & Pricing Assurance Notice */}
             <div className="p-3.5 rounded-xl bg-surface-soft border border-border text-[11px] text-muted-foreground space-y-1.5">
@@ -409,7 +401,7 @@ export function CatalogueExplorer({
           <div className="lg:col-span-9 space-y-5">
             {/* Top Toolbar: Count, Mobile Filters, and Sorting */}
             <div className="flex flex-wrap items-center justify-between gap-4 p-3 rounded-xl bg-white border border-border shadow-2xs">
-              <div className="flex items-center gap-2">
+              <div className="flex min-w-0 items-center gap-2">
                 {/* Mobile Filter Sheet Trigger */}
                 <Sheet open={mobileFilterOpen} onOpenChange={setMobileFilterOpen}>
                   <SheetTrigger
@@ -425,11 +417,11 @@ export function CatalogueExplorer({
                     )}
                   </SheetTrigger>
 
-                  <SheetContent side="right" className="w-[300px] p-6 space-y-6">
+                  <SheetContent side="right" data-lenis-prevent className="w-[300px] space-y-6 overflow-y-auto p-6">
                     <SheetHeader>
                       <SheetTitle className="text-base text-ink">Catalogue Filters</SheetTitle>
                       <SheetDescription className="text-xs text-muted-foreground">
-                        Filter SAP platforms by deployment model and solution family.
+                        Filter by the deployment types available in the catalogue.
                       </SheetDescription>
                     </SheetHeader>
 
@@ -475,19 +467,27 @@ export function CatalogueExplorer({
                   </SheetContent>
                 </Sheet>
 
-                <span className="text-xs text-muted-foreground">
+                <span className="truncate text-xs text-muted-foreground">
                   Showing{" "}
-                  <strong className="text-ink font-semibold">
-                    {queryResult.products.length > 0
-                      ? (queryResult.currentPage - 1) * queryResult.pageSize + 1
-                      : 0}
-                    –
-                    {Math.min(
-                      queryResult.currentPage * queryResult.pageSize,
-                      queryResult.totalMatches
-                    )}
-                  </strong>{" "}
-                  of {queryResult.totalMatches} verified SAP environments
+                  <AnimatePresence initial={false} mode="wait">
+                    <motion.strong
+                      key={`${queryResult.currentPage}-${queryResult.totalMatches}`}
+                      initial={prefersReducedMotion ? false : { opacity: 0, y: 3 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -3 }}
+                      transition={{ duration: prefersReducedMotion ? 0 : 0.18 }}
+                      className="inline-block font-semibold text-ink"
+                    >
+                      {queryResult.products.length > 0
+                        ? (queryResult.currentPage - 1) * queryResult.pageSize + 1
+                        : 0}
+                      –
+                      {Math.min(
+                        queryResult.currentPage * queryResult.pageSize,
+                        queryResult.totalMatches
+                      )} of {queryResult.totalMatches} verified SAP environments
+                    </motion.strong>
+                  </AnimatePresence>
                 </span>
               </div>
 
@@ -513,63 +513,137 @@ export function CatalogueExplorer({
             </div>
 
             {/* Active Filter Chips */}
-            {isFilterActive && (
-              <div className="flex flex-wrap items-center gap-2">
+            <AnimatePresence initial={false}>
+              {isFilterActive && (
+                <motion.div
+                  key="active-filter-chips"
+                  initial={prefersReducedMotion ? false : { opacity: 0, y: 4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -4 }}
+                  transition={{ duration: prefersReducedMotion ? 0 : 0.18 }}
+                  className="flex flex-wrap items-center gap-2"
+                >
                 <span className="text-xs text-muted-foreground">Active filters:</span>
+                <LayoutGroup id="catalogue-active-filters">
+                  <AnimatePresence initial={false}>
                 {searchQuery && (
-                  <Badge variant="secondary" className="gap-1 text-xs">
-                    Search: &ldquo;{searchQuery}&rdquo;
-                    <button
-                      onClick={() => {
+                  <motion.span
+                    layout={!prefersReducedMotion}
+                    key="filter-search"
+                    initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.97 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={prefersReducedMotion ? undefined : { opacity: 0, scale: 0.97 }}
+                    transition={{ duration: prefersReducedMotion ? 0 : 0.16 }}
+                    className="inline-flex"
+                  >
+                    <Badge variant="secondary" className="gap-1 text-xs">
+                      Search: &ldquo;{searchQuery}&rdquo;
+                      <button
+                        type="button"
+                        aria-label="Remove search filter"
+                        onClick={() => {
                         setSearchQuery("")
                         updateUrl({ q: "" })
-                      }}
-                      className="ml-1 hover:text-destructive"
-                    >
-                      ×
-                    </button>
-                  </Badge>
+                          focusSearch()
+                        }}
+                        className="ml-1 rounded-sm hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                      >
+                        ×
+                      </button>
+                    </Badge>
+                  </motion.span>
                 )}
                 {selectedCategory !== "All" && (
-                  <Badge variant="secondary" className="gap-1 text-xs">
-                    Category: {selectedCategory}
-                    <button
-                      onClick={() => handleCategorySelect("All")}
-                      className="ml-1 hover:text-destructive"
-                    >
-                      ×
-                    </button>
-                  </Badge>
+                  <motion.span
+                    layout={!prefersReducedMotion}
+                    key="filter-category"
+                    initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.97 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={prefersReducedMotion ? undefined : { opacity: 0, scale: 0.97 }}
+                    transition={{ duration: prefersReducedMotion ? 0 : 0.16 }}
+                    className="inline-flex"
+                  >
+                    <Badge variant="secondary" className="gap-1 text-xs">
+                      Category: {selectedCategory}
+                      <button
+                        type="button"
+                        aria-label={`Remove ${selectedCategory} category filter`}
+                        onClick={() => {
+                          handleCategorySelect("All")
+                          focusSearch()
+                        }}
+                        className="ml-1 rounded-sm hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                      >
+                        ×
+                      </button>
+                    </Badge>
+                  </motion.span>
                 )}
                 {selectedDeployments.map((d) => (
-                  <Badge key={d} variant="secondary" className="gap-1 text-xs">
-                    {d}
-                    <button
-                      onClick={() => handleToggleDeployment(d)}
-                      className="ml-1 hover:text-destructive"
-                    >
-                      ×
-                    </button>
-                  </Badge>
+                  <motion.span
+                    layout={!prefersReducedMotion}
+                    key={`filter-deployment-${d}`}
+                    initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.97 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={prefersReducedMotion ? undefined : { opacity: 0, scale: 0.97 }}
+                    transition={{ duration: prefersReducedMotion ? 0 : 0.16 }}
+                    className="inline-flex"
+                  >
+                    <Badge variant="secondary" className="gap-1 text-xs">
+                      {d}
+                      <button
+                        type="button"
+                        aria-label={`Remove ${d} deployment filter`}
+                        onClick={() => {
+                          handleToggleDeployment(d)
+                          focusSearch()
+                        }}
+                        className="ml-1 rounded-sm hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                      >
+                        ×
+                      </button>
+                    </Badge>
+                  </motion.span>
                 ))}
+                  </AnimatePresence>
+                </LayoutGroup>
                 <button
-                  onClick={handleResetFilters}
-                  className="text-xs text-primary font-semibold hover:underline ml-2"
+                  type="button"
+                  onClick={() => {
+                    handleResetFilters()
+                    focusSearch()
+                  }}
+                  className="ml-2 text-xs font-semibold text-primary hover:underline"
                 >
                   Clear all
                 </button>
-              </div>
-            )}
+                </motion.div>
+              )}
+            </AnimatePresence>
 
-            {/* Product Cards Grid (3-4 columns) */}
-            {queryResult.products.length > 0 ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4">
-                {queryResult.products.map((product) => (
-                  <div
-                    key={product.id}
-                    data-product-card={product.id}
-                    className="group relative flex flex-col justify-between p-4 rounded-xl bg-white border border-border/80 shadow-2xs hover:shadow-card hover:border-primary/40 transition-all"
-                  >
+            {/* Product cards animate presence and position without fading the whole grid. */}
+            <LayoutGroup id="catalogue-products">
+              <div
+                id="catalogue-results"
+                className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4"
+              >
+                <AnimatePresence initial={false} mode="popLayout">
+                  {queryResult.products.length > 0 ? queryResult.products.map((product) => (
+                    <motion.article
+                      key={product.slug}
+                      layout={!prefersReducedMotion}
+                      initial={prefersReducedMotion ? false : { opacity: 1, y: 7, scale: 1 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={prefersReducedMotion ? undefined : { opacity: 0.72, y: -4, scale: 1 }}
+                      transition={{
+                        layout: { duration: prefersReducedMotion ? 0 : 0.32, ease: [0.22, 1, 0.36, 1] },
+                        opacity: { duration: prefersReducedMotion ? 0 : 0.2 },
+                        y: { duration: prefersReducedMotion ? 0 : 0.3, ease: [0.22, 1, 0.36, 1] },
+                        scale: { duration: prefersReducedMotion ? 0 : 0.3, ease: [0.22, 1, 0.36, 1] },
+                      }}
+                      data-product-card={product.id}
+                      className="group relative flex flex-col justify-between rounded-xl border border-border/80 bg-white p-4 shadow-2xs transition-[border-color,box-shadow] hover:border-primary/40 hover:shadow-card"
+                    >
                     <div>
                       {/* Top Bar: SAP Badge + Deployment Type */}
                       <div className="flex items-center justify-between mb-3">
@@ -584,6 +658,7 @@ export function CatalogueExplorer({
                       {/* 3D Visual Asset */}
                       <div
                         data-product-image={product.id}
+                        data-motion="mediaReveal"
                         className="relative w-full h-18 flex items-center justify-center mb-3"
                       >
                         <ProductImage
@@ -596,7 +671,7 @@ export function CatalogueExplorer({
 
                       {/* Product Title & Short Description */}
                       <Link href={`/products/${product.slug}`}>
-                        <h3 className="text-sm font-bold text-ink group-hover:text-primary transition-colors tracking-tight line-clamp-1">
+                        <h3 className="text-sm font-bold text-ink group-hover:text-deep-blue transition-colors tracking-tight line-clamp-1">
                           {product.title}
                         </h3>
                       </Link>
@@ -615,7 +690,7 @@ export function CatalogueExplorer({
                       <Button
                         size="sm"
                         variant="outline"
-                        className="flex-1 text-xs h-8 border-border hover:border-primary/40 hover:text-primary"
+                        className="flex-1 text-xs h-8 border-border hover:border-primary/40 hover:text-deep-blue"
                         render={<Link href={`/products/${product.slug}`} />}
                       >
                         View System
@@ -632,27 +707,34 @@ export function CatalogueExplorer({
                         <span className="hidden xl:inline">Add</span>
                       </Button>
                     </div>
-                  </div>
-                ))}
+                    </motion.article>
+                  )) : (
+                    <motion.div
+                      key="catalogue-empty-state"
+                      initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={prefersReducedMotion ? undefined : { opacity: 0 }}
+                      transition={{ duration: prefersReducedMotion ? 0 : 0.18 }}
+                      className="col-span-full space-y-4 rounded-2xl border border-border bg-white p-14 text-center shadow-xs"
+                    >
+                      <div className="mx-auto flex size-14 items-center justify-center rounded-full bg-surface-soft text-primary">
+                        <Server className="size-6" />
+                      </div>
+                      <div className="space-y-1">
+                        <h3 className="text-base font-bold text-ink">No matching SAP environments</h3>
+                        <p className="mx-auto max-w-sm text-xs text-muted-foreground">
+                          No products matched your active filters. Try clearing your search keyword or switching category tabs.
+                        </p>
+                      </div>
+                      <Button size="sm" onClick={handleResetFilters} className="gap-1.5">
+                        <RotateCcw className="size-3.5" />
+                        <span>Reset All Filters</span>
+                      </Button>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
               </div>
-            ) : (
-              /* Empty State */
-              <div className="p-14 text-center rounded-2xl bg-white border border-border shadow-xs space-y-4">
-                <div className="size-14 mx-auto rounded-full bg-surface-soft flex items-center justify-center text-primary">
-                  <Server className="size-6" />
-                </div>
-                <div className="space-y-1">
-                  <h3 className="text-base font-bold text-ink">No matching SAP environments</h3>
-                  <p className="text-xs text-muted-foreground max-w-sm mx-auto">
-                    No products matched your active filters. Try clearing your search keyword or switching category tabs.
-                  </p>
-                </div>
-                <Button size="sm" onClick={handleResetFilters} className="gap-1.5">
-                  <RotateCcw className="size-3.5" />
-                  <span>Reset All Filters</span>
-                </Button>
-              </div>
-            )}
+            </LayoutGroup>
 
             {/* Pagination Controls */}
             {queryResult.totalPages > 1 && (

@@ -15,7 +15,7 @@ export function SiteActions() {
       {/* Search Action */}
       <Tooltip>
         <TooltipTrigger
-          className="flex items-center justify-center w-8 h-8 rounded-full border border-border/80 bg-surface text-ink hover:text-primary hover:border-primary/40 hover:bg-surface-soft transition-all outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="flex items-center justify-center w-8 h-8 rounded-full border border-border/80 bg-surface text-ink hover:text-deep-blue hover:border-primary/40 hover:bg-surface-soft transition-all outline-none focus-visible:ring-2 focus-visible:ring-ring"
           render={<Link href={HEADER_ACTIONS.search.href} aria-label="Search SAP products" />}
         >
           <Search className="size-3.5" />
@@ -28,7 +28,7 @@ export function SiteActions() {
       {/* Account Action */}
       <Tooltip>
         <TooltipTrigger
-          className="flex items-center justify-center w-8 h-8 rounded-full border border-border/80 bg-surface text-ink hover:text-primary hover:border-primary/40 hover:bg-surface-soft transition-all outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="flex items-center justify-center w-8 h-8 rounded-full border border-border/80 bg-surface text-ink hover:text-deep-blue hover:border-primary/40 hover:bg-surface-soft transition-all outline-none focus-visible:ring-2 focus-visible:ring-ring"
           render={<Link href={HEADER_ACTIONS.account.href} aria-label="My Account" />}
         >
           <User className="size-3.5" />
@@ -44,7 +44,7 @@ export function SiteActions() {
           id="header-cart-icon"
           type="button"
           onClick={openCartDrawer}
-          className="flex items-center justify-center w-8 h-8 rounded-full border border-border/80 bg-surface text-ink hover:text-primary hover:border-primary/40 hover:bg-surface-soft transition-all outline-none focus-visible:ring-2 focus-visible:ring-ring relative cursor-pointer"
+          className="flex items-center justify-center w-8 h-8 rounded-full border border-border/80 bg-surface text-ink hover:text-deep-blue hover:border-primary/40 hover:bg-surface-soft transition-all outline-none focus-visible:ring-2 focus-visible:ring-ring relative cursor-pointer"
           aria-label={`Open shopping bag (${cartCount} items)`}
         >
           <ShoppingBag className="size-3.5" />

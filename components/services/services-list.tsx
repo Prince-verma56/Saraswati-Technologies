@@ -1,14 +1,8 @@
 import * as React from "react"
 import Link from "next/link"
+import Image from "next/image"
 import { Container } from "@/components/layout/container"
 import {
-  Activity,
-  ShieldCheck,
-  RefreshCw,
-  Cpu,
-  Database,
-  ArchiveRestore,
-  Gauge,
   ArrowRight,
   CheckCircle2,
 } from "lucide-react"
@@ -18,7 +12,7 @@ const SERVICES = [
     id: "monitoring-telemetry",
     title: "24x7x365 System Telemetry & Proactive Monitoring",
     subtitle: "Real-time anomaly detection across application, database, and OS layers.",
-    icon: Activity,
+    visual: "/images/experience/monitoring-operations.webp",
     deliverables: [
       "Continuous monitoring of CPU, RAM, and buffer cache utilization",
       "Automated alerting on short dumps (ST22) and lock entries (SM12)",
@@ -30,7 +24,7 @@ const SERVICES = [
     id: "basis-administration",
     title: "Core SAP Basis Administration & Maintenance",
     subtitle: "End-to-end operational governance of client landscapes.",
-    icon: ShieldCheck,
+    visual: "/images/experience/dedicated-servers.webp",
     deliverables: [
       "User security administration, role assignments, and authorization checks",
       "Spool work process management and output device configuration (SPAD)",
@@ -42,7 +36,7 @@ const SERVICES = [
     id: "landscape-migration",
     title: "Landscape Migration & Cloud Onboarding",
     subtitle: "Low-downtime transition from on-premises to AWS, Azure, or GCP.",
-    icon: RefreshCw,
+    visual: "/images/experience/landscape-migration.webp",
     deliverables: [
       "Homogeneous and heterogeneous SAP system copies and migrations",
       "Cloud architecture sizing and virtual machine blueprinting",
@@ -54,7 +48,7 @@ const SERVICES = [
     id: "kernel-patching",
     title: "Kernel Upgrades & Support Package Stacks (SPS)",
     subtitle: "Keeping your SAP landscape resilient, compliant, and up-to-date.",
-    icon: Cpu,
+    visual: "/images/experience/server-maintenance.webp",
     deliverables: [
       "SAP Kernel rolling updates and compatibility verification",
       "Support Package Stack (SPS) patching via Software Update Manager (SUM)",
@@ -66,7 +60,7 @@ const SERVICES = [
     id: "hana-administration",
     title: "SAP HANA In-Memory Database Administration",
     subtitle: "Maximizing database throughput and in-memory residency.",
-    icon: Database,
+    visual: "/images/experience/hana-database.webp",
     deliverables: [
       "Memory management, delta merge monitoring, and column-store optimization",
       "HANA System Replication (HSR) configuration and failover testing",
@@ -78,7 +72,7 @@ const SERVICES = [
     id: "backup-dr",
     title: "Backup Engineering & Disaster Recovery Drills",
     subtitle: "Zero-data-loss protection and verified business continuity plans.",
-    icon: ArchiveRestore,
+    visual: "/images/experience/backup-recovery.webp",
     deliverables: [
       "Automated daily database backups with verified transaction log archiving",
       "Point-in-time recovery (PITR) testing and recovery time verification",
@@ -90,7 +84,7 @@ const SERVICES = [
     id: "performance-tuning",
     title: "Workload Analysis & Performance Tuning",
     subtitle: "Identifying bottlenecks before they impact business transactions.",
-    icon: Gauge,
+    visual: "/images/experience/performance-tuning.webp",
     deliverables: [
       "Workload analysis via ST03N to isolate peak transaction response times",
       "Expensive SQL statement identification and index recommendation",
@@ -106,13 +100,11 @@ export function ServicesList() {
       <Container>
         <div className="text-center max-w-2xl mx-auto mb-12 sm:mb-16 space-y-3">
           <div className="inline-flex items-center gap-2">
-            <span className="w-4 h-0.5 bg-primary/70 rounded-full" />
             <span className="text-xs font-bold tracking-widest text-primary uppercase">
               Operational Scope
             </span>
-            <span className="w-4 h-0.5 bg-primary/70 rounded-full" />
           </div>
-          <h2 className="text-2xl sm:text-3xl md:text-4xl font-extrabold text-ink tracking-tight">
+          <h2 data-motion="textLineReveal" className="text-2xl sm:text-3xl md:text-4xl font-extrabold text-ink tracking-tight">
             Comprehensive Technical Basis Deliverables
           </h2>
           <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
@@ -120,27 +112,32 @@ export function ServicesList() {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div data-motion="staggerReveal" className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {SERVICES.map((service, idx) => {
-            const Icon = service.icon
             return (
               <div
                 key={service.id}
                 id={service.id}
-                className="group p-6 sm:p-7 rounded-3xl bg-white border border-border/80 shadow-2xs hover:shadow-card hover:border-primary/40 transition-all text-left flex flex-col justify-between scroll-mt-24"
+                className={`group p-4 sm:p-5 rounded-3xl bg-white border border-border/80 shadow-2xs hover:shadow-card hover:border-primary/40 transition-[border-color,box-shadow] text-left flex flex-col justify-between scroll-mt-24 ${idx === SERVICES.length - 1 ? "md:col-span-2" : ""}`}
               >
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between">
-                    <div className="size-11 rounded-2xl bg-primary/10 text-primary flex items-center justify-center group-hover:bg-primary group-hover:text-white transition-colors">
-                      <Icon className="size-5" />
-                    </div>
-                    <span className="text-[11px] font-bold text-muted-foreground/60 font-mono">
+                <div className={idx === SERVICES.length - 1
+                  ? "grid gap-4 space-y-0 md:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] md:items-start md:gap-x-6"
+                  : "space-y-4"}>
+                  <div className={`relative aspect-[16/8] w-full overflow-hidden rounded-2xl bg-surface-soft ${idx === SERVICES.length - 1 ? "md:row-span-2 md:aspect-auto md:h-full md:min-h-56" : ""}`}>
+                    <Image
+                      src={service.visual}
+                      alt=""
+                      fill
+                      sizes="(max-width: 768px) 100vw, 48vw"
+                      className="object-cover transition-transform duration-700 ease-out group-hover:scale-[1.025]"
+                    />
+                    <span className="absolute right-3 top-3 rounded-md bg-white/90 px-2 py-1 text-[11px] font-bold text-muted-foreground/70 font-mono">
                       0{idx + 1}
                     </span>
                   </div>
 
-                  <div className="space-y-1">
-                    <h3 className="text-base sm:text-lg font-bold text-ink group-hover:text-primary transition-colors tracking-tight">
+                  <div className={idx === SERVICES.length - 1 ? "space-y-1 md:col-start-2 md:row-start-1" : "space-y-1"}>
+                    <h3 className="text-base sm:text-lg font-bold text-ink group-hover:text-deep-blue transition-colors tracking-tight">
                       {service.title}
                     </h3>
                     <p className="text-xs text-muted-foreground leading-relaxed">
@@ -148,7 +145,7 @@ export function ServicesList() {
                     </p>
                   </div>
 
-                  <div className="pt-2 border-t border-border/60 space-y-2">
+                  <div className={`pt-2 border-t border-border/60 space-y-2 ${idx === SERVICES.length - 1 ? "md:col-start-2 md:row-start-2" : ""}`}>
                     {service.deliverables.map((item, i) => (
                       <div key={i} className="flex items-start gap-2 text-xs">
                         <CheckCircle2 className="size-3.5 text-emerald-600 shrink-0 mt-0.5" />

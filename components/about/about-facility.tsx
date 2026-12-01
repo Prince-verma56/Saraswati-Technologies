@@ -13,13 +13,12 @@ export function AboutFacility() {
             {/* Left Info */}
             <div className="lg:col-span-7 space-y-4 text-left">
               <div className="inline-flex items-center gap-2">
-                <span className="w-4 h-0.5 bg-primary/70 rounded-full" />
                 <span className="text-xs font-bold tracking-widest text-primary uppercase">
                   Operations Center
                 </span>
               </div>
 
-              <h2 className="text-2xl sm:text-3xl font-extrabold text-ink tracking-tight">
+              <h2 data-motion="textLineReveal" className="text-2xl sm:text-3xl font-extrabold text-ink tracking-tight">
                 Our 24x7 Network Operations Center (NOC)
               </h2>
 

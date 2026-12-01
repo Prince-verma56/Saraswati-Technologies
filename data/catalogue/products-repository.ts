@@ -59,12 +59,13 @@ export function queryProducts(options: CatalogueFilterOptions = {}): CatalogueQu
     pageSize = 12,
   } = options
 
-  let filtered = [...ALL_CATALOGUE_PRODUCTS]
+  // Start from the canonical dataset and apply search before computing facets.
+  let searchMatches = [...ALL_CATALOGUE_PRODUCTS]
 
   // 1. Text search
   if (query.trim()) {
     const q = query.toLowerCase().trim()
-    filtered = filtered.filter(
+    searchMatches = searchMatches.filter(
       (p) =>
         p.title.toLowerCase().includes(q) ||
         p.shortDescription.toLowerCase().includes(q) ||
@@ -73,16 +74,36 @@ export function queryProducts(options: CatalogueFilterOptions = {}): CatalogueQu
     )
   }
 
-  // 2. Category filter
-  if (category && category !== "All") {
-    filtered = filtered.filter((p) => p.category === category)
-  }
+  // Facet counts apply all other active refinements and exclude their own facet.
+  const categoryBase = searchMatches.filter(
+    (product) => deployments.length === 0
+      ? deployment === "All" || product.deployment === deployment
+      : deployments.includes(product.deployment)
+  )
+  const deploymentBase = searchMatches.filter(
+    (product) => !category || category === "All" || product.category === category
+  )
 
-  // 3. Deployment filter (supports single or multi-select)
+  const categoriesCount: Record<string, number> = {}
+  CATALOGUE_CATEGORIES.forEach((value) => {
+    categoriesCount[value] = value === "All"
+      ? categoryBase.length
+      : categoryBase.filter((product) => product.category === value).length
+  })
+
+  const deploymentsCount: Record<string, number> = {}
+  CATALOGUE_DEPLOYMENTS.forEach((value) => {
+    deploymentsCount[value] = deploymentBase.filter((product) => product.deployment === value).length
+  })
+
+  let filtered = searchMatches
+  if (category && category !== "All") {
+    filtered = filtered.filter((product) => product.category === category)
+  }
   if (deployments.length > 0) {
-    filtered = filtered.filter((p) => deployments.includes(p.deployment))
+    filtered = filtered.filter((product) => deployments.includes(product.deployment))
   } else if (deployment && deployment !== "All") {
-    filtered = filtered.filter((p) => p.deployment === deployment)
+    filtered = filtered.filter((product) => product.deployment === deployment)
   }
 
   // 4. Sorting
@@ -102,22 +123,6 @@ export function queryProducts(options: CatalogueFilterOptions = {}): CatalogueQu
   // Sliced page products
   const startIndex = (currentPage - 1) * pageSize
   const paginatedProducts = filtered.slice(startIndex, startIndex + pageSize)
-
-  // Compute breakdown counts across total collection
-  const categoriesCount: Record<string, number> = {}
-  CATALOGUE_CATEGORIES.forEach((cat) => {
-    if (cat === "All") {
-      categoriesCount["All"] = ALL_CATALOGUE_PRODUCTS.length
-    } else {
-      categoriesCount[cat] = ALL_CATALOGUE_PRODUCTS.filter((p) => p.category === cat).length
-    }
-  })
-
-  const deploymentsCount: Record<string, number> = {
-    Cloud: ALL_CATALOGUE_PRODUCTS.filter((p) => p.deployment === "Cloud").length,
-    "On-Premises": ALL_CATALOGUE_PRODUCTS.filter((p) => p.deployment === "On-Premises").length,
-    Hybrid: ALL_CATALOGUE_PRODUCTS.filter((p) => p.deployment === "Hybrid").length,
-  }
 
   return {
     products: paginatedProducts,

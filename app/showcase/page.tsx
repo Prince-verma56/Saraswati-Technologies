@@ -20,6 +20,7 @@ import {
 import { FormDemo } from "@/components/showcase/form-demo"
 import { GsapMotionDemo } from "@/components/showcase/gsap-motion-demo"
 import { OverlayDemo } from "@/components/showcase/overlay-demo"
+import Folder from "@/components/Folder"
 import { Server, ArrowRight, CheckCircle2 } from "lucide-react"
 
 export const metadata: Metadata = {
@@ -409,6 +410,41 @@ export default function ShowcasePage() {
           <h2 className="text-lg font-semibold text-ink mb-4">9. Animation Engine & Accessibility Bounds</h2>
           <div className="max-w-2xl">
             <GsapMotionDemo />
+          </div>
+        </Section>
+
+        <Separator className="my-6" />
+
+        <Section spacing="sm">
+          <h2 className="text-lg font-semibold text-ink mb-2">10. Interactive Folder Component</h2>
+          <p className="mb-5 max-w-2xl text-sm text-body">
+            Interactive folder navigation is available here for component review and is kept out of the product catalogue flow.
+          </p>
+          <div className="flex min-h-64 items-center justify-center rounded-2xl border border-border bg-surface-soft/50 p-8">
+            <Folder
+              label="Showcase folder"
+              items={[
+                { title: "ERP Solutions", description: "Product family" },
+                { title: "Database & Platform", description: "Product family" },
+                { title: "Analytics & BI", description: "Product family" },
+              ]}
+              size={0.8}
+              color="#176bff"
+              paperColor="#ffffff"
+              theme="light"
+              variant="solid"
+              openOn="click"
+              draggable={false}
+              zoomOnClick={false}
+              intro
+              open={undefined}
+              onOpenChange={undefined}
+              onItemClick={undefined}
+              onItemDrop={undefined}
+              style={undefined}
+            >
+              <></>
+            </Folder>
           </div>
         </Section>
 

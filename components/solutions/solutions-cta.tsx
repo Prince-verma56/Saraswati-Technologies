@@ -18,7 +18,7 @@ export function SolutionsCta() {
               <span>Dedicated Technical Scoping & Architecture</span>
             </div>
 
-            <h2 className="text-2xl sm:text-3xl md:text-4xl font-extrabold tracking-tight text-white leading-tight">
+            <h2 data-motion="textLineReveal" className="text-2xl sm:text-3xl md:text-4xl font-extrabold tracking-tight text-white leading-tight">
               Ready to Deploy or Migrate Your SAP Landscape?
             </h2>
 

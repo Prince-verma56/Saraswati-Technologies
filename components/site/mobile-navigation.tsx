@@ -35,7 +35,7 @@ export function MobileNavigation() {
           <Button
             variant="ghost"
             size="icon"
-            className="lg:hidden w-9 h-9 rounded-full border border-border/70 text-ink hover:bg-surface-soft hover:text-primary outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="lg:hidden w-9 h-9 rounded-full border border-border/70 text-ink hover:bg-surface-soft hover:text-deep-blue outline-none focus-visible:ring-2 focus-visible:ring-ring"
             aria-label="Open navigation menu"
           />
         }
@@ -63,7 +63,7 @@ export function MobileNavigation() {
           <Link
             href={HEADER_ACTIONS.search.href}
             onClick={() => setOpen(false)}
-            className="flex flex-col items-center justify-center p-2 rounded-lg bg-surface border border-border text-center text-xs font-medium text-ink hover:border-primary/40 hover:text-primary transition-all min-h-[44px]"
+            className="flex flex-col items-center justify-center p-2 rounded-lg bg-surface border border-border text-center text-xs font-medium text-ink hover:border-primary/40 hover:text-deep-blue transition-all min-h-[44px]"
           >
             <Search className="size-4 mb-1 text-primary" />
             <span>Search</span>
@@ -71,7 +71,7 @@ export function MobileNavigation() {
           <Link
             href={HEADER_ACTIONS.account.href}
             onClick={() => setOpen(false)}
-            className="flex flex-col items-center justify-center p-2 rounded-lg bg-surface border border-border text-center text-xs font-medium text-ink hover:border-primary/40 hover:text-primary transition-all min-h-[44px]"
+            className="flex flex-col items-center justify-center p-2 rounded-lg bg-surface border border-border text-center text-xs font-medium text-ink hover:border-primary/40 hover:text-deep-blue transition-all min-h-[44px]"
           >
             <User className="size-4 mb-1 text-primary" />
             <span>Account</span>
@@ -79,7 +79,7 @@ export function MobileNavigation() {
           <Link
             href={HEADER_ACTIONS.cart.href}
             onClick={() => setOpen(false)}
-            className="flex flex-col items-center justify-center p-2 rounded-lg bg-surface border border-border text-center text-xs font-medium text-ink hover:border-primary/40 hover:text-primary transition-all min-h-[44px]"
+            className="flex flex-col items-center justify-center p-2 rounded-lg bg-surface border border-border text-center text-xs font-medium text-ink hover:border-primary/40 hover:text-deep-blue transition-all min-h-[44px]"
           >
             <ShoppingBag className="size-4 mb-1 text-primary" />
             <span>Cart</span>
@@ -87,7 +87,7 @@ export function MobileNavigation() {
         </div>
 
         {/* Scrollable Navigation Area */}
-        <div className="flex-1 overflow-y-auto px-4 py-2">
+        <div data-lenis-prevent className="flex-1 overflow-y-auto px-4 py-2">
           {/* Top Links */}
           <div className="border-b border-border/50 py-2">
             <Link

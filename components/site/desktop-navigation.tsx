@@ -36,6 +36,7 @@ export function DesktopNavigation() {
           return (
             <DropdownMenu key={item.title}>
               <DropdownMenuTrigger
+                data-hero-nav-item
                 className={cn(
                   "inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium transition-all outline-none",
                   "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 select-none",
@@ -65,7 +66,7 @@ export function DesktopNavigation() {
                   >
                     <div className="flex flex-col gap-0.5 w-full">
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-semibold text-ink group-hover:text-primary group-focus:text-primary transition-colors">
+                        <span className="text-xs font-semibold text-ink group-hover:text-deep-blue group-focus:text-deep-blue transition-colors">
                           {sub.title}
                         </span>
                         {sub.badge && (
@@ -98,6 +99,7 @@ export function DesktopNavigation() {
         return (
           <Link
             key={item.title}
+            data-hero-nav-item
             href={item.href}
             className={cn(
               "px-3.5 py-1.5 rounded-full text-xs font-medium transition-all outline-none",

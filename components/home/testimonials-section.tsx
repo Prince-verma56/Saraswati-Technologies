@@ -12,12 +12,12 @@ export function TestimonialsSection() {
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
           <div>
             <div className="inline-flex items-center gap-2 mb-2">
-              <span className="w-4 h-0.5 bg-primary/70 rounded-full" />
               <span className="text-xs font-bold tracking-widest text-primary uppercase">
                 Customer Proof
               </span>
             </div>
             <h2
+              data-motion="textLineReveal"
               id="testimonials-heading"
               className="text-2xl sm:text-3xl md:text-4xl font-bold text-ink tracking-tight"
             >
@@ -32,7 +32,7 @@ export function TestimonialsSection() {
           <Button
             variant="outline"
             size="sm"
-            className="self-start sm:self-auto gap-1.5 rounded-full border-border bg-white text-xs font-semibold hover:border-primary/40 hover:text-primary shrink-0"
+            className="self-start sm:self-auto gap-1.5 rounded-full border-border bg-white text-xs font-semibold hover:border-primary/40 hover:text-deep-blue shrink-0"
             render={<Link href="/reviews" />}
           >
             <span>View All Client Stories</span>
@@ -40,12 +40,15 @@ export function TestimonialsSection() {
           </Button>
         </div>
 
-        {/* Testimonials Cards Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        {/* Testimonials Cards Grid (horizontal snap scroll on mobile, 3-col grid on md+) */}
+        <div
+          data-motion="staggerReveal"
+          className="flex md:grid md:grid-cols-3 overflow-x-auto md:overflow-visible snap-x snap-mandatory gap-4 md:gap-6 pb-2 -mx-4 px-4 sm:-mx-6 sm:px-6 md:mx-0 md:px-0 md:pb-0 no-scrollbar"
+        >
           {VERIFIED_TESTIMONIALS.slice(0, 3).map((item) => (
             <div
               key={item.id}
-              className="flex flex-col justify-between p-6 rounded-2xl bg-white border border-border shadow-xs hover:border-primary/40 hover:shadow-card transition-all"
+              className="flex flex-col justify-between p-6 rounded-2xl bg-white border border-border shadow-xs hover:border-primary/40 hover:shadow-card transition-all w-[84vw] max-w-[340px] sm:w-[320px] md:w-auto shrink-0 snap-start"
             >
               <div className="space-y-4">
                 <div className="size-9 rounded-lg bg-primary/10 flex items-center justify-center text-primary">

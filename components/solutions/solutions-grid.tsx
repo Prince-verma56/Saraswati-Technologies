@@ -1,20 +1,23 @@
 import * as React from "react"
 import Link from "next/link"
+import Image from "next/image"
 import { Container } from "@/components/layout/container"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import {
-  Cloud,
-  Server,
-  Terminal,
-  DatabaseBackup,
-  ShieldAlert,
-  Cpu,
-  ArrowRight,
-  CheckCircle2,
-} from "lucide-react"
+import { ArrowRight, CheckCircle2 } from "lucide-react"
 
-const SOLUTIONS = [
+type VisualKind = "cloud" | "rack" | "access" | "backup" | "security" | "basis"
+
+const SOLUTIONS: {
+  id: string
+  title: string
+  category: string
+  description: string
+  features: string[]
+  visual: VisualKind
+  href: string
+  layout: "feature" | "portrait" | "compact" | "wide"
+}[] = [
   {
     id: "cloud-hosting",
     title: "SAP Cloud Server Hosting",
@@ -27,8 +30,9 @@ const SOLUTIONS = [
       "Direct cloud peering and ExpressRoute / DirectConnect support",
       "High availability auto-restart clustering",
     ],
-    icon: Cloud,
-    href: "/products?category=ERP+Solutions",
+    visual: "cloud",
+    href: "/products?deployment=Cloud",
+    layout: "feature",
   },
   {
     id: "on-premises-servers",
@@ -42,8 +46,9 @@ const SOLUTIONS = [
       "Custom kernel tuning for Linux and Windows Server platforms",
       "Direct hardware maintenance and continuous telemetry",
     ],
-    icon: Server,
+    visual: "rack",
     href: "/products?deployment=On-Premises",
+    layout: "portrait",
   },
   {
     id: "remote-server-access",
@@ -53,12 +58,12 @@ const SOLUTIONS = [
       "Low-latency remote server connectivity providing authenticated technical teams with instantaneous access to SAP GUI, Fiori Launchpad, and Web IDE environments.",
     features: [
       "End-to-end SSL encryption with multi-factor authentication",
-      "Sub-50ms latency routing across Indian and international hubs",
       "Dedicated developer and administrative user profiles",
       "Comprehensive session monitoring and access auditing",
     ],
-    icon: Terminal,
+    visual: "access",
     href: "/products",
+    layout: "compact",
   },
   {
     id: "backup-dr",
@@ -69,11 +74,11 @@ const SOLUTIONS = [
     features: [
       "Automated daily SAP HANA database snapshots and transaction logs",
       "Geographically separated secondary off-site backup copies",
-      "Tested RPO (Recovery Point Objective) under 1 hour",
       "Documented disaster recovery drill protocols and SLAs",
     ],
-    icon: DatabaseBackup,
+    visual: "backup",
     href: "/services",
+    layout: "compact",
   },
   {
     id: "security-compliance",
@@ -87,8 +92,9 @@ const SOLUTIONS = [
       "Regular SAP Security Notes (SPS) and patch evaluation",
       "Isolated VLAN segmentation between DB and App tiers",
     ],
-    icon: ShieldAlert,
+    visual: "security",
     href: "/services",
+    layout: "compact",
   },
   {
     id: "managed-basis",
@@ -102,85 +108,147 @@ const SOLUTIONS = [
       "System copy, landscape refresh, and client export/import",
       "Dedicated escalation engineers on 24x7 standby",
     ],
-    icon: Cpu,
+    visual: "basis",
     href: "/services",
+    layout: "wide",
   },
 ]
 
 export function SolutionsGrid() {
   return (
-    <section className="py-16 sm:py-20 bg-background">
+    <section className="bg-background py-16 sm:py-20">
       <Container>
-        <div className="text-center max-w-2xl mx-auto mb-12 sm:mb-16 space-y-3">
-          <div className="inline-flex items-center gap-2">
-            <span className="w-4 h-0.5 bg-primary/70 rounded-full" />
-            <span className="text-xs font-bold tracking-widest text-primary uppercase">
-              Our Core Architectures
-            </span>
-            <span className="w-4 h-0.5 bg-primary/70 rounded-full" />
+        <div className="mb-10 grid gap-4 md:mb-12 md:grid-cols-[minmax(0,1fr)_minmax(240px,420px)] md:items-end">
+          <div>
+            <p className="mb-2 text-xs font-bold uppercase tracking-[0.16em] text-primary">Our Core Architectures</p>
+            <h2 data-motion="textLineReveal" className="text-2xl font-extrabold tracking-tight text-ink sm:text-3xl md:text-4xl">
+              Comprehensive SAP Infrastructure Solutions
+            </h2>
           </div>
-          <h2 className="text-2xl sm:text-3xl md:text-4xl font-extrabold text-ink tracking-tight">
-            Comprehensive SAP Infrastructure Solutions
-          </h2>
-          <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
+          <p className="text-sm leading-relaxed text-muted-foreground">
             Engineered to support full SAP lifecycles—from initial sandbox scoping and development testing to high-availability production workloads.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {SOLUTIONS.map((sol) => {
-            const Icon = sol.icon
-            return (
-              <div
-                key={sol.id}
-                id={sol.id}
-                className="group flex flex-col justify-between p-6 sm:p-7 rounded-3xl bg-white border border-border/80 shadow-2xs hover:shadow-card hover:border-primary/40 transition-all text-left scroll-mt-24"
-              >
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between">
-                    <div className="size-11 rounded-2xl bg-primary/10 text-primary flex items-center justify-center group-hover:bg-primary group-hover:text-white transition-colors">
-                      <Icon className="size-5" />
-                    </div>
-                    <Badge variant="outline" className="text-[11px] font-medium text-muted-foreground">
-                      {sol.category}
-                    </Badge>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <h3 className="text-base sm:text-lg font-bold text-ink group-hover:text-primary transition-colors tracking-tight">
-                      {sol.title}
-                    </h3>
-                    <p className="text-xs text-muted-foreground leading-relaxed">
-                      {sol.description}
-                    </p>
-                  </div>
-
-                  <div className="pt-2 border-t border-border/60 space-y-2">
-                    {sol.features.map((feat, i) => (
-                      <div key={i} className="flex items-start gap-2 text-xs text-ink">
-                        <CheckCircle2 className="size-3.5 text-emerald-600 shrink-0 mt-0.5" />
-                        <span className="text-[11px] text-muted-foreground">{feat}</span>
-                      </div>
-                    ))}
-                  </div>
+        <div data-motion="staggerReveal" data-motion-axis="x" className="grid grid-cols-1 gap-4 md:grid-cols-12 md:gap-5">
+          {SOLUTIONS.map((solution) => (
+            <article
+              key={solution.id}
+              id={solution.id}
+              className={[
+                "group scroll-mt-24 overflow-hidden rounded-[24px] border border-border/80 bg-white shadow-2xs transition-[border-color,box-shadow] duration-300 hover:border-primary/30 hover:shadow-card",
+                solution.layout === "feature" ? "md:col-span-7" : "",
+                solution.layout === "portrait" ? "md:col-span-5" : "",
+                solution.layout === "compact" ? "md:col-span-4" : "",
+                solution.layout === "wide" ? "md:col-span-12" : "",
+              ].join(" ")}
+            >
+              {solution.layout === "feature" && (
+                <div className="grid h-full md:grid-cols-[0.9fr_1.1fr]">
+                  <SolutionVisual kind={solution.visual} className="min-h-44 md:min-h-full" />
+                  <SolutionCopy solution={solution} />
                 </div>
+              )}
 
-                <div className="pt-5 mt-5 border-t border-border/60">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="w-full text-xs font-semibold justify-between group-hover:border-primary/40 group-hover:text-primary"
-                    render={<Link href={sol.href} />}
-                  >
-                    <span>Explore Systems</span>
-                    <ArrowRight className="size-3.5" />
-                  </Button>
+              {solution.layout === "portrait" && (
+                <div className="flex h-full flex-col">
+                  <SolutionVisual kind={solution.visual} className="min-h-44" />
+                  <SolutionCopy solution={solution} />
                 </div>
-              </div>
-            )
-          })}
+              )}
+
+              {solution.layout === "compact" && (
+                <div className="flex h-full flex-col">
+                  <SolutionVisual kind={solution.visual} className="min-h-36" />
+                  <SolutionCopy solution={solution} compact />
+                </div>
+              )}
+
+              {solution.layout === "wide" && (
+                <div className="grid h-full md:grid-cols-[0.85fr_1.15fr]">
+                  <SolutionVisual kind={solution.visual} className="min-h-44 md:min-h-full" />
+                  <SolutionCopy solution={solution} wide />
+                </div>
+              )}
+            </article>
+          ))}
         </div>
       </Container>
     </section>
+  )
+}
+
+function SolutionCopy({
+  solution,
+  compact = false,
+  wide = false,
+}: {
+  solution: (typeof SOLUTIONS)[number]
+  compact?: boolean
+  wide?: boolean
+}) {
+  return (
+    <div className={[
+      "flex min-w-0 flex-1 flex-col p-5 sm:p-6",
+      compact ? "p-5" : "",
+      wide ? "md:p-7" : "",
+    ].join(" ")}>
+      <Badge variant="outline" className="mb-3 w-fit text-[10px] font-semibold text-muted-foreground">
+        {solution.category}
+      </Badge>
+      <h3 className="text-base font-bold leading-snug tracking-tight text-ink transition-colors duration-250 group-hover:text-deep-blue sm:text-lg">
+        {solution.title}
+      </h3>
+      <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+        {solution.description}
+      </p>
+      <ul className={[
+        "mt-4 grid gap-x-5 gap-y-2 border-t border-border/70 pt-4 text-[11px] text-muted-foreground",
+        wide ? "sm:grid-cols-2" : "",
+      ].join(" ")}>
+        {solution.features.map((feature) => (
+          <li key={feature} className="flex items-start gap-2">
+            <CheckCircle2 aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-primary" />
+            <span className="leading-snug">{feature}</span>
+          </li>
+        ))}
+      </ul>
+      <div className="mt-5 border-t border-border/70 pt-4">
+        <Button
+          variant="outline"
+          size="sm"
+          className="h-9 w-full justify-between text-xs font-semibold transition-colors duration-250 hover:border-primary/40 hover:bg-primary/5 hover:text-deep-blue"
+          render={<Link href={solution.href} />}
+        >
+          <span>Explore Systems</span>
+          <ArrowRight className="size-3.5 transition-transform duration-250 group-hover:translate-x-0.5" />
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+function SolutionVisual({ kind, className = "" }: { kind: VisualKind; className?: string }) {
+  const visuals: Record<VisualKind, { src: string; alt: string }> = {
+    cloud: { src: "/images/experience/cloud-hosting.webp", alt: "Cloud infrastructure supporting SAP workloads" },
+    rack: { src: "/images/experience/dedicated-servers.webp", alt: "Dedicated enterprise server infrastructure" },
+    access: { src: "/images/experience/remote-access.webp", alt: "Secure remote access to enterprise systems" },
+    backup: { src: "/images/experience/backup-recovery.webp", alt: "Enterprise backup and recovery infrastructure" },
+    security: { src: "/images/experience/infrastructure-security.webp", alt: "Hardened enterprise infrastructure" },
+    basis: { src: "/images/experience/monitoring-operations.webp", alt: "Infrastructure monitoring and operations" },
+  }
+  const visual = visuals[kind]
+
+  return (
+    <div className={`solution-visual relative overflow-hidden bg-surface-soft ${className}`}>
+      <Image
+        src={visual.src}
+        alt={visual.alt}
+        fill
+        sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 40vw"
+        className="object-cover transition-transform duration-700 ease-out group-hover:scale-[1.025]"
+      />
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-primary/10 via-transparent to-white/15" />
+    </div>
   )
 }

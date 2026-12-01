@@ -3,6 +3,7 @@ import { SolutionsHero } from "@/components/solutions/solutions-hero"
 import { SolutionsGrid } from "@/components/solutions/solutions-grid"
 import { SolutionsComparison } from "@/components/solutions/solutions-comparison"
 import { SolutionsCta } from "@/components/solutions/solutions-cta"
+import { PageFeedback } from "@/components/content/page-feedback"
 
 export const metadata: Metadata = {
   title: "SAP Infrastructure Solutions | Cloud & On-Premises Hosting",
@@ -16,6 +17,7 @@ export default function SolutionsPage() {
       <SolutionsHero />
       <SolutionsGrid />
       <SolutionsComparison />
+      <PageFeedback question="Was this solutions overview helpful?" />
       <SolutionsCta />
     </div>
   )

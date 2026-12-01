@@ -22,22 +22,22 @@ export const MAIN_NAVIGATION: NavItem[] = [
     children: [
       {
         title: "SAP Cloud Hosting",
-        href: "/solutions#cloud-hosting",
+        href: "/solutions",
         description: "Enterprise-grade cloud infrastructure engineered for memory-intensive SAP HANA workloads.",
       },
       {
         title: "Managed Basis Services",
-        href: "/solutions#managed-basis",
+        href: "/solutions",
         description: "Comprehensive Basis administration, proactive patch management, and 24x7 system monitoring.",
       },
       {
         title: "Remote Server Access",
-        href: "/solutions#remote-server-access",
+        href: "/solutions",
         description: "High-speed, SSL-secured remote server access with same-day and 1-2 hour provisioning.",
       },
       {
         title: "Backup & Disaster Recovery",
-        href: "/solutions#backup-dr",
+        href: "/solutions",
         description: "Automated daily backup routines and disaster recovery ensuring maximum data integrity.",
       },
     ],
@@ -70,17 +70,17 @@ export const MAIN_NAVIGATION: NavItem[] = [
     children: [
       {
         title: "24x7 System Telemetry",
-        href: "/services#monitoring-telemetry",
+        href: "/services",
         description: "Continuous technical Basis telemetry, memory monitoring, and automated alerting.",
       },
       {
         title: "Core Basis Administration",
-        href: "/services#basis-administration",
+        href: "/services",
         description: "Proactive patch management, user administration, and kernel maintenance.",
       },
       {
         title: "Landscape Migration",
-        href: "/services#landscape-migration",
+        href: "/services",
         description: "Hands-on SAP Basis implementation, system upgrades, and cloud onboarding.",
       },
     ],

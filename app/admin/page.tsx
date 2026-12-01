@@ -12,7 +12,7 @@ export default function AdminPage() {
         <div className="mb-6">
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-primary transition-colors"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-deep-blue transition-colors"
           >
             <ArrowLeft className="size-3.5" />
             <span>Return to Public Website</span>
