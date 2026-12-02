@@ -707,4 +707,3 @@ export function Globe3D({
 }
 
 export default Globe3D;
-
