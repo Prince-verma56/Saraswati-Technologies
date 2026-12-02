@@ -22,23 +22,23 @@ export const MAIN_NAVIGATION: NavItem[] = [
     children: [
       {
         title: "SAP Cloud Hosting",
-        href: "/solutions",
+        href: "/solutions#cloud-hosting",
         description: "Enterprise-grade cloud infrastructure engineered for memory-intensive SAP HANA workloads.",
       },
       {
         title: "Managed Basis Services",
-        href: "/solutions",
+        href: "/solutions#managed-basis",
         description: "Comprehensive Basis administration, proactive patch management, and 24x7 system monitoring.",
       },
       {
         title: "Remote Server Access",
-        href: "/solutions",
-        description: "High-speed, SSL-secured remote server access with same-day and 1-2 hour provisioning.",
+        href: "/solutions#remote-server-access",
+        description: "SSL-secured remote access to SAP GUI and Fiori environments for project teams.",
       },
       {
         title: "Backup & Disaster Recovery",
-        href: "/solutions",
-        description: "Automated daily backup routines and disaster recovery ensuring maximum data integrity.",
+        href: "/solutions#backup-dr",
+        description: "Scheduled backups and documented restore procedures for hosted systems.",
       },
     ],
   },
@@ -69,18 +69,18 @@ export const MAIN_NAVIGATION: NavItem[] = [
     href: "/services",
     children: [
       {
-        title: "24x7 System Telemetry",
-        href: "/services",
-        description: "Continuous technical Basis telemetry, memory monitoring, and automated alerting.",
+        title: "System Monitoring",
+        href: "/services#monitoring-telemetry",
+        description: "Continuous monitoring and alerting across application, database and OS layers.",
       },
       {
         title: "Core Basis Administration",
-        href: "/services",
+        href: "/services#basis-administration",
         description: "Proactive patch management, user administration, and kernel maintenance.",
       },
       {
         title: "Landscape Migration",
-        href: "/services",
+        href: "/services#landscape-migration",
         description: "Hands-on SAP Basis implementation, system upgrades, and cloud onboarding.",
       },
     ],

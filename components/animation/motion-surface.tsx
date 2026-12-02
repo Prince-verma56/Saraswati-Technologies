@@ -2,318 +2,606 @@
 
 import * as React from "react"
 import { usePathname } from "next/navigation"
-import { gsap, ScrollTrigger } from "@/lib/animation/gsap"
-import { motionConfig } from "@/lib/animation/motion-config"
+import { gsap, ScrollTrigger, SplitText } from "@/lib/animation/gsap"
+import { motionConfig, type MotionPreset } from "@/lib/animation/motion-config"
 import { useReducedMotion } from "@/hooks/use-reduced-motion"
+import { getSiteIntroState, SITE_INTRO_REVEAL_EVENT } from "@/components/site/site-intro"
 
 interface MotionSurfaceProps {
   children: React.ReactNode
 }
 
-type MotionPreset =
-  | "softReveal"
-  | "staggerReveal"
-  | "wordReveal"
-  | "mediaReveal"
-  | "textLineReveal"
-  | "architectureReveal"
-  | "gentleParallax"
-  | "contentCrossfade"
+type RevealEntry = {
+  element: HTMLElement
+  timeline: gsap.core.Timeline
+  trigger?: ScrollTrigger
+  delay: number
+  state: "pending" | "queued"
+}
+
+const useIsomorphicLayoutEffect =
+  typeof window === "undefined" ? React.useEffect : React.useLayoutEffect
 
 /**
- * Adds optional, one-time reveals to marked content. SSR remains the visible
- * fallback; already-visible/restored/hash targets are never hidden on setup.
+ * True once the first document (server-rendered) load has been enhanced.
+ * Later runs come from client-side navigations, where newly committed content
+ * can be prepared before the browser paints it.
+ */
+let documentEnhanced = false
+
+/**
+ * With Cache Components the page subtree can hydrate in a later pass than this
+ * layout-level surface. Writing start styles (or splitting text) on server HTML
+ * that React has not claimed yet causes hydration mismatches, so every target is
+ * checked for React's fiber key before it is touched.
+ */
+function isHydrated(element: Element) {
+  for (const key in element) {
+    if (key.startsWith("__reactFiber$")) return true
+  }
+  return false
+}
+
+/**
+ * Shared, route-scoped reveal system.
+ *
+ * Visibility contract (fixes the historical "invisible until late" bugs):
+ * - Server HTML is always visible. On the first document load, anything already
+ *   in or above the viewport is left untouched, so LCP and reading are never delayed.
+ * - Only targets below the viewport receive a hidden start state, and they are
+ *   revealed as their top edge crosses `top 94%` — before the reader reaches them.
+ * - On client navigations the new page is prepared in a layout effect (before
+ *   paint), so the masthead can play a designed entrance without a flash.
+ * - A sweep on every `scrollEnd`/`refresh` force-plays any pending reveal that is
+ *   on screen, so stale trigger positions can never strand hidden content.
+ * - Reduced motion: nothing is hidden or animated.
  */
 export function MotionSurface({ children }: MotionSurfaceProps) {
   const pathname = usePathname()
   const reducedMotion = useReducedMotion()
   const surfaceRef = React.useRef<HTMLDivElement>(null)
 
-  React.useEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     const surface = surfaceRef.current
-    if (!surface || reducedMotion) return
+    if (!surface || reducedMotion) {
+      documentEnhanced = true
+      return
+    }
 
-    let context: gsap.Context | undefined
+    // Marked only once initialisation really runs (see start()), so React
+    // StrictMode's double effect in development cannot misclassify the first load.
+    const isFirstDocumentRun = !documentEnhanced
+
     let disposed = false
-    let buildingContext = true
-    let refreshFrame = 0
+    let context: gsap.Context | undefined
+    const entries = new Map<HTMLElement, RevealEntry>()
+    const queue: RevealEntry[] = []
+    let queueFrame = 0
     let refreshTimer: number | undefined
-    const imageListeners: Array<{
-      image: HTMLImageElement
-      listener: () => void
-    }> = []
-    const waitingTargets = new WeakSet<HTMLElement>()
-    const initializedTargets = new WeakSet<HTMLElement>()
+    let initialized = false
+    const cleanups: Array<() => void> = []
+    /** On-screen entrances prepared under the preloader, released as it lifts. */
+    let heldForCurtain: RevealEntry[] | null = null
+
+    const viewportHeight = () => window.innerHeight || document.documentElement.clientHeight
+
+    const isBelowViewport = (element: HTMLElement) =>
+      element.getBoundingClientRect().top > viewportHeight() * 0.96
+
+    const isOnScreen = (element: HTMLElement) => {
+      const bounds = element.getBoundingClientRect()
+      return bounds.top < viewportHeight() && bounds.bottom > 0
+    }
+
+    const flushQueue = () => {
+      queueFrame = 0
+      queue
+        .sort((a, b) => a.element.getBoundingClientRect().top - b.element.getBoundingClientRect().top)
+        .forEach((entry, index) => {
+          entry.timeline.delay(entry.delay + index * motionConfig.stagger.queue)
+          entry.timeline.play()
+        })
+      queue.length = 0
+    }
+
+    const enqueue = (entry: RevealEntry, instant = false) => {
+      if (entry.state !== "pending") return
+      entry.state = "queued"
+      entry.trigger?.kill()
+      if (instant) {
+        entry.timeline.progress(1)
+        return
+      }
+      queue.push(entry)
+      if (!queueFrame) queueFrame = requestAnimationFrame(flushQueue)
+    }
+
+    const sweep = () => {
+      entries.forEach((entry) => {
+        if (entry.state === "pending" && entry.element.isConnected && isOnScreen(entry.element)) {
+          enqueue(entry)
+        }
+      })
+    }
 
     const queueRefresh = () => {
       if (disposed) return
       if (refreshTimer !== undefined) window.clearTimeout(refreshTimer)
       refreshTimer = window.setTimeout(() => {
-        if (disposed) return
-        cancelAnimationFrame(refreshFrame)
-        refreshFrame = requestAnimationFrame(() => ScrollTrigger.refresh())
-      }, 100)
+        if (!disposed) ScrollTrigger.refresh()
+      }, 120)
     }
 
-    const removeImageListener = (image: HTMLImageElement, listener: () => void) => {
-      image.removeEventListener("load", listener)
-      image.removeEventListener("error", listener)
-      const index = imageListeners.findIndex(
-        (entry) => entry.image === image && entry.listener === listener
-      )
-      if (index >= 0) imageListeners.splice(index, 1)
-    }
+    /** Builds the paused entrance timeline for one target, or null when not applicable. */
+    const buildTimeline = (element: HTMLElement, preset: MotionPreset): gsap.core.Timeline | null => {
+      const timeline = gsap.timeline({ paused: true })
 
-    const revealLine = window.innerHeight * 0.88
-    const isBelowReadingArea = (element: HTMLElement) => {
-      const bounds = element.getBoundingClientRect()
-      return bounds.top > revealLine && bounds.bottom > 0
-    }
-    const isInReadingArea = (element: HTMLElement) => {
-      const bounds = element.getBoundingClientRect()
-      return bounds.top >= 0 && bounds.top <= revealLine && bounds.bottom > 0
-    }
-    const isRevealEligible = (element: HTMLElement) =>
-      isInReadingArea(element) || isBelowReadingArea(element)
-
-    const addInContext = (callback: () => void) => {
-      if (disposed) return
-      if (buildingContext) callback()
-      else context?.add(callback)
-    }
-
-    const animateTarget = (
-      element: HTMLElement,
-      preset: MotionPreset,
-      delay = 0
-    ) => {
-      if (disposed || initializedTargets.has(element)) return
-      if (!element.isConnected || !isRevealEligible(element)) return
-
-      initializedTargets.add(element)
-      const waitForScroll = isBelowReadingArea(element)
-
-      const images = Array.from(
-        element instanceof HTMLImageElement
-          ? [element]
-          : element.querySelectorAll<HTMLImageElement>("img")
-      )
-      const mediaReveal = preset === "mediaReveal" || preset === "architectureReveal"
-      const pendingImages = mediaReveal
-        ? images.filter((image) => !image.complete)
-        : []
-
-      if (pendingImages.length > 0) {
-        initializedTargets.delete(element)
-        if (waitingTargets.has(element)) return
-        waitingTargets.add(element)
-
-        const tryAfterMediaSettles = () => {
-          if (disposed || pendingImages.some((image) => !image.complete)) return
-          pendingImages.forEach((image) =>
-            removeImageListener(image, tryAfterMediaSettles)
-          )
-          waitingTargets.delete(element)
-          if (pendingImages.some((image) => image.naturalWidth === 0)) return
-          if (!isRevealEligible(element)) return
-          addInContext(() => animateTarget(element, preset, delay))
-          queueRefresh()
-        }
-
-        pendingImages.forEach((image) => {
-          image.addEventListener("load", tryAfterMediaSettles)
-          image.addEventListener("error", tryAfterMediaSettles)
-          imageListeners.push({ image, listener: tryAfterMediaSettles })
-        })
-        return
-      }
-
-      if (mediaReveal && images.some((image) => image.complete && image.naturalWidth === 0)) {
-        return
-      }
-
-      const trigger = {
-        trigger: element,
-        start: motionConfig.viewport.revealStart,
-        once: true,
-        fastScrollEnd: true,
-        invalidateOnRefresh: true,
-        toggleActions: "play none none none",
-      }
-
-      if (preset === "gentleParallax") {
-        if (window.matchMedia("(max-width: 767px)").matches) return
-        gsap.fromTo(
-          element,
-          { yPercent: -1.5 },
-          {
-            yPercent: 1.5,
-            ease: "none",
-            immediateRender: false,
-            scrollTrigger: {
-              ...trigger,
-              start: "top bottom",
-              end: "bottom top",
-              scrub: 0.65,
-              once: false,
-              fastScrollEnd: false,
-            },
+      switch (preset) {
+        case "lines":
+        case "textLineReveal": {
+          if (!element.textContent?.trim()) return null
+          const split = SplitText.create(element, {
+            type: "lines",
+            mask: "lines",
+            linesClass: "st-line",
+            aria: "auto",
+          })
+          if (split.lines.length === 0) {
+            split.revert()
+            return null
           }
-        )
-        return
-      }
-
-      if (preset === "wordReveal") {
-        const words = element.querySelectorAll<HTMLElement>(".word-reveal-word")
-        if (words.length === 0) return
-        gsap.fromTo(
-          words,
-          { autoAlpha: 0.88, yPercent: 34, rotateX: -2 },
-          {
-            autoAlpha: 1,
+          // Lines flip up out of their masks with a slight 3D tilt.
+          gsap.set(split.lines, { yPercent: 115, rotateX: -32, transformPerspective: 900, transformOrigin: "50% 100%" })
+          timeline.to(split.lines, {
             yPercent: 0,
             rotateX: 0,
-            duration: motionConfig.duration.wordReveal,
-            stagger: 0.035,
-            delay,
+            duration: motionConfig.duration.lines,
+            stagger: motionConfig.stagger.lines,
             ease: motionConfig.easing.mask,
-            clearProps: "opacity,visibility,transform",
-            immediateRender: false,
-            scrollTrigger: waitForScroll ? trigger : undefined,
+          })
+          timeline.eventCallback("onComplete", () => split.revert())
+          return timeline
+        }
+
+        case "wordReveal": {
+          const words = element.querySelectorAll<HTMLElement>(".word-reveal-word")
+          if (words.length === 0) return null
+          gsap.set(words, { yPercent: 112 })
+          timeline.to(words, {
+            yPercent: 0,
+            duration: motionConfig.duration.wordReveal,
+            stagger: motionConfig.stagger.words,
+            ease: motionConfig.easing.mask,
+            clearProps: "transform",
+          })
+          return timeline
+        }
+
+        case "wordmark": {
+          const letters = element.querySelectorAll<HTMLElement>("[data-wordmark-letter]")
+          if (letters.length === 0) return null
+          gsap.set(letters, { yPercent: 105 })
+          timeline.to(letters, {
+            yPercent: 0,
+            duration: motionConfig.duration.wordmark,
+            stagger: { each: motionConfig.stagger.letters, from: "center" },
+            ease: motionConfig.easing.mask,
+            clearProps: "transform",
+          })
+          return timeline
+        }
+
+        case "clipReveal": {
+          const radius = getComputedStyle(element).borderTopLeftRadius || "24px"
+          const media = element.querySelector<HTMLElement>("img, video")
+          // A frame settle, not a hidden image: ~85 % of the picture is visible from the start.
+          gsap.set(element, { clipPath: `inset(7% 5% 7% 5% round ${radius})` })
+          if (media) gsap.set(media, { scale: 1.1 })
+          timeline.to(element, {
+            clipPath: `inset(0% 0% 0% 0% round ${radius})`,
+            duration: motionConfig.duration.clipReveal,
+            ease: motionConfig.easing.smooth,
+            clearProps: "clipPath",
+          })
+          if (media) {
+            timeline.to(media, {
+              scale: 1,
+              duration: motionConfig.duration.clipReveal + 0.25,
+              ease: motionConfig.easing.smooth,
+              clearProps: "transform",
+            }, 0)
           }
-        )
-        return
-      }
+          return timeline
+        }
 
-      if (preset === "mediaReveal" || preset === "textLineReveal") {
-        const image = images[0]
-        const animatedElement = preset === "mediaReveal" && image ? image : element
-        const isImage = preset === "mediaReveal" && Boolean(image)
+        case "diagonalReveal": {
+          const media = element.querySelector<HTMLElement>("img, video")
+          gsap.set(element, { clipPath: "polygon(0% 0%, 0% 0%, -30% 100%, -30% 100%)" })
+          if (media) gsap.set(media, { scale: 1.12, xPercent: -3 })
+          timeline.to(element, {
+            clipPath: "polygon(0% 0%, 130% 0%, 100% 100%, -30% 100%)",
+            duration: motionConfig.duration.clipReveal,
+            ease: motionConfig.easing.wipe,
+            clearProps: "clipPath",
+          })
+          if (media) {
+            timeline.to(media, {
+              scale: 1,
+              xPercent: 0,
+              duration: motionConfig.duration.clipReveal + 0.2,
+              ease: motionConfig.easing.smooth,
+              clearProps: "transform",
+            }, 0)
+          }
+          return timeline
+        }
 
-        gsap.fromTo(
-          animatedElement,
-          isImage
-            ? { autoAlpha: 0.82, scale: 1.035 }
-            : { autoAlpha: 0.76, y: 16 },
-          {
+        case "mediaReveal": {
+          // Transparent product/infrastructure renders: a weighty settle, no masking.
+          gsap.set(element, { autoAlpha: 0, y: 36, scale: 0.94 })
+          timeline.to(element, {
             autoAlpha: 1,
             y: 0,
             scale: 1,
-            duration: isImage
-              ? motionConfig.duration.imageReveal
-              : motionConfig.duration.textLineReveal,
-            delay,
-            ease: motionConfig.easing.mask,
+            duration: motionConfig.duration.imageReveal,
+            ease: motionConfig.easing.enter,
             clearProps: "opacity,visibility,transform",
-            immediateRender: false,
-            scrollTrigger: waitForScroll ? trigger : undefined,
-          }
-        )
-        return
+          })
+          return timeline
+        }
+
+        case "architectureReveal": {
+          gsap.set(element, { autoAlpha: 0, y: 28, scale: 0.965, rotateX: 6, transformPerspective: 1200 })
+          timeline.to(element, {
+            autoAlpha: 1,
+            y: 0,
+            scale: 1,
+            rotateX: 0,
+            duration: motionConfig.duration.architectureReveal,
+            ease: motionConfig.easing.enter,
+            clearProps: "opacity,visibility,transform",
+          })
+          return timeline
+        }
+
+        case "drawLine": {
+          gsap.set(element, { scaleX: 0, transformOrigin: "0% 50%" })
+          timeline.to(element, {
+            scaleX: 1,
+            duration: motionConfig.duration.drawLine,
+            ease: motionConfig.easing.wipe,
+            clearProps: "transform",
+          })
+          return timeline
+        }
+
+        case "contentCrossfade": {
+          gsap.set(element, { autoAlpha: 0 })
+          timeline.to(element, {
+            autoAlpha: 1,
+            duration: motionConfig.duration.contentCrossfade,
+            ease: "power1.out",
+            clearProps: "opacity,visibility",
+          })
+          return timeline
+        }
+
+        case "cardRise": {
+          // Solution cards: a weighted rise with a slight backward tilt.
+          gsap.set(element, { autoAlpha: 0, y: 96, rotateX: 16, scale: 0.96, transformPerspective: 1100, transformOrigin: "50% 100%" })
+          timeline.to(element, {
+            autoAlpha: 1, y: 0, rotateX: 0, scale: 1, duration: 1.15, ease: "expo.out",
+            clearProps: "opacity,visibility,transform",
+          })
+          return timeline
+        }
+
+        case "cardWipe": {
+          // Product cards: clip-path wipe only, so Motion keeps sole ownership of
+          // the card's transform/opacity for its filter layout animations.
+          const radius = getComputedStyle(element).borderTopLeftRadius || "28px"
+          const art = element.querySelector<HTMLElement>(".product-art-img")
+          gsap.set(element, { clipPath: `inset(100% 0% 0% 0% round ${radius})` })
+          if (art) gsap.set(art, { yPercent: 18, scale: 0.9 })
+          timeline.to(element, { clipPath: `inset(0% 0% 0% 0% round ${radius})`, duration: 0.95, ease: "power4.out", clearProps: "clipPath" })
+          if (art) timeline.to(art, { yPercent: 0, scale: 1, duration: 1.1, ease: "expo.out", clearProps: "transform" }, 0.1)
+          return timeline
+        }
+
+        case "slideIn": {
+          const fromRight = element.dataset.motionFrom !== "left"
+          gsap.set(element, { autoAlpha: 0, x: fromRight ? 80 : -80, filter: "blur(6px)" })
+          timeline.to(element, {
+            autoAlpha: 1, x: 0, filter: "blur(0px)", duration: 1, ease: "expo.out",
+            clearProps: "opacity,visibility,transform,filter",
+          })
+          return timeline
+        }
+
+        case "wipeUp": {
+          // Directional image wipe from the bottom edge with a counter-scale.
+          const radius = getComputedStyle(element).borderTopLeftRadius || "24px"
+          const media = element.querySelector<HTMLElement>("img, video")
+          gsap.set(element, { clipPath: `inset(100% 0% 0% 0% round ${radius})` })
+          if (media) gsap.set(media, { scale: 1.18, yPercent: 6 })
+          timeline.to(element, { clipPath: `inset(0% 0% 0% 0% round ${radius})`, duration: 1.3, ease: "power4.inOut", clearProps: "clipPath" })
+          if (media) timeline.to(media, { scale: 1, yPercent: 0, duration: 1.6, ease: "expo.out", clearProps: "transform" }, 0.1)
+          return timeline
+        }
+
+        case "popIn": {
+          gsap.set(element, { autoAlpha: 0, scale: 0.86, y: 18 })
+          timeline.to(element, {
+            autoAlpha: 1, scale: 1, y: 0, duration: 0.8, ease: "back.out(1.6)",
+            clearProps: "opacity,visibility,transform",
+          })
+          return timeline
+        }
+
+        case "softReveal":
+        default: {
+          // Default entrance: rise with a soft focus pull.
+          gsap.set(element, { autoAlpha: 0, y: 48, filter: "blur(8px)" })
+          timeline.to(element, {
+            autoAlpha: 1,
+            y: 0,
+            filter: "blur(0px)",
+            duration: motionConfig.duration.softReveal,
+            ease: motionConfig.easing.enter,
+            clearProps: "opacity,visibility,transform,filter",
+          })
+          return timeline
+        }
       }
+    }
 
-      const from = preset === "contentCrossfade"
-        ? { autoAlpha: 0.9, y: 5 }
-        : preset === "architectureReveal"
-          ? { y: 8, scale: 0.995 }
-          : { autoAlpha: 0.84, y: 12, scale: 0.998 }
-      const duration = preset === "contentCrossfade"
-        ? motionConfig.duration.contentCrossfade
-        : preset === "architectureReveal"
-          ? motionConfig.duration.architectureReveal
-          : motionConfig.duration.softReveal
-
+    const createParallax = (element: HTMLElement) => {
+      if (window.matchMedia("(max-width: 767px)").matches) return
+      const distance = Number(element.dataset.parallax ?? 6)
       gsap.fromTo(
         element,
-        from,
+        { yPercent: -distance / 2 },
         {
-          autoAlpha: 1,
-          y: 0,
-          scale: 1,
-          duration,
-          delay,
-          ease: motionConfig.easing.smooth,
-          clearProps: "opacity,visibility,transform",
-          immediateRender: false,
-          scrollTrigger: waitForScroll ? trigger : undefined,
+          yPercent: distance / 2,
+          ease: "none",
+          scrollTrigger: {
+            trigger: element.parentElement ?? element,
+            start: "top bottom",
+            end: "bottom top",
+            scrub: 0.6,
+          },
         }
       )
     }
 
-    const initializeTarget = (element: HTMLElement) => {
-      const preset = element.dataset.motion as MotionPreset | undefined
-      if (!preset) return
+    const registerReveal = (element: HTMLElement, preset: MotionPreset, playNow: boolean) => {
+      if (entries.has(element) || !element.isConnected || !isHydrated(element)) return
+      const extraDelay = Number(element.dataset.motionDelay ?? 0)
 
-      if (preset === "staggerReveal") {
-        const children = Array.from(element.children).filter(
-          (child): child is HTMLElement => child instanceof HTMLElement
-        )
-        children.forEach((child, index) => {
-          // Each card owns its trigger, so a tall grid never reveals rows far below the viewport early.
-          animateTarget(child, "softReveal", (index % 4) * motionConfig.stagger.cards)
-        })
+      let timeline: gsap.core.Timeline | null = null
+      try {
+        timeline = buildTimeline(element, preset)
+      } catch {
+        gsap.set(element, { clearProps: "opacity,visibility,transform,clipPath" })
+        return
+      }
+      if (!timeline) return
+
+      // On client navigations, on-screen entrances start just after the page fades in.
+      const curtainDelay = playNow && !isFirstDocumentRun ? 0.08 : 0
+      const entry: RevealEntry = { element, timeline, delay: extraDelay + curtainDelay, state: "pending" }
+      entries.set(element, entry)
+
+      if (playNow) {
+        if (heldForCurtain) {
+          heldForCurtain.push(entry)
+          return
+        }
+        enqueue(entry)
         return
       }
 
-      animateTarget(element, preset)
+      entry.trigger = ScrollTrigger.create({
+        trigger: element,
+        start: motionConfig.viewport.revealStart,
+        once: true,
+        onEnter: (self) => {
+          const fast = Math.abs(self.getVelocity()) > motionConfig.viewport.fastScrollVelocity
+          enqueue(entry, fast)
+        },
+      })
     }
 
-    const initialize = () => {
-      if (disposed || !surface.isConnected) return
+    /**
+     * Decides whether a target may be hidden. First document load: only below the
+     * viewport. Client navigation: everything, and on-screen targets play at once.
+     */
+    const initializeTarget = (element: HTMLElement, allowOnScreen: boolean, fallbackPreset?: MotionPreset) => {
+      const preset = (element.dataset.motion as MotionPreset | undefined) ?? fallbackPreset
+      if (!preset) return
 
-      try {
-        context = gsap.context(() => {
-          const targets = Array.from(
-            surface.querySelectorAll<HTMLElement>("[data-motion]")
-          ).filter((element) => !element.parentElement?.closest("[data-motion]"))
-
-          targets.forEach(initializeTarget)
-        }, surface)
-      } catch {
-        context?.revert()
-        surface.querySelectorAll<HTMLElement>("[data-motion]").forEach((element) => {
-          element.style.removeProperty("opacity")
-          element.style.removeProperty("visibility")
-          element.style.removeProperty("clip-path")
-          element.style.removeProperty("transform")
-        })
-      } finally {
-        buildingContext = false
+      if (preset === "gentleParallax") {
+        createParallax(element)
+        return
       }
 
+      const below = isBelowViewport(element)
+      if (!below && !allowOnScreen) return
+      // Targets the reader has already scrolled past are never touched.
+      if (element.getBoundingClientRect().bottom < 0) return
+      registerReveal(element, preset === "staggerReveal" ? "softReveal" : preset, !below)
+    }
+
+    /** A stagger container hands each direct child its own reveal (own preset or softReveal). */
+    const initializeStaggerChildren = (container: HTMLElement, allowOnScreen: boolean) => {
+      Array.from(container.children)
+        .filter((child): child is HTMLElement => child instanceof HTMLElement)
+        .forEach((child) =>
+          initializeTarget(child, allowOnScreen, (container.dataset.motionChildren as MotionPreset | undefined) ?? "softReveal")
+        )
+    }
+
+    const collectTargets = (root: ParentNode) =>
+      Array.from(root.querySelectorAll<HTMLElement>("[data-motion]")).filter(
+        (element) => !element.parentElement?.closest("[data-motion]:not([data-motion='staggerReveal'])")
+      )
+
+    const initializeAll = (allowOnScreen: boolean) => {
+      context = gsap.context(() => {
+        // Parallax layers are scrubbed, never hidden, and may sit inside a revealed panel.
+        surface
+          .querySelectorAll<HTMLElement>("[data-motion='gentleParallax']")
+          .forEach((element) => {
+            if (isHydrated(element)) createParallax(element)
+          })
+
+        collectTargets(surface).forEach((element) => {
+          if (element.dataset.motion === "gentleParallax") return
+          const owner = element.parentElement?.closest<HTMLElement>("[data-motion]")
+          if (owner?.dataset.motion === "staggerReveal") return // handled by owner
+          if (element.dataset.motion === "staggerReveal") {
+            initializeStaggerChildren(element, allowOnScreen)
+            return
+          }
+          initializeTarget(element, allowOnScreen)
+        })
+      }, surface)
+      initialized = true
       queueRefresh()
     }
 
-    // Allow hydration and first layout to settle. Visible content is never hidden on setup.
-    const firstFrame = requestAnimationFrame(() => {
-      requestAnimationFrame(initialize)
+    const run = () => {
+      if (disposed || !surface.isConnected) return
+      try {
+        // Under the first-load preloader, on-screen sections can also be prepared
+        // hidden and then play as the curtain lifts (no flash: it covers them).
+        const curtain = isFirstDocumentRun ? getSiteIntroState() : "none"
+        if (curtain === "waiting") {
+          heldForCurtain = []
+          const release = () => {
+            const held = heldForCurtain ?? []
+            heldForCurtain = null
+            held.forEach((entry) => {
+              entry.delay += 0.45
+              enqueue(entry)
+            })
+          }
+          window.addEventListener(SITE_INTRO_REVEAL_EVENT, release, { once: true })
+          cleanups.push(() => window.removeEventListener(SITE_INTRO_REVEAL_EVENT, release))
+        }
+        // On a client navigation the new page is not painted yet, so masthead
+        // entrances can start hidden without a flash.
+        initializeAll(!isFirstDocumentRun || curtain !== "none")
+      } catch {
+        context?.revert()
+        surface.querySelectorAll<HTMLElement>("[data-motion]").forEach((element) => {
+          gsap.set(element, { clearProps: "opacity,visibility,transform,clipPath" })
+        })
+      }
+    }
+
+    if (isFirstDocumentRun) {
+      // Line splitting depends on final font metrics (bounded wait), and nothing
+      // may be touched before React has hydrated it.
+      let started = false
+      let attempts = 0
+      let retryTimer: number | undefined
+      const start = () => {
+        if (started || disposed) return
+        const pending = Array.from(
+          surface.querySelectorAll<HTMLElement>("[data-motion], [data-motion='staggerReveal'] > *")
+        ).some((element) => !isHydrated(element))
+        if (pending && attempts < 80) {
+          attempts += 1
+          retryTimer = window.setTimeout(start, 100)
+          return
+        }
+        started = true
+        documentEnhanced = true
+        run()
+      }
+      const fallback = window.setTimeout(start, 900)
+      document.fonts?.ready.then(() => requestAnimationFrame(start)).catch(start)
+      cleanups.push(() => {
+        window.clearTimeout(fallback)
+        if (retryTimer !== undefined) window.clearTimeout(retryTimer)
+      })
+    } else {
+      run()
+    }
+
+    // Dynamically inserted content (filters, carousels, async sections).
+    const pendingNodes = new Set<HTMLElement>()
+    let mutationFrame = 0
+    const flushMutations = () => {
+      mutationFrame = 0
+      if (disposed || !initialized) return
+      pendingNodes.forEach((node) => {
+        if (!node.isConnected) return
+        const candidates = node.matches("[data-motion]") ? [node, ...collectTargets(node)] : collectTargets(node)
+        context?.add(() => {
+          candidates.forEach((candidate) => {
+            if (entries.has(candidate)) return
+            const owner = candidate.parentElement?.closest<HTMLElement>("[data-motion]")
+            if (owner?.dataset.motion === "staggerReveal") {
+              if (isBelowViewport(candidate)) registerReveal(candidate, "softReveal", false)
+              return
+            }
+            // New on-screen UI is user-initiated; never hide it after paint.
+            if (isBelowViewport(candidate)) initializeTarget(candidate, false)
+          })
+        })
+      })
+      pendingNodes.clear()
+      queueRefresh()
+    }
+    const mutationObserver = new MutationObserver((records) => {
+      records.forEach((record) => {
+        record.addedNodes.forEach((node) => {
+          if (node instanceof HTMLElement) pendingNodes.add(node)
+        })
+        record.removedNodes.forEach((node) => {
+          if (!(node instanceof HTMLElement)) return
+          entries.forEach((entry, element) => {
+            if (node === element || node.contains(element)) {
+              entry.trigger?.kill()
+              entry.timeline.progress(1).kill()
+              entries.delete(element)
+            }
+          })
+        })
+      })
+      if (!mutationFrame) mutationFrame = requestAnimationFrame(flushMutations)
     })
+    mutationObserver.observe(surface, { childList: true, subtree: true })
 
-    surface.querySelectorAll<HTMLImageElement>("img").forEach((image) => {
-      if (image.complete) return
-      const listener = () => queueRefresh()
-      image.addEventListener("load", listener, { once: true })
-      image.addEventListener("error", listener, { once: true })
-      imageListeners.push({ image, listener })
-    })
+    // Layout changes (images, fonts, accordions) move trigger positions.
+    const resizeObserver = new ResizeObserver(queueRefresh)
+    resizeObserver.observe(surface)
+    const onImageSettled = (event: Event) => {
+      if (event.target instanceof HTMLImageElement) queueRefresh()
+    }
+    surface.addEventListener("load", onImageSettled, true)
 
-    document.fonts?.ready.then(queueRefresh).catch(() => undefined)
-
-    const resizeObserver = typeof ResizeObserver === "undefined"
-      ? undefined
-      : new ResizeObserver(queueRefresh)
-    resizeObserver?.observe(surface)
+    ScrollTrigger.addEventListener("scrollEnd", sweep)
+    ScrollTrigger.addEventListener("refresh", sweep)
+    window.addEventListener("load", sweep)
 
     return () => {
       disposed = true
-      cancelAnimationFrame(firstFrame)
-      cancelAnimationFrame(refreshFrame)
+      cleanups.forEach((cleanup) => cleanup())
+      cancelAnimationFrame(queueFrame)
+      cancelAnimationFrame(mutationFrame)
       if (refreshTimer !== undefined) window.clearTimeout(refreshTimer)
-      resizeObserver?.disconnect()
-      imageListeners.forEach(({ image, listener }) => {
-        image.removeEventListener("load", listener)
-        image.removeEventListener("error", listener)
-      })
+      mutationObserver.disconnect()
+      resizeObserver.disconnect()
+      surface.removeEventListener("load", onImageSettled, true)
+      ScrollTrigger.removeEventListener("scrollEnd", sweep)
+      ScrollTrigger.removeEventListener("refresh", sweep)
+      window.removeEventListener("load", sweep)
+      entries.forEach((entry) => entry.trigger?.kill())
+      entries.clear()
+      // Reverts split text and every inline start state, leaving the DOM visible.
       context?.revert()
     }
   }, [pathname, reducedMotion])

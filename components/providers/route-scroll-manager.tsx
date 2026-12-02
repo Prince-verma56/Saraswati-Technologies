@@ -4,6 +4,7 @@ import * as React from "react"
 import { usePathname, useRouter } from "next/navigation"
 import { useReducedMotion } from "@/hooks/use-reduced-motion"
 import { useSmoothScroll } from "@/components/providers/smooth-scroll-provider"
+import { announceNavigationStart } from "@/components/animation/route-progress"
 
 function decodeHash(hash: string) {
   try {
@@ -28,15 +29,24 @@ export function RouteScrollManager() {
     cancelPendingHash.current?.()
 
     const targetId = decodeHash(hash)
+    // Numeric targets only: Lenis applies CSS scroll-margin/scroll-padding to element
+    // targets, which would stack with this explicit header offset.
+    const targetTop = (target: HTMLElement) => {
+      const headerHeight = document.getElementById("site-header")?.getBoundingClientRect().height ?? 0
+      return Math.max(0, target.getBoundingClientRect().top + window.scrollY - (headerHeight + 16))
+    }
     const findAndScroll = () => {
       const target = document.getElementById(targetId)
       if (!target) return false
 
-      const headerHeight = document.getElementById("site-header")?.getBoundingClientRect().height ?? 0
-      scrollTo(target, {
-        offset: -(headerHeight + 16),
+      scrollTo(targetTop(target), {
         duration: 0.68,
         immediate: prefersReducedMotion,
+        onComplete: () => {
+          // Late layout (fonts, images, reveals) can move the target; correct once.
+          const drift = targetTop(target) - window.scrollY
+          if (Math.abs(drift) > 4) scrollTo(targetTop(target), { immediate: true })
+        },
       })
       return true
     }
@@ -97,6 +107,7 @@ export function RouteScrollManager() {
 
       event.preventDefault()
       const href = `${destination.pathname}${destination.search}${destination.hash}`
+      if (!samePath) announceNavigationStart(destination.pathname)
       router.push(href, { scroll: false })
 
       if (destination.hash && samePath) {

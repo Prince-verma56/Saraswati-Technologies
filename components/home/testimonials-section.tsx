@@ -1,78 +1,67 @@
 import Link from "next/link"
+import { ArrowUpRight } from "lucide-react"
 import { Container } from "@/components/layout/container"
+import { SectionHeading } from "@/components/layout/section-heading"
+import { EditorialCarousel } from "@/components/carousel/editorial-carousel"
 import { Button } from "@/components/ui/button"
-import { Quote, ArrowUpRight, CheckCircle2 } from "lucide-react"
 import { VERIFIED_TESTIMONIALS } from "@/data/mock/homepage-data"
+
+function initials(name: string) {
+  return name
+    .split(" ")
+    .map((part) => part[0])
+    .slice(0, 2)
+    .join("")
+}
 
 export function TestimonialsSection() {
   return (
-    <section className="w-full py-14 sm:py-20 bg-background" aria-labelledby="testimonials-heading">
+    <section className="section-y w-full overflow-hidden" aria-labelledby="testimonials-heading">
       <Container>
-        {/* Section Header */}
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
-          <div>
-            <div className="inline-flex items-center gap-2 mb-2">
-              <span className="text-xs font-bold tracking-widest text-primary uppercase">
-                Customer Proof
-              </span>
-            </div>
-            <h2
-              data-motion="textLineReveal"
-              id="testimonials-heading"
-              className="text-2xl sm:text-3xl md:text-4xl font-bold text-ink tracking-tight"
+        <SectionHeading
+          eyebrow="Customer proof"
+          id="testimonials-heading"
+          title="Trusted by SAP leaders and consulting teams"
+          description="Feedback from directors, SAP practice heads and executives who run their environments with Saraswati Technologies."
+          actions={
+            <Button
+              variant="outline"
+              className="h-11 gap-2 rounded-full border-border bg-white px-5 text-sm font-semibold hover:border-primary/40 hover:text-deep-blue"
+              render={<Link href="/reviews" />}
             >
-              Trusted by Enterprise Leaders Worldwide
-            </h2>
-            <p className="text-xs sm:text-sm text-muted-foreground mt-1 max-w-xl">
-              Authentic feedback from directors, SAP practice heads, and executives who rely on
-              Saraswati Technologies for mission-critical SAP hosting.
-            </p>
-          </div>
+              All client stories
+              <ArrowUpRight className="size-4" />
+            </Button>
+          }
+        />
 
-          <Button
-            variant="outline"
-            size="sm"
-            className="self-start sm:self-auto gap-1.5 rounded-full border-border bg-white text-xs font-semibold hover:border-primary/40 hover:text-deep-blue shrink-0"
-            render={<Link href="/reviews" />}
-          >
-            <span>View All Client Stories</span>
-            <ArrowUpRight className="size-3.5" />
-          </Button>
-        </div>
-
-        {/* Testimonials Cards Grid (horizontal snap scroll on mobile, 3-col grid on md+) */}
-        <div
-          data-motion="staggerReveal"
-          className="flex md:grid md:grid-cols-3 overflow-x-auto md:overflow-visible snap-x snap-mandatory gap-4 md:gap-6 pb-2 -mx-4 px-4 sm:-mx-6 sm:px-6 md:mx-0 md:px-0 md:pb-0 no-scrollbar"
-        >
-          {VERIFIED_TESTIMONIALS.slice(0, 3).map((item) => (
-            <div
-              key={item.id}
-              className="flex flex-col justify-between p-6 rounded-2xl bg-white border border-border shadow-xs hover:border-primary/40 hover:shadow-card transition-all w-[84vw] max-w-[340px] sm:w-[320px] md:w-auto shrink-0 snap-start"
-            >
-              <div className="space-y-4">
-                <div className="size-9 rounded-lg bg-primary/10 flex items-center justify-center text-primary">
-                  <Quote className="size-4" />
-                </div>
-                <p className="text-xs sm:text-sm text-body leading-relaxed italic">
-                  &ldquo;{item.quote}&rdquo;
-                </p>
-              </div>
-
-              <div className="pt-4 mt-4 border-t border-border/60 flex items-center justify-between">
+        <div className="mt-10 sm:mt-14">
+          <EditorialCarousel label="Client testimonials" revealSlides="slideIn" slideClassName="basis-[88%] md:basis-[50%] xl:basis-[38%]">
+            {VERIFIED_TESTIMONIALS.map((item) => (
+              <figure
+                key={item.id}
+                className="flex h-full flex-col justify-between rounded-[1.75rem] border border-border/80 bg-white p-7 shadow-[0_1px_2px_rgba(16,43,117,0.04)] transition-[box-shadow,border-color] duration-500 hover:border-primary/25 hover:shadow-float sm:p-9"
+              >
                 <div>
-                  <h3 className="text-xs font-bold text-ink">{item.name}</h3>
-                  <p className="text-[11px] text-muted-foreground">
-                    {item.role}, {item.company}
-                  </p>
+                  <span aria-hidden="true" className="block font-serif text-6xl leading-[0.6] text-primary/25">&ldquo;</span>
+                  <blockquote className="mt-5 text-[1.075rem] font-medium leading-[1.65] tracking-[-0.01em] text-ink sm:text-lg">
+                    {item.quote}
+                  </blockquote>
                 </div>
-                <div className="flex items-center gap-1 text-[10px] text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full font-medium">
-                  <CheckCircle2 className="size-3 shrink-0" />
-                  <span>Verified Client</span>
-                </div>
-              </div>
-            </div>
-          ))}
+                <figcaption className="mt-8 flex items-center gap-4 border-t border-border/70 pt-6">
+                  <span aria-hidden="true" className="flex size-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary to-brand-violet text-sm font-bold text-white">
+                    {initials(item.name)}
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block font-bold text-ink">{item.name}</span>
+                    <span className="block truncate text-sm text-body/75">
+                      {item.role}, {item.company}
+                    </span>
+                  </span>
+                </figcaption>
+              </figure>
+            ))}
+          </EditorialCarousel>
         </div>
       </Container>
     </section>

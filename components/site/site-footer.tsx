@@ -3,6 +3,7 @@
 import * as React from "react"
 import Link from "next/link"
 import { Container } from "@/components/layout/container"
+import { SiteBrand } from "@/components/site/site-brand"
 import {
   MapPin,
   Clock,
@@ -184,40 +185,10 @@ export function SiteFooter() {
         {/* ── 2. Top Footer Composition (5 Columns) ────────────────────────── */}
         <div className="relative z-10 pt-8 sm:pt-10 pb-8 sm:pb-10">
           <Container>
-            <div data-motion="staggerReveal" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-8 lg:gap-6 xl:gap-10">
+            <div data-motion="staggerReveal" className="grid grid-cols-2 gap-x-6 gap-y-9 lg:grid-cols-12 lg:gap-6 xl:gap-10">
               {/* ── Column 1: Brand Identity & Verified Contact Details ─────── */}
-              <div className="lg:col-span-4 space-y-4 text-left">
-                {/* Brand Logo & Typographic Lockup */}
-                <Link
-                  href="/"
-                  className="group inline-flex items-center gap-3 select-none outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-lg transition-opacity"
-                  aria-label="Saraswati Technologies - Return to homepage"
-                >
-                  {/* Brand Emblem */}
-                  <div className="relative flex items-center justify-center w-9 h-9 rounded-xl bg-gradient-to-br from-[#176BFF] via-[#102B75] to-[#7356F5] text-white shadow-xs group-hover:scale-105 transition-transform duration-200">
-                    <svg
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      className="w-4.5 h-4.5"
-                      aria-hidden="true"
-                    >
-                      <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
-                    </svg>
-                  </div>
-
-                  <div className="flex flex-col">
-                    <span className="text-[16px] font-bold text-ink tracking-tight leading-none group-hover:text-deep-blue transition-colors">
-                      Saraswati Technologies
-                    </span>
-                    <span className="text-[11px] font-medium text-muted-foreground tracking-tight leading-tight mt-0.5">
-                      SAP Hosting &amp; Cloud Managed Services
-                    </span>
-                  </div>
-                </Link>
+              <div className="col-span-2 lg:col-span-4 space-y-4 text-left">
+                <SiteBrand />
 
                 {/* Short Description */}
                 <p className="text-xs text-body leading-relaxed max-w-sm">
@@ -331,7 +302,7 @@ export function SiteFooter() {
               </div>
 
               {/* ── Column 5: Connect & Direct Channels ─────────────────────── */}
-              <div className="lg:col-span-2 space-y-3.5 text-left">
+              <div className="col-span-2 sm:col-span-1 lg:col-span-2 space-y-3.5 text-left">
                 <h3 className="text-[11px] font-mono font-bold tracking-widest text-ink uppercase">
                   Connect
                 </h3>
@@ -383,29 +354,28 @@ export function SiteFooter() {
           a purely visual, non-selectable background signature without clutter.
         */}
         <div
-          className="relative w-full overflow-hidden pointer-events-none select-none py-4 sm:py-5 border-t border-border/50"
+          className="relative w-full overflow-hidden pointer-events-none select-none border-t border-border/50 pt-6 sm:pt-8"
           aria-hidden="true"
         >
-          <div className="relative z-10 flex flex-col items-center justify-center px-4 pointer-events-none select-none">
+          <div className="relative z-10 flex flex-col items-center px-2">
+            {/* Letters rise from their masks as the footer enters (data-motion="wordmark"). */}
             <div
-              data-motion="mediaReveal"
-              className="w-full text-center font-black tracking-[-0.035em] uppercase leading-none text-[8.5vw] sm:text-[8vw] lg:text-[7.5vw] xl:text-[7vw] bg-gradient-to-b from-[#111A3A]/25 via-[#176BFF]/18 to-[#111A3A]/[0.05] bg-clip-text text-transparent pointer-events-none select-none drop-shadow-[0_1px_1px_rgba(255,255,255,0.85)]"
-              style={{
-                fontFamily: "var(--font-sans), system-ui, sans-serif",
-                userSelect: "none",
-                WebkitUserSelect: "none",
-              }}
+              data-motion="wordmark"
+              className="flex w-full justify-center font-black uppercase leading-[0.82] tracking-[-0.045em] text-[min(16.5vw,16rem)]"
             >
-              SARASWATI
+              {"SARASWATI".split("").map((letter, index) => (
+                <span key={`${letter}-${index}`} className="wordmark-letter-mask">
+                  <span
+                    data-wordmark-letter
+                    className="wordmark-letter bg-gradient-to-b from-[#111A3A]/30 via-[#176BFF]/20 to-[#176BFF]/[0.03] bg-clip-text text-transparent"
+                  >
+                    {letter}
+                  </span>
+                </span>
+              ))}
             </div>
-            <div
-              className="text-[9px] sm:text-[11px] font-extrabold tracking-[0.5em] sm:tracking-[0.65em] text-primary/50 uppercase text-center -mt-1 sm:-mt-1.5 pointer-events-none select-none"
-              style={{
-                userSelect: "none",
-                WebkitUserSelect: "none",
-              }}
-            >
-              T E C H N O L O G I E S
+            <div className="mb-5 mt-3 text-[10px] font-extrabold uppercase tracking-[0.75em] text-primary/55 sm:mb-6 sm:text-xs [margin-right:-0.75em]">
+              Technologies
             </div>
           </div>
         </div>
@@ -413,7 +383,8 @@ export function SiteFooter() {
         {/* ── 4. Bottom Signature Bar ────────────────────────────────────────── */}
         <div className="relative z-10 border-t border-border/80 bg-white/75 backdrop-blur-sm">
           <Container>
-            <div className="py-4 flex flex-col md:flex-row items-center justify-between gap-3 sm:gap-4 text-xs text-muted-foreground">
+            {/* Right padding keeps the back-to-top control clear of the WhatsApp button. */}
+            <div className="flex flex-col items-center justify-between gap-3 pb-24 pt-4 text-xs text-muted-foreground sm:gap-4 md:flex-row md:pb-4 md:pr-20">
               {/* Left: Copyright */}
               <div className="flex items-center gap-2 order-2 md:order-1 text-center md:text-left">
                 <span>© 2026 Saraswati Technologies. All rights reserved.</span>

@@ -16,7 +16,7 @@ export const metadata: Metadata = {
 
 export default function HomePage() {
   return (
-    <div className="flex flex-col w-full overflow-x-hidden">
+    <div className="flex w-full flex-col overflow-x-clip">
       {/* 1. Immersive Architectural Hero */}
       <HomeHero />
 

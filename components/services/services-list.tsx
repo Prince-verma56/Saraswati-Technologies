@@ -1,177 +1,283 @@
-import * as React from "react"
-import Link from "next/link"
 import Image from "next/image"
+import Link from "next/link"
+import { ArrowRight, Check } from "lucide-react"
 import { Container } from "@/components/layout/container"
-import {
-  ArrowRight,
-  CheckCircle2,
-} from "lucide-react"
+import { SectionHeading } from "@/components/layout/section-heading"
+import { ServicesIndex } from "@/components/services/services-index"
+import { cn } from "@/lib/utils"
 
-const SERVICES = [
+type Layout = "feature" | "split" | "split-reverse" | "process" | "spec"
+
+interface Service {
+  id: string
+  label: string
+  title: string
+  summary: string
+  visual: string
+  visualAlt: string
+  layout: Layout
+  deliverables: string[]
+  /** Ordered stages for process layouts. */
+  steps?: { title: string; text: string }[]
+}
+
+const SERVICES: Service[] = [
   {
     id: "monitoring-telemetry",
-    title: "24x7x365 System Telemetry & Proactive Monitoring",
-    subtitle: "Real-time anomaly detection across application, database, and OS layers.",
+    label: "System monitoring",
+    title: "System monitoring & proactive alerting",
+    summary: "Continuous visibility across the application, database and operating-system layers of your hosted SAP systems.",
     visual: "/images/experience/monitoring-operations.webp",
+    visualAlt: "Operations engineer viewing a monitoring wall",
+    layout: "feature",
     deliverables: [
-      "Continuous monitoring of CPU, RAM, and buffer cache utilization",
-      "Automated alerting on short dumps (ST22) and lock entries (SM12)",
-      "Background job monitoring (SM37) and failed update dispatch alerts (SM13)",
-      "Disk I/O latency monitoring and file system threshold alarms",
+      "CPU, memory and buffer utilisation monitoring",
+      "Short-dump (ST22) and lock-entry (SM12) alerting",
+      "Background job (SM37) and update (SM13) monitoring",
+      "File-system and disk threshold alerts",
     ],
   },
   {
     id: "basis-administration",
-    title: "Core SAP Basis Administration & Maintenance",
-    subtitle: "End-to-end operational governance of client landscapes.",
+    label: "Basis administration",
+    title: "Core SAP Basis administration",
+    summary: "Day-to-day technical administration that keeps each landscape secure, consistent and usable for your team.",
     visual: "/images/experience/dedicated-servers.webp",
+    visualAlt: "Rows of enterprise servers in a data hall",
+    layout: "split",
     deliverables: [
-      "User security administration, role assignments, and authorization checks",
-      "Spool work process management and output device configuration (SPAD)",
-      "Correction and Transport System (CTS / TMS) lifecycle management",
-      "Client copies, client exports, and non-production system refreshes",
+      "User administration, roles and authorisation checks",
+      "Spool and output-device configuration (SPAD)",
+      "Transport management (CTS / TMS)",
+      "Client copies, exports and non-production refreshes",
     ],
   },
   {
     id: "landscape-migration",
-    title: "Landscape Migration & Cloud Onboarding",
-    subtitle: "Low-downtime transition from on-premises to AWS, Azure, or GCP.",
+    label: "Landscape migration",
+    title: "Landscape migration & cloud onboarding",
+    summary: "Moving SAP systems between on-premises and cloud infrastructure in planned, verifiable stages.",
     visual: "/images/experience/landscape-migration.webp",
-    deliverables: [
-      "Homogeneous and heterogeneous SAP system copies and migrations",
-      "Cloud architecture sizing and virtual machine blueprinting",
-      "Database migration options (DMO with SUM) for HANA transitions",
-      "Post-migration parameter validation and go-live hypercare support",
+    visualAlt: "Data streams flowing between server racks",
+    layout: "process",
+    deliverables: [],
+    steps: [
+      { title: "Assess", text: "Review the current landscape, versions and dependencies." },
+      { title: "Size", text: "Plan cloud or server sizing and the target blueprint." },
+      { title: "Migrate", text: "Homogeneous or heterogeneous system copy; DMO with SUM for HANA moves." },
+      { title: "Validate", text: "Post-migration parameter and consistency checks." },
+      { title: "Hypercare", text: "Go-live support while users settle in." },
     ],
   },
   {
     id: "kernel-patching",
-    title: "Kernel Upgrades & Support Package Stacks (SPS)",
-    subtitle: "Keeping your SAP landscape resilient, compliant, and up-to-date.",
+    label: "Kernel & SPS",
+    title: "Kernel upgrades & support package stacks",
+    summary: "Keeping SAP systems current and patched, with changes rehearsed before they reach your working system.",
     visual: "/images/experience/server-maintenance.webp",
-    deliverables: [
-      "SAP Kernel rolling updates and compatibility verification",
-      "Support Package Stack (SPS) patching via Software Update Manager (SUM)",
-      "Proactive implementation of high-priority SAP Security Notes",
-      "Pre-patch sandbox simulation and rollback contingency planning",
+    visualAlt: "Technician servicing server hardware",
+    layout: "process",
+    deliverables: [],
+    steps: [
+      { title: "Rehearse", text: "Apply the change to a sandbox copy first." },
+      { title: "Plan rollback", text: "Agree the maintenance window and a rollback path." },
+      { title: "Apply", text: "Kernel updates and SPS via Software Update Manager (SUM)." },
+      { title: "Verify", text: "Compatibility checks and relevant SAP Security Notes." },
     ],
   },
   {
     id: "hana-administration",
-    title: "SAP HANA In-Memory Database Administration",
-    subtitle: "Maximizing database throughput and in-memory residency.",
+    label: "HANA administration",
+    title: "SAP HANA database administration",
+    summary: "Care for the in-memory database underneath your SAP applications.",
     visual: "/images/experience/hana-database.webp",
+    visualAlt: "Illuminated cylindrical storage array",
+    layout: "spec",
     deliverables: [
-      "Memory management, delta merge monitoring, and column-store optimization",
-      "HANA System Replication (HSR) configuration and failover testing",
-      "HANA Cockpit and Studio administration, trace analysis, and sizing",
-      "Persistent memory and storage tiering configuration",
+      "Memory management, delta merges and column-store health",
+      "HANA System Replication configuration",
+      "HANA Cockpit / Studio administration and trace analysis",
+      "Persistence and storage configuration",
     ],
   },
   {
     id: "backup-dr",
-    title: "Backup Engineering & Disaster Recovery Drills",
-    subtitle: "Zero-data-loss protection and verified business continuity plans.",
+    label: "Backup & recovery",
+    title: "Backup & recovery",
+    summary: "Scheduled backups and practised restores so project data stays recoverable.",
     visual: "/images/experience/backup-recovery.webp",
+    visualAlt: "Server units in a bright data hall",
+    layout: "split-reverse",
     deliverables: [
-      "Automated daily database backups with verified transaction log archiving",
-      "Point-in-time recovery (PITR) testing and recovery time verification",
-      "Off-site geo-redundant snapshot storage and encryption",
-      "Scheduled disaster recovery drills with documented recovery time actuals",
+      "Scheduled database backups with log archiving",
+      "Point-in-time recovery testing",
+      "Backup retention agreed per engagement",
+      "Documented restore procedures",
     ],
   },
   {
     id: "performance-tuning",
-    title: "Workload Analysis & Performance Tuning",
-    subtitle: "Identifying bottlenecks before they impact business transactions.",
+    label: "Performance tuning",
+    title: "Workload analysis & performance tuning",
+    summary: "Finding bottlenecks before they slow down the people using the system.",
     visual: "/images/experience/performance-tuning.webp",
+    visualAlt: "Cables and light trails across server racks",
+    layout: "split",
     deliverables: [
-      "Workload analysis via ST03N to isolate peak transaction response times",
-      "Expensive SQL statement identification and index recommendation",
-      "Buffer pool tuning, memory parameter optimization, and work process sizing",
-      "Operating system and database parameter alignment with SAP SAPnotes",
+      "Workload analysis with ST03N",
+      "Expensive SQL identification and index recommendations",
+      "Buffer, memory and work-process tuning",
+      "Parameter alignment with relevant SAP Notes",
     ],
   },
 ]
 
+function Deliverables({ items, dark = false }: { items: string[]; dark?: boolean }) {
+  return (
+    <ul className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+      {items.map((item) => (
+        <li key={item} className="flex items-start gap-3 text-sm leading-relaxed">
+          <span className={cn("mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full", dark ? "bg-white/15 text-white" : "bg-primary/10 text-primary")}>
+            <Check className="size-3" strokeWidth={3} />
+          </span>
+          <span className={dark ? "text-white/80" : "text-body"}>{item}</span>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function ChapterHeader({ service, index, dark = false }: { service: Service; index: number; dark?: boolean }) {
+  return (
+    <div>
+      <p className={cn("font-mono text-xs font-semibold", dark ? "text-[#8fb6ff]" : "text-primary")}>
+        {String(index + 1).padStart(2, "0")} / {String(SERVICES.length).padStart(2, "0")}
+      </p>
+      <h3 data-motion="lines" className={cn("text-subsection mt-3", dark ? "text-white" : "text-ink")}>
+        {service.title}
+      </h3>
+      <p className={cn("mt-3 max-w-xl text-[15px] leading-relaxed", dark ? "text-white/70" : "text-body")}>{service.summary}</p>
+    </div>
+  )
+}
+
+function EnquireLink({ id, dark = false }: { id: string; dark?: boolean }) {
+  return (
+    <Link
+      href={`/contact?service=${encodeURIComponent(id)}`}
+      className={cn("group mt-7 inline-flex items-center gap-2 text-sm font-bold", dark ? "text-white" : "text-ink hover:text-primary")}
+    >
+      Discuss this service
+      <span className={cn("flex size-8 items-center justify-center rounded-full transition-[background-color,transform] duration-300 group-hover:translate-x-0.5", dark ? "bg-white text-brand-night" : "bg-ink text-white group-hover:bg-primary")}>
+        <ArrowRight className="size-3.5" />
+      </span>
+    </Link>
+  )
+}
+
+function Chapter({ service, index }: { service: Service; index: number }) {
+  const media = (className: string, sizes: string) => (
+    <div data-motion="clipReveal" className={cn("relative overflow-hidden rounded-[1.5rem] bg-brand-mist", className)}>
+      <Image src={service.visual} alt={service.visualAlt} fill sizes={sizes} className="object-cover" />
+    </div>
+  )
+
+  if (service.layout === "feature") {
+    return (
+      <div>
+        {media("aspect-[16/8]", "(max-width: 1024px) 100vw, 60vw")}
+        <div className="mt-8 grid gap-8 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+          <ChapterHeader service={service} index={index} />
+          <div className="xl:pt-8">
+            <Deliverables items={service.deliverables} />
+            <EnquireLink id={service.id} />
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  if (service.layout === "process" && service.steps) {
+    return (
+      <div className="rounded-[1.75rem] border border-border/80 bg-white p-6 sm:p-8">
+        <div className="grid items-start gap-6 md:grid-cols-[minmax(0,1fr)_12rem]">
+          <ChapterHeader service={service} index={index} />
+          {media("hidden aspect-square md:block", "12rem")}
+        </div>
+        <ol data-motion="staggerReveal" className="mt-8 grid gap-3 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))]">
+          {service.steps.map((step, stepIndex) => (
+            <li key={step.title} className="relative rounded-2xl bg-brand-mist/80 p-4">
+              <span className="flex items-center gap-2">
+                <span className="flex size-7 items-center justify-center rounded-full bg-ink font-mono text-[11px] font-bold text-white">
+                  {stepIndex + 1}
+                </span>
+                <span aria-hidden="true" className="h-px flex-1 bg-gradient-to-r from-primary/40 to-transparent" />
+              </span>
+              <span className="mt-3 block text-[15px] font-bold text-ink">{step.title}</span>
+              <span className="mt-1 block text-[13px] leading-relaxed text-body/90">{step.text}</span>
+            </li>
+          ))}
+        </ol>
+        <EnquireLink id={service.id} />
+      </div>
+    )
+  }
+
+  if (service.layout === "spec") {
+    return (
+      <div className="relative overflow-hidden rounded-[1.75rem] bg-brand-night p-6 sm:p-8">
+        <div aria-hidden="true" className="absolute -right-20 -top-20 size-80 rounded-full bg-[radial-gradient(closest-side,rgba(23,107,255,0.35),transparent)]" />
+        <div className="relative grid gap-8 lg:grid-cols-[minmax(0,1fr)_14rem]">
+          <div>
+            <ChapterHeader service={service} index={index} dark />
+            <div className="mt-8">
+              <Deliverables items={service.deliverables} dark />
+            </div>
+            <EnquireLink id={service.id} dark />
+          </div>
+          {media("aspect-[4/5] lg:aspect-auto lg:h-full", "(max-width: 1024px) 100vw, 14rem")}
+        </div>
+      </div>
+    )
+  }
+
+  const reverse = service.layout === "split-reverse"
+  return (
+    <div className="grid items-center gap-8 md:grid-cols-2">
+      <div className={cn(reverse && "md:order-2")}>{media("aspect-[4/3.4]", "(max-width: 768px) 100vw, 30vw")}</div>
+      <div>
+        <ChapterHeader service={service} index={index} />
+        <div className="mt-6">
+          <Deliverables items={service.deliverables} />
+        </div>
+        <EnquireLink id={service.id} />
+      </div>
+    </div>
+  )
+}
+
 export function ServicesList() {
   return (
-    <section className="py-16 sm:py-20 bg-background">
+    <section className="section-y" aria-labelledby="services-scope-heading">
       <Container>
-        <div className="text-center max-w-2xl mx-auto mb-12 sm:mb-16 space-y-3">
-          <div className="inline-flex items-center gap-2">
-            <span className="text-xs font-bold tracking-widest text-primary uppercase">
-              Operational Scope
-            </span>
+        <SectionHeading
+          eyebrow="Operational scope"
+          id="services-scope-heading"
+          title="What our Basis team takes care of"
+          description="Seven areas of technical work, delivered for the SAP systems we host for you."
+        />
+
+        <div className="mt-12 grid gap-10 lg:grid-cols-[15rem_minmax(0,1fr)] xl:grid-cols-[16rem_minmax(0,1fr)] xl:gap-14">
+          <aside className="sticky top-24 hidden self-start lg:block">
+            <ServicesIndex items={SERVICES.map(({ id, label }) => ({ id, label }))} />
+          </aside>
+          <div className="min-w-0 space-y-16 sm:space-y-20">
+            {SERVICES.map((service, index) => (
+              <article key={service.id} id={service.id} className="scroll-mt-28">
+                <Chapter service={service} index={index} />
+              </article>
+            ))}
           </div>
-          <h2 data-motion="textLineReveal" className="text-2xl sm:text-3xl md:text-4xl font-extrabold text-ink tracking-tight">
-            Comprehensive Technical Basis Deliverables
-          </h2>
-          <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
-            Every engagement is governed by measurable SLAs, continuous telemetry from our Rajasthan operations facility, and dedicated escalation protocols.
-          </p>
-        </div>
-
-        <div data-motion="staggerReveal" className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {SERVICES.map((service, idx) => {
-            return (
-              <div
-                key={service.id}
-                id={service.id}
-                className={`group p-4 sm:p-5 rounded-3xl bg-white border border-border/80 shadow-2xs hover:shadow-card hover:border-primary/40 transition-[border-color,box-shadow] text-left flex flex-col justify-between scroll-mt-24 ${idx === SERVICES.length - 1 ? "md:col-span-2" : ""}`}
-              >
-                <div className={idx === SERVICES.length - 1
-                  ? "grid gap-4 space-y-0 md:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] md:items-start md:gap-x-6"
-                  : "space-y-4"}>
-                  <div className={`relative aspect-[16/8] w-full overflow-hidden rounded-2xl bg-surface-soft ${idx === SERVICES.length - 1 ? "md:row-span-2 md:aspect-auto md:h-full md:min-h-56" : ""}`}>
-                    <Image
-                      src={service.visual}
-                      alt=""
-                      fill
-                      sizes="(max-width: 768px) 100vw, 48vw"
-                      className="object-cover transition-transform duration-700 ease-out group-hover:scale-[1.025]"
-                    />
-                    <span className="absolute right-3 top-3 rounded-md bg-white/90 px-2 py-1 text-[11px] font-bold text-muted-foreground/70 font-mono">
-                      0{idx + 1}
-                    </span>
-                  </div>
-
-                  <div className={idx === SERVICES.length - 1 ? "space-y-1 md:col-start-2 md:row-start-1" : "space-y-1"}>
-                    <h3 className="text-base sm:text-lg font-bold text-ink group-hover:text-deep-blue transition-colors tracking-tight">
-                      {service.title}
-                    </h3>
-                    <p className="text-xs text-muted-foreground leading-relaxed">
-                      {service.subtitle}
-                    </p>
-                  </div>
-
-                  <div className={`pt-2 border-t border-border/60 space-y-2 ${idx === SERVICES.length - 1 ? "md:col-start-2 md:row-start-2" : ""}`}>
-                    {service.deliverables.map((item, i) => (
-                      <div key={i} className="flex items-start gap-2 text-xs">
-                        <CheckCircle2 className="size-3.5 text-emerald-600 shrink-0 mt-0.5" />
-                        <span className="text-[11px] text-muted-foreground leading-snug">
-                          {item}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="pt-5 mt-5 border-t border-border/60 flex items-center justify-between">
-                  <span className="text-[11px] text-muted-foreground font-medium">
-                    24x7 SLA Coverage
-                  </span>
-                  <Link
-                    href={`/contact?service=${encodeURIComponent(service.id)}`}
-                    className="inline-flex items-center gap-1.5 text-xs font-bold text-primary hover:underline"
-                  >
-                    <span>Request Sizing</span>
-                    <ArrowRight className="size-3.5" />
-                  </Link>
-                </div>
-              </div>
-            )
-          })}
         </div>
       </Container>
     </section>

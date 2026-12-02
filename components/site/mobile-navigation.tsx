@@ -3,224 +3,189 @@
 import * as React from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetDescription,
-  SheetTrigger,
-  SheetClose,
-} from "@/components/ui/sheet"
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "@/components/ui/accordion"
-import { Button } from "@/components/ui/button"
-import { SiteBrand } from "./site-brand"
+import { Dialog } from "@base-ui/react/dialog"
+import { ArrowUpRight, ChevronDown, Mail, Phone, Search, ShoppingBag, User, X } from "lucide-react"
 import { MAIN_NAVIGATION, HEADER_ACTIONS } from "@/content/navigation"
-import { Menu, Search, User, ShoppingBag, ArrowUpRight, Phone, Mail } from "lucide-react"
+import { COMPANY_CONTACT_DETAILS } from "@/content/footer"
+import { SiteBrand } from "@/components/site/site-brand"
+import { openSearch } from "@/components/search/search-store"
+import { useCommerce } from "@/components/providers/commerce-provider"
 import { cn } from "@/lib/utils"
 
+const EXTRA_LINKS = [
+  { title: "Client Stories & Reviews", href: "/reviews" },
+  { title: "Contact Us", href: "/contact" },
+]
+
+/**
+ * Full-screen navigation for widths below the desktop bar (< 1280 px).
+ *
+ * Base UI modal Dialog: focus trap, Escape, scroll lock and focus restoration to
+ * the menu button. The surface blooms open from the button as a circular
+ * clip-path; content follows in one short stagger (brand → close → shortcuts →
+ * links → CTA) so the menu is usable almost immediately. Sections expand as a
+ * single-open accordion with grid-row height animation.
+ */
 export function MobileNavigation() {
   const [open, setOpen] = React.useState(false)
+  const [expanded, setExpanded] = React.useState<string | null>(null)
   const pathname = usePathname()
+  const { cartCount, openCartDrawer } = useCommerce()
+
+  const close = () => setOpen(false)
+  const afterClose = (action: () => void) => {
+    setOpen(false)
+    window.setTimeout(action, 220)
+  }
+
+  const items = [...MAIN_NAVIGATION, ...EXTRA_LINKS.map((link) => ({ ...link, children: undefined }))]
 
   return (
-    <Sheet open={open} onOpenChange={setOpen}>
-      <SheetTrigger
-        render={
-          <Button
-            variant="ghost"
-            size="icon"
-            className="lg:hidden w-9 h-9 rounded-full border border-border/70 text-ink hover:bg-surface-soft hover:text-deep-blue outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            aria-label="Open navigation menu"
-          />
-        }
+    <Dialog.Root
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next)
+        if (!next) setExpanded(null)
+      }}
+    >
+      <Dialog.Trigger
+        aria-label="Open navigation menu"
+        className="flex size-10 items-center justify-center rounded-full bg-ink text-white shadow-[0_10px_24px_-12px_rgba(17,26,58,0.7)] outline-none transition-colors hover:bg-deep-blue focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:size-11 xl:hidden"
       >
-        <Menu className="size-4" />
-      </SheetTrigger>
+        <span aria-hidden="true" className="flex w-4 flex-col items-end gap-[5px]">
+          <span className="h-[1.5px] w-4 rounded-full bg-current" />
+          <span className="h-[1.5px] w-2.5 rounded-full bg-current" />
+        </span>
+      </Dialog.Trigger>
 
-      <SheetContent
-        side="right"
-        className="w-[85vw] max-w-[380px] p-0 flex flex-col h-full bg-background border-l border-border"
-      >
-        {/* Header / Brand identity */}
-        <SheetHeader className="p-4 border-b border-border/70 flex flex-row items-center justify-between text-left">
-          <div>
-            <SiteBrand onClick={() => setOpen(false)} />
-            <SheetTitle className="sr-only">Mobile Navigation Menu</SheetTitle>
-            <SheetDescription className="sr-only">
-              Browse Saraswati Technologies enterprise SAP solutions, products, and services.
-            </SheetDescription>
-          </div>
-        </SheetHeader>
+      <Dialog.Portal>
+        <Dialog.Popup
+          data-lenis-prevent
+          className="mobile-nav fixed inset-0 z-[65] flex h-[100dvh] w-screen flex-col overflow-hidden pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] outline-none"
+        >
+          <Dialog.Title className="sr-only">Site navigation</Dialog.Title>
+          <Dialog.Description className="sr-only">Browse Saraswati Technologies solutions, products and services.</Dialog.Description>
 
-        {/* Quick Utility Actions Row */}
-        <div className="grid grid-cols-3 gap-2 p-3 bg-surface-soft/60 border-b border-border/60">
-          <Link
-            href={HEADER_ACTIONS.search.href}
-            onClick={() => setOpen(false)}
-            className="flex flex-col items-center justify-center p-2 rounded-lg bg-surface border border-border text-center text-xs font-medium text-ink hover:border-primary/40 hover:text-deep-blue transition-all min-h-[44px]"
-          >
-            <Search className="size-4 mb-1 text-primary" />
-            <span>Search</span>
-          </Link>
-          <Link
-            href={HEADER_ACTIONS.account.href}
-            onClick={() => setOpen(false)}
-            className="flex flex-col items-center justify-center p-2 rounded-lg bg-surface border border-border text-center text-xs font-medium text-ink hover:border-primary/40 hover:text-deep-blue transition-all min-h-[44px]"
-          >
-            <User className="size-4 mb-1 text-primary" />
-            <span>Account</span>
-          </Link>
-          <Link
-            href={HEADER_ACTIONS.cart.href}
-            onClick={() => setOpen(false)}
-            className="flex flex-col items-center justify-center p-2 rounded-lg bg-surface border border-border text-center text-xs font-medium text-ink hover:border-primary/40 hover:text-deep-blue transition-all min-h-[44px]"
-          >
-            <ShoppingBag className="size-4 mb-1 text-primary" />
-            <span>Cart</span>
-          </Link>
-        </div>
-
-        {/* Scrollable Navigation Area */}
-        <div data-lenis-prevent className="flex-1 overflow-y-auto px-4 py-2">
-          {/* Top Links */}
-          <div className="border-b border-border/50 py-2">
-            <Link
-              href="/"
-              onClick={() => setOpen(false)}
-              className={cn(
-                "flex items-center justify-between py-2.5 px-3 rounded-lg text-sm font-medium transition-colors min-h-[44px]",
-                pathname === "/"
-                  ? "bg-primary/10 text-primary font-semibold"
-                  : "text-ink hover:bg-surface-soft"
-              )}
+          {/* Header row */}
+          <div className="flex items-center justify-between px-5 pt-4 sm:px-8">
+            <div className="mobile-nav-item" style={{ "--i": 0 } as React.CSSProperties}>
+              <SiteBrand onClick={close} />
+            </div>
+            <Dialog.Close
+              aria-label="Close navigation menu"
+              className="mobile-nav-item flex size-11 items-center justify-center rounded-full bg-ink text-white transition-[background-color,transform] duration-300 hover:rotate-90 hover:bg-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+              style={{ "--i": 1 } as React.CSSProperties}
             >
-              <span>Home</span>
-            </Link>
+              <X className="size-5" />
+            </Dialog.Close>
           </div>
 
-          {/* Accordion for Solutions, Products, Services */}
-          <Accordion className="w-full">
-            {MAIN_NAVIGATION.filter((item) => item.children && item.children.length > 0).map(
-              (item) => (
-                <AccordionItem key={item.title} value={item.title}>
-                  <AccordionTrigger className="text-sm font-medium text-ink py-3 px-3 hover:bg-surface-soft rounded-lg min-h-[44px]">
-                    <span>{item.title}</span>
-                  </AccordionTrigger>
-                  <AccordionContent className="pt-1 pb-3 pl-4 pr-2 space-y-1">
-                    {item.children?.map((sub) => (
-                      <Link
-                        key={sub.title}
-                        href={sub.href}
-                        onClick={() => setOpen(false)}
-                        className="flex flex-col p-2 rounded-lg hover:bg-surface-soft transition-colors min-h-[44px] justify-center"
-                      >
-                        <div className="flex items-center justify-between">
-                          <span className="text-xs font-medium text-ink">
-                            {sub.title}
+          {/* Quick actions */}
+          <div className="mobile-nav-item mt-5 grid grid-cols-3 gap-2 px-5 sm:px-8" style={{ "--i": 2 } as React.CSSProperties}>
+            <button type="button" onClick={() => afterClose(openSearch)} className="hero-glass flex h-14 items-center justify-center gap-2 rounded-2xl text-sm font-semibold text-ink active:scale-[0.98]">
+              <Search className="size-4 text-primary" />
+              Search
+            </button>
+            <Link href={HEADER_ACTIONS.account.href} onClick={close} className="hero-glass flex h-14 items-center justify-center gap-2 rounded-2xl text-sm font-semibold text-ink active:scale-[0.98]">
+              <User className="size-4 text-primary" />
+              Account
+            </Link>
+            <button type="button" onClick={() => afterClose(openCartDrawer)} className="hero-glass flex h-14 items-center justify-center gap-2 rounded-2xl text-sm font-semibold text-ink active:scale-[0.98]">
+              <ShoppingBag className="size-4 text-primary" />
+              Bag
+              {cartCount > 0 && <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-white">{cartCount}</span>}
+            </button>
+          </div>
+
+          {/* Primary navigation */}
+          <nav aria-label="Main" className="mt-4 min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-6 sm:px-8">
+            <ul className="divide-y divide-ink/[0.07]">
+              {items.map((item, index) => {
+                const isActive = item.href === "/" ? pathname === "/" : pathname.startsWith(item.href)
+                const hasChildren = Boolean(item.children?.length)
+                const isExpanded = expanded === item.title
+                const panelId = `mobile-nav-${item.title.toLowerCase().replace(/[^a-z]+/g, "-")}`
+
+                return (
+                  <li key={item.title} className="mobile-nav-item" style={{ "--i": 3 + index } as React.CSSProperties}>
+                    {hasChildren ? (
+                      <>
+                        <button
+                          type="button"
+                          aria-expanded={isExpanded}
+                          aria-controls={panelId}
+                          onClick={() => setExpanded(isExpanded ? null : item.title)}
+                          className="flex w-full items-center gap-4 py-4 text-left"
+                        >
+                          <span className="w-6 font-mono text-[11px] text-primary">{String(index + 1).padStart(2, "0")}</span>
+                          <span className={cn("flex-1 text-[1.65rem] font-semibold leading-none tracking-[-0.03em] sm:text-3xl", isActive ? "text-primary" : "text-ink")}>
+                            {item.title}
                           </span>
-                          {sub.badge && (
-                            <span className="text-[10px] font-medium px-1.5 py-0.2 rounded-full bg-primary/10 text-primary">
-                              {sub.badge}
-                            </span>
-                          )}
+                          <span className={cn("flex size-9 items-center justify-center rounded-full border transition-[transform,background-color,border-color,color] duration-500", isExpanded ? "rotate-180 border-ink bg-ink text-white" : "border-ink/15 text-ink")}>
+                            <ChevronDown className="size-4" />
+                          </span>
+                        </button>
+                        <div id={panelId} className={cn("mobile-nav-panel grid", isExpanded && "is-open")}>
+                          <div className="min-h-0 overflow-hidden">
+                            <ul className="space-y-1 pb-4 pl-10">
+                              {item.children?.map((sub, subIndex) => (
+                                <li key={sub.title} className="mobile-nav-sub" style={{ "--j": subIndex } as React.CSSProperties}>
+                                  <Link href={sub.href} onClick={close} tabIndex={isExpanded ? 0 : -1} className="block rounded-xl px-3 py-2.5 transition-colors hover:bg-white/70">
+                                    <span className="flex items-center gap-2 text-[15px] font-semibold text-ink">
+                                      {sub.title}
+                                      {sub.badge && <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary">{sub.badge}</span>}
+                                    </span>
+                                    <span className="mt-0.5 block text-xs leading-snug text-body/75">{sub.description}</span>
+                                  </Link>
+                                </li>
+                              ))}
+                              <li className="mobile-nav-sub" style={{ "--j": item.children?.length ?? 0 } as React.CSSProperties}>
+                                <Link href={item.href} onClick={close} tabIndex={isExpanded ? 0 : -1} className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-bold text-primary">
+                                  View all {item.title.toLowerCase()} <ArrowUpRight className="size-3.5" />
+                                </Link>
+                              </li>
+                            </ul>
+                          </div>
                         </div>
-                        <span className="text-[11px] text-muted-foreground line-clamp-1 mt-0.5">
-                          {sub.description}
+                      </>
+                    ) : (
+                      <Link href={item.href} onClick={close} aria-current={isActive ? "page" : undefined} className="group flex items-center gap-4 py-4">
+                        <span className="w-6 font-mono text-[11px] text-primary">{String(index + 1).padStart(2, "0")}</span>
+                        <span className={cn("flex-1 text-[1.65rem] font-semibold leading-none tracking-[-0.03em] transition-colors sm:text-3xl", isActive ? "text-primary" : "text-ink group-hover:text-primary")}>
+                          {item.title}
                         </span>
+                        <ArrowUpRight className="size-5 text-ink/30 transition-[color,transform] duration-300 group-hover:rotate-45 group-hover:text-primary" />
                       </Link>
-                    ))}
-                    <div className="pt-1 border-t border-border/40">
-                      <Link
-                        href={item.href}
-                        onClick={() => setOpen(false)}
-                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary py-1.5 px-2 hover:underline"
-                      >
-                        <span>View All {item.title}</span>
-                        <ArrowUpRight className="size-3" />
-                      </Link>
-                    </div>
-                  </AccordionContent>
-                </AccordionItem>
-              )
-            )}
-          </Accordion>
+                    )}
+                  </li>
+                )
+              })}
+            </ul>
+          </nav>
 
-          {/* Secondary Links */}
-          <div className="border-t border-border/50 py-2 space-y-0.5">
+          {/* Bottom CTA */}
+          <div className="mobile-nav-item border-t border-ink/[0.07] px-5 pb-5 pt-4 sm:px-8" style={{ "--i": 3 + items.length } as React.CSSProperties}>
             <Link
-              href="/about"
-              onClick={() => setOpen(false)}
-              className={cn(
-                "flex items-center justify-between py-2.5 px-3 rounded-lg text-sm font-medium transition-colors min-h-[44px]",
-                pathname === "/about"
-                  ? "bg-primary/10 text-primary font-semibold"
-                  : "text-ink hover:bg-surface-soft"
-              )}
+              href={HEADER_ACTIONS.quote.href}
+              onClick={close}
+              className="group flex h-14 items-center justify-between rounded-full bg-ink pl-6 pr-2 text-base font-bold text-white transition-colors hover:bg-primary"
             >
-              <span>About Saraswati</span>
+              Get a Quote
+              <span className="flex size-10 items-center justify-center rounded-full bg-white/15 transition-transform duration-500 group-hover:rotate-45">
+                <ArrowUpRight className="size-4" />
+              </span>
             </Link>
-            <Link
-              href="/reviews"
-              onClick={() => setOpen(false)}
-              className={cn(
-                "flex items-center justify-between py-2.5 px-3 rounded-lg text-sm font-medium transition-colors min-h-[44px]",
-                pathname === "/reviews"
-                  ? "bg-primary/10 text-primary font-semibold"
-                  : "text-ink hover:bg-surface-soft"
-              )}
-            >
-              <span>Client Stories &amp; Reviews</span>
-            </Link>
-            <Link
-              href="/contact"
-              onClick={() => setOpen(false)}
-              className={cn(
-                "flex items-center justify-between py-2.5 px-3 rounded-lg text-sm font-medium transition-colors min-h-[44px]",
-                pathname === "/contact"
-                  ? "bg-primary/10 text-primary font-semibold"
-                  : "text-ink hover:bg-surface-soft"
-              )}
-            >
-              <span>Contact Us</span>
-            </Link>
-          </div>
-
-          {/* Verified Contact Info in Drawer */}
-          <div className="p-3 my-2 rounded-xl bg-surface-soft/80 border border-border text-xs text-muted-foreground space-y-1.5">
-            <div className="flex items-center gap-2 text-ink font-medium">
-              <Phone className="size-3.5 text-primary shrink-0" />
-              <span>+91-701-462-1884</span>
+            <div className="mt-3 flex flex-wrap items-center justify-center gap-x-5 gap-y-1 text-xs text-body/80">
+              <a href={`tel:${COMPANY_CONTACT_DETAILS.phones[0].replace(/[^+\d]/g, "")}`} className="inline-flex items-center gap-1.5 hover:text-primary">
+                <Phone className="size-3.5 text-primary" /> {COMPANY_CONTACT_DETAILS.phones[0]}
+              </a>
+              <a href={`mailto:${COMPANY_CONTACT_DETAILS.email}`} className="inline-flex items-center gap-1.5 hover:text-primary">
+                <Mail className="size-3.5 text-primary" /> {COMPANY_CONTACT_DETAILS.email}
+              </a>
             </div>
-            <div className="flex items-center gap-2">
-              <Mail className="size-3.5 text-primary shrink-0" />
-              <span>support@saraswatitechnologies.in</span>
-            </div>
-            <p className="text-[11px] text-muted-foreground/80 pt-1">
-              24X7X365 Operations • Sri Ganganagar, Rajasthan
-            </p>
           </div>
-        </div>
-
-        {/* Footer Drawer Action CTA */}
-        <div className="p-4 border-t border-border bg-surface-soft/40">
-          <SheetClose render={<div className="w-full" />}>
-            <Link
-              href="/contact"
-              onClick={() => setOpen(false)}
-              className="flex items-center justify-center gap-2 w-full py-3 px-4 rounded-xl bg-ink text-white text-sm font-semibold hover:bg-deep-blue active:scale-98 transition-all shadow-xs min-h-[44px]"
-            >
-              <span>Get a Quote</span>
-              <ArrowUpRight className="size-4" />
-            </Link>
-          </SheetClose>
-        </div>
-      </SheetContent>
-    </Sheet>
+        </Dialog.Popup>
+      </Dialog.Portal>
+    </Dialog.Root>
   )
 }

@@ -3,6 +3,9 @@ import { SiteFooter } from "@/components/site/site-footer"
 import { CartDrawer } from "@/components/cart/cart-drawer"
 import { MotionSurface } from "@/components/animation/motion-surface"
 import { RouteScrollManager } from "@/components/providers/route-scroll-manager"
+import { WhatsAppFab } from "@/components/site/whatsapp-fab"
+import { RouteProgress } from "@/components/animation/route-progress"
+import { SearchOverlay } from "@/components/search/search-overlay"
 
 export default function SiteLayout({
   children,
@@ -11,6 +14,7 @@ export default function SiteLayout({
 }) {
   return (
     <div className="flex flex-col min-h-screen bg-background text-foreground">
+      <RouteProgress />
       <SiteHeader />
       <RouteScrollManager />
       <MotionSurface>
@@ -18,6 +22,8 @@ export default function SiteLayout({
         <SiteFooter />
       </MotionSurface>
       <CartDrawer />
+      <WhatsAppFab />
+      <SearchOverlay />
     </div>
   )
 }

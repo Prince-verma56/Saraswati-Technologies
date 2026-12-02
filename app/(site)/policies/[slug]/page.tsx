@@ -1,7 +1,9 @@
+import { Suspense } from "react"
 import { notFound } from "next/navigation"
 import type { Metadata } from "next"
 import { POLICIES } from "@/components/policies/policy-data"
 import { PolicyView } from "@/components/policies/policy-view"
+import { DocumentSkeleton } from "@/components/feedback/skeletons"
 
 interface PolicyPageProps {
   params: Promise<{ slug: string }>
@@ -36,7 +38,8 @@ export async function generateMetadata({
   }
 }
 
-export default async function PolicyDetailPage({ params }: PolicyPageProps) {
+/** Reads URL data inside the Suspense boundary so the route shell stays shareable. */
+async function PolicyContent({ params }: PolicyPageProps) {
   const { slug } = await params
   const policy = POLICIES[slug]
 
@@ -45,4 +48,12 @@ export default async function PolicyDetailPage({ params }: PolicyPageProps) {
   }
 
   return <PolicyView policy={policy} />
+}
+
+export default function PolicyDetailPage({ params }: PolicyPageProps) {
+  return (
+    <Suspense fallback={<DocumentSkeleton />}>
+      <PolicyContent params={params} />
+    </Suspense>
+  )
 }

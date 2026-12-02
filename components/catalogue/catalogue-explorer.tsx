@@ -4,11 +4,9 @@ import * as React from "react"
 import { AnimatePresence, LayoutGroup, motion } from "motion/react"
 import Link from "next/link"
 import { useRouter, useSearchParams, usePathname } from "next/navigation"
+import { ChevronLeft, ChevronRight, RotateCcw, Search, Server, SlidersHorizontal, X } from "lucide-react"
 import { Container } from "@/components/layout/container"
-import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
-import { Checkbox } from "@/components/ui/checkbox"
 import {
   Select,
   SelectContent,
@@ -24,33 +22,16 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet"
-import { ProductImage } from "@/components/media/product-image"
-import { useCommerce, generateLineId } from "@/components/providers/commerce-provider"
-import { getProductImage } from "@/data/catalogue/product-images"
-import { flyToCartDrawer } from "@/lib/fly-to-cart"
-import { showCartToast } from "@/components/cart/cart-toast"
+import { ProductCardBody, productCardClassName } from "@/components/catalogue/product-card"
+import { FilterPanel, type FilterGroup } from "@/components/catalogue/filter-panel"
+import { useQuickAdd } from "@/hooks/use-quick-add"
 import { useReducedMotion } from "@/hooks/use-reduced-motion"
-import {
-  Search,
-  Filter,
-  ChevronDown,
-  RotateCcw,
-  ShoppingCart,
-  ChevronLeft,
-  ChevronRight,
-  ShieldCheck,
-  Server,
-} from "lucide-react"
 import {
   queryProducts,
   CATALOGUE_CATEGORIES,
   CATALOGUE_DEPLOYMENTS,
 } from "@/data/catalogue/products-repository"
-import {
-  CatalogueProduct,
-  ProductCategory,
-  ProductDeployment,
-} from "@/data/catalogue/products-data"
+import type { ProductCategory, ProductDeployment } from "@/data/catalogue/products-data"
 import { cn } from "@/lib/utils"
 
 interface CatalogueExplorerProps {
@@ -60,675 +41,367 @@ interface CatalogueExplorerProps {
   subtitle?: string
 }
 
+type SortOrder = "name-asc" | "name-desc" | "featured"
+
+const FAMILIES = CATALOGUE_CATEGORIES.filter((value): value is ProductCategory => value !== "All")
+
+const DEPLOYMENT_LABELS: Record<ProductDeployment, string> = {
+  Cloud: "SAP Cloud Server",
+  "On-Premises": "On-Premises Server",
+  Hybrid: "Hybrid",
+}
+
+const SORT_LABELS: Record<SortOrder, string> = {
+  featured: "Featured first",
+  "name-asc": "Name (A–Z)",
+  "name-desc": "Name (Z–A)",
+}
+
+function isFamily(value: string): value is ProductCategory {
+  return (FAMILIES as string[]).includes(value)
+}
+
+function isDeployment(value: string): value is ProductDeployment {
+  return (CATALOGUE_DEPLOYMENTS as string[]).includes(value)
+}
+
 export function CatalogueExplorer({
   initialCategory,
   initialDeployment,
-  title = "Find the Right SAP Solution for Your Business",
-  subtitle = "Explore SAP platforms, infrastructure solutions, enterprise applications and specialized business modules.",
+  title = "Find the right SAP system for your business",
+  subtitle = "Explore SAP platforms, infrastructure environments, enterprise applications and specialised modules.",
 }: CatalogueExplorerProps) {
   const router = useRouter()
   const pathname = usePathname()
   const searchParams = useSearchParams()
-  const { addToCart, openCartDrawer, setLastAddedLineId } = useCommerce()
+  const onAdd = useQuickAdd()
   const prefersReducedMotion = useReducedMotion()
   const searchInputRef = React.useRef<HTMLInputElement>(null)
+  const resultsRef = React.useRef<HTMLDivElement>(null)
 
-  // Read URL search params
+  // ── URL state (shareable, back/forward safe) ─────────────────────────────
   const urlQuery = searchParams.get("q") || ""
-  const selectedCategory = (searchParams.get("category") as ProductCategory | "All") || initialCategory || "All"
-  const urlDeployment = (searchParams.get("deployment") as ProductDeployment | "All") || initialDeployment || "All"
-  const urlDeploymentsParam = searchParams.get("deployments")
-  const selectedDeployments: ProductDeployment[] = React.useMemo(() => {
-    if (urlDeploymentsParam) {
-      return urlDeploymentsParam.split(",") as ProductDeployment[]
-    }
-    if (urlDeployment !== "All") {
-      return [urlDeployment]
-    }
-    return []
-  }, [urlDeploymentsParam, urlDeployment])
-  const sortOrder = (searchParams.get("sort") as "name-asc" | "name-desc" | "featured") || "featured"
-  const currentPage = parseInt(searchParams.get("page") || "1", 10)
+  const categoryParam = searchParams.get("category")
+  const families: ProductCategory[] = React.useMemo(() => {
+    if (categoryParam) return categoryParam.split(",").filter(isFamily)
+    return initialCategory && initialCategory !== "All" ? [initialCategory] : []
+  }, [categoryParam, initialCategory])
+  const deploymentsParam = searchParams.get("deployments") ?? searchParams.get("deployment")
+  const deployments: ProductDeployment[] = React.useMemo(() => {
+    if (deploymentsParam) return deploymentsParam.split(",").filter(isDeployment)
+    return initialDeployment && initialDeployment !== "All" ? [initialDeployment] : []
+  }, [deploymentsParam, initialDeployment])
+  const featuredOnly = searchParams.get("featured") === "1"
+  const sortParam = searchParams.get("sort")
+  const sortOrder: SortOrder = sortParam === "name-asc" || sortParam === "name-desc" ? sortParam : "featured"
+  const currentPage = Math.max(1, parseInt(searchParams.get("page") || "1", 10) || 1)
 
-  // Local state for instant text input typing
+  // Instant typing, synced back when the URL changes externally (history/reset).
   const [searchQuery, setSearchQuery] = React.useState(urlQuery)
   const [prevUrlQuery, setPrevUrlQuery] = React.useState(urlQuery)
-  const [mobileFilterOpen, setMobileFilterOpen] = React.useState(false)
-
-  // Sync text input when urlQuery changes externally (e.g. browser back/forward or reset)
+  const [sheetOpen, setSheetOpen] = React.useState(false)
   if (urlQuery !== prevUrlQuery) {
     setPrevUrlQuery(urlQuery)
     setSearchQuery(urlQuery)
   }
 
-  // Push updated filter state to URL
   const updateUrl = React.useCallback(
     (updates: {
       q?: string
-      category?: ProductCategory | "All"
+      families?: ProductCategory[]
       deployments?: ProductDeployment[]
-      sort?: "name-asc" | "name-desc" | "featured"
+      featured?: boolean
+      sort?: SortOrder
       page?: number
     }) => {
       const params = new URLSearchParams()
+      const nextQ = updates.q ?? searchQuery
+      const nextFamilies = updates.families ?? families
+      const nextDeployments = updates.deployments ?? deployments
+      const nextFeatured = updates.featured ?? featuredOnly
+      const nextSort = updates.sort ?? sortOrder
+      const nextPage = updates.page ?? 1
 
-      const newQ = updates.q !== undefined ? updates.q : searchQuery
-      const newCat = updates.category !== undefined ? updates.category : selectedCategory
-      const newDeps = updates.deployments !== undefined ? updates.deployments : selectedDeployments
-      const newSort = updates.sort !== undefined ? updates.sort : sortOrder
-      const newPage = updates.page !== undefined ? updates.page : 1
-
-      if (newQ.trim()) params.set("q", newQ.trim())
-      if (newCat && newCat !== "All") params.set("category", newCat)
-      if (newDeps.length > 0) params.set("deployments", newDeps.join(","))
-      if (newSort && newSort !== "featured") params.set("sort", newSort)
-      if (newPage > 1) params.set("page", newPage.toString())
+      if (nextQ.trim()) params.set("q", nextQ.trim())
+      if (nextFamilies.length > 0) params.set("category", nextFamilies.join(","))
+      if (nextDeployments.length > 0) params.set("deployments", nextDeployments.join(","))
+      if (nextFeatured) params.set("featured", "1")
+      if (nextSort !== "featured") params.set("sort", nextSort)
+      if (nextPage > 1) params.set("page", String(nextPage))
 
       const qs = params.toString()
-      const newUrl = qs ? `${pathname}?${qs}` : pathname
-      router.push(newUrl, { scroll: false })
+      router.push(qs ? `${pathname}?${qs}` : pathname, { scroll: false })
     },
-    [searchQuery, selectedCategory, selectedDeployments, sortOrder, pathname, router]
+    [searchQuery, families, deployments, featuredOnly, sortOrder, pathname, router]
   )
 
-  // Query products repository
-  const queryResult = React.useMemo(() => {
-    return queryProducts({
-      query: searchQuery,
-      category: selectedCategory,
-      deployments: selectedDeployments,
-      sort: sortOrder,
-      page: currentPage,
-      pageSize: 12,
-    })
-  }, [searchQuery, selectedCategory, selectedDeployments, sortOrder, currentPage])
+  const queryResult = React.useMemo(
+    () =>
+      queryProducts({
+        query: searchQuery,
+        categories: families,
+        deployments,
+        featuredOnly,
+        sort: sortOrder,
+        page: currentPage,
+        pageSize: 12,
+      }),
+    [searchQuery, families, deployments, featuredOnly, sortOrder, currentPage]
+  )
 
-  // Handlers
-  const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const val = e.target.value
-    setSearchQuery(val)
-    updateUrl({ q: val, page: 1 })
-  }
+  const toggle = <T,>(list: T[], value: T) =>
+    list.includes(value) ? list.filter((item) => item !== value) : [...list, value]
 
-  const handleCategorySelect = (cat: ProductCategory | "All") => {
-    updateUrl({ category: cat, page: 1 })
-  }
-
-  const handleToggleDeployment = (dep: ProductDeployment) => {
-    const updated = selectedDeployments.includes(dep)
-      ? selectedDeployments.filter((d) => d !== dep)
-      : [...selectedDeployments, dep]
-    updateUrl({ deployments: updated, page: 1 })
-  }
-
-  const handleSortChange = (val: "name-asc" | "name-desc" | "featured") => {
-    updateUrl({ sort: val })
-  }
-
-  const handlePageChange = (newPage: number) => {
-    updateUrl({ page: newPage })
-  }
-
-  const focusSearch = () => {
-    requestAnimationFrame(() => searchInputRef.current?.focus({ preventScroll: true }))
-  }
-
-  const handleQuickAdd = (
-    e: React.MouseEvent<HTMLButtonElement>,
-    product: CatalogueProduct
-  ) => {
-    e.preventDefault()
-    e.stopPropagation()
-
-    const resolvedImage =
-      getProductImage(product.slug) || product.image || product.visualUrl
-    const targetLineId = generateLineId(product.id, 3, product.deployment)
-
-    addToCart({
-      id: targetLineId,
-      productId: product.id,
-      productTitle: product.title,
-      productSlug: product.slug,
-      deploymentLabel: product.deployment,
-      durationMonths: 3,
-      quantity: 1,
-      currency: "INR",
-      deliveryEstimate: "24-48 Business Hours",
-      image: resolvedImage || undefined,
-      category: product.category,
-      pricingModel: "quote",
-    })
-
-    openCartDrawer()
-
-    if (!prefersReducedMotion && typeof document !== "undefined") {
-      const cardEl = e.currentTarget.closest(`[data-product-card="${product.id}"]`)
-      const sourceEl =
-        (cardEl?.querySelector(
-          `[data-product-image="${product.id}"]`
-        ) as HTMLElement | null) || (cardEl as HTMLElement | null)
-
-      if (sourceEl) {
-        flyToCartDrawer({
-          sourceElement: sourceEl,
-          targetLineId,
-          imageSrc: resolvedImage || undefined,
-          onBeforeFlight: () => {
-            setLastAddedLineId(targetLineId)
-          },
-          onLand: () => {
-            setLastAddedLineId(null)
-            showCartToast({
-              title: product.title,
-              durationMonths: 3,
-              quantity: 1,
-            })
-          },
-        })
-      } else {
-        setLastAddedLineId(null)
-        showCartToast({
-          title: product.title,
-          durationMonths: 3,
-          quantity: 1,
-        })
-      }
-    } else {
-      setLastAddedLineId(null)
-      showCartToast({
-        title: product.title,
-        durationMonths: 3,
-        quantity: 1,
-      })
-    }
-  }
-
-  const handleResetFilters = () => {
+  const resetFilters = () => {
     setSearchQuery("")
     router.push(pathname, { scroll: false })
   }
 
-  const isFilterActive =
-    searchQuery.trim().length > 0 ||
-    selectedCategory !== "All" ||
-    selectedDeployments.length > 0 ||
-    sortOrder !== "featured"
+  const goToPage = (page: number) => {
+    updateUrl({ page })
+    const top = resultsRef.current?.getBoundingClientRect().top
+    if (top !== undefined && top < 0) {
+      resultsRef.current?.scrollIntoView({ behavior: prefersReducedMotion ? "auto" : "smooth", block: "start" })
+    }
+  }
+
+  const activeCount = families.length + deployments.length + (featuredOnly ? 1 : 0) + (searchQuery.trim() ? 1 : 0)
+
+  const groups: FilterGroup[] = [
+    {
+      id: "deployment",
+      title: "Deployment",
+      options: CATALOGUE_DEPLOYMENTS.map((value) => ({
+        value,
+        label: DEPLOYMENT_LABELS[value],
+        count: queryResult.counts.deployments[value] ?? 0,
+      })),
+      selected: deployments,
+      onToggle: (value) => isDeployment(value) && updateUrl({ deployments: toggle(deployments, value) }),
+    },
+    {
+      id: "family",
+      title: "Solution family",
+      options: FAMILIES.map((value) => ({
+        value,
+        label: value,
+        count: queryResult.counts.categories[value] ?? 0,
+      })),
+      selected: families,
+      onToggle: (value) => isFamily(value) && updateUrl({ families: toggle(families, value) }),
+    },
+    {
+      id: "status",
+      title: "Catalogue status",
+      hint: "Systems highlighted in Saraswati's catalogue.",
+      options: [{ value: "featured", label: "Featured systems", count: queryResult.counts.featured }],
+      selected: featuredOnly ? ["featured"] : [],
+      onToggle: () => updateUrl({ featured: !featuredOnly }),
+    },
+  ]
+
+  const chips = [
+    ...(searchQuery.trim()
+      ? [{ key: "q", label: `“${searchQuery.trim()}”`, onRemove: () => { setSearchQuery(""); updateUrl({ q: "" }) } }]
+      : []),
+    ...deployments.map((value) => ({ key: `d-${value}`, label: DEPLOYMENT_LABELS[value], onRemove: () => updateUrl({ deployments: deployments.filter((v) => v !== value) }) })),
+    ...families.map((value) => ({ key: `f-${value}`, label: value, onRemove: () => updateUrl({ families: families.filter((v) => v !== value) }) })),
+    ...(featuredOnly ? [{ key: "featured", label: "Featured systems", onRemove: () => updateUrl({ featured: false }) }] : []),
+  ]
+
+  const ease = [0.16, 1, 0.3, 1] as const
+  const transition = {
+    layout: { duration: prefersReducedMotion ? 0 : 0.5, ease },
+    opacity: { duration: prefersReducedMotion ? 0 : 0.3 },
+    y: { duration: prefersReducedMotion ? 0 : 0.5, ease },
+    scale: { duration: prefersReducedMotion ? 0 : 0.4, ease },
+  }
+
+  const firstShown = queryResult.products.length > 0 ? (queryResult.currentPage - 1) * queryResult.pageSize + 1 : 0
+  const lastShown = Math.min(queryResult.currentPage * queryResult.pageSize, queryResult.totalMatches)
 
   return (
-    <div className="w-full pb-20">
-      {/* 1. Header / Page Hero Introduction */}
-      <section className="border-b border-border/70 bg-surface-soft/35 py-10 sm:py-14 lg:py-16">
-        <Container>
+    <div className="w-full pb-24">
+      {/* Masthead */}
+      <section className="relative overflow-hidden border-b border-border/70 bg-gradient-to-b from-brand-mist/80 to-background pb-12 pt-14 sm:pb-14 sm:pt-16 lg:pt-20">
+        <div aria-hidden="true" className="nf-grid absolute inset-0 -z-0 opacity-60" />
+        <Container className="relative">
           <div className="grid gap-8 lg:grid-cols-12 lg:items-end lg:gap-12">
             <div className="lg:col-span-7">
-              <div className="mb-5 flex items-center gap-3">
-                <span className="size-2 rounded-sm bg-primary" aria-hidden="true" />
-                <span className="text-xs font-bold tracking-widest text-primary uppercase">
-                  SAP Product Catalogue
-                </span>
-              </div>
-
-              <h1 data-motion="textLineReveal" className="max-w-[18ch] text-[clamp(3.2rem,6.5vw,6.4rem)] font-semibold leading-[0.94] tracking-[-0.055em] text-ink">
+              <p className="text-eyebrow mb-5 flex items-center gap-2.5 text-primary">
+                SAP product catalogue
+              </p>
+              <h1 data-motion="lines" className="text-masthead max-w-[18ch] text-ink">
                 {title}
               </h1>
             </div>
-
-            <div data-motion="softReveal" className="max-w-xl border-l-2 border-primary/25 pl-4 lg:col-span-5 lg:justify-self-end">
-              <p className="text-sm leading-relaxed text-body sm:text-base">
-                {subtitle}
-              </p>
-              <div className="relative">
-                <Input
+            <div data-motion="softReveal" className="lg:col-span-5">
+              <p className="text-lead text-body">{subtitle}</p>
+              <label htmlFor="catalogue-search" className="relative mt-6 block">
+                <span className="sr-only">Search the SAP product catalogue</span>
+                <Search className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-primary" aria-hidden="true" />
+                <input
                   ref={searchInputRef}
-                  aria-label="Search SAP product catalogue"
-                  type="text"
-                  placeholder="Search 50+ SAP systems by name, module acronym, or description..."
+                  id="catalogue-search"
+                  type="search"
+                  placeholder="Search by name, module or version"
                   value={searchQuery}
-                  onChange={handleSearchChange}
-                  className="mt-5 h-12 rounded-xl border-border bg-white pl-4 pr-12 text-xs shadow-xs placeholder:text-muted-foreground focus-visible:ring-primary sm:text-sm"
+                  onChange={(event) => {
+                    setSearchQuery(event.target.value)
+                    updateUrl({ q: event.target.value })
+                  }}
+                  className="h-13 w-full rounded-full border border-border bg-white pl-11 pr-4 text-sm text-ink shadow-[0_8px_22px_-14px_rgba(16,43,117,0.4)] outline-none transition-[border-color,box-shadow] placeholder:text-muted-foreground focus:border-primary/50 focus:shadow-[0_0_0_4px_rgba(23,107,255,0.12)] [&::-webkit-search-cancel-button]:hidden"
                 />
-                <div className="pointer-events-none absolute right-1.5 top-[1.375rem] flex size-9 items-center justify-center rounded-lg bg-primary text-white">
-                  <Search className="size-4" />
-                </div>
-              </div>
+              </label>
             </div>
           </div>
+
+          {/* Family tabs: one scrollable row, never wraps */}
+          <nav aria-label="Browse by solution family" className="no-scrollbar -mx-4 mt-10 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+            {(["All", ...FAMILIES] as const).map((value) => {
+              const selected = value === "All" ? families.length === 0 : families.length === 1 && families[0] === value
+              const count = queryResult.counts.categories[value] ?? 0
+              return (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => updateUrl({ families: value === "All" ? [] : [value] })}
+                  className={cn(
+                    "inline-flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border px-4 text-[13px] font-semibold transition-[background-color,border-color,color] duration-300",
+                    selected ? "border-ink bg-ink text-white" : "border-border bg-white text-ink hover:border-primary/40 hover:text-primary"
+                  )}
+                >
+                  {value === "All" ? "All systems" : value}
+                  <span className={cn("rounded-full px-1.5 font-mono text-[10px] leading-5 tabular-nums", selected ? "bg-white/15 text-white" : "bg-brand-mist text-muted-foreground")}>
+                    {count}
+                  </span>
+                </button>
+              )
+            })}
+          </nav>
         </Container>
       </section>
 
-      {/* 2. Main Content Container */}
-      <Container className="pt-8">
-        {/* Horizontal Category Selector Tabs */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-4 mb-8 no-scrollbar">
-          {CATALOGUE_CATEGORIES.map((cat) => {
-            const isSelected = selectedCategory === cat
-            const count = queryResult.counts.categories[cat] || 0
-
-            return (
-              <button
-                key={cat}
-                onClick={() => handleCategorySelect(cat)}
-                className={cn(
-                  "px-4 py-2 rounded-full text-xs font-medium whitespace-nowrap transition-all outline-none",
-                  "focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 select-none",
-                  isSelected
-                    ? "bg-primary text-white shadow-xs font-semibold"
-                    : "bg-white border border-border text-body hover:border-primary/40 hover:text-ink shadow-2xs"
-                )}
-              >
-                <span>{cat}</span>
-                <span
-                  className={cn(
-                    "ml-1.5 text-[10px] px-1.5 py-0.5 rounded-full font-mono",
-                    isSelected ? "bg-white/20 text-white" : "bg-surface-soft text-muted-foreground"
-                  )}
-                >
-                  {count}
-                </span>
-              </button>
-            )
-          })}
-        </div>
-
-        {/* Layout: Sidebar Filters + Products Grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          {/* Desktop Filter Sidebar */}
-          <aside className="sticky top-24 hidden space-y-5 rounded-2xl border border-border bg-white p-5 shadow-xs lg:col-span-3 lg:block">
-            <div className="flex items-center justify-between pb-3 border-b border-border">
-              <div className="flex items-center gap-2 text-xs font-bold text-ink uppercase tracking-wider">
-                <Filter className="size-3.5 text-primary" />
-                <span>Refine Results</span>
-              </div>
-              {isFilterActive && (
-                <button
-                  onClick={handleResetFilters}
-                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline"
-                >
-                  <RotateCcw className="size-2.5" />
-                  <span>Reset All</span>
-                </button>
-              )}
-            </div>
-
-            <details open className="group/filter">
-              <summary className="cursor-pointer list-none border-b border-border/60 pb-3 text-xs font-bold text-ink focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary [&::-webkit-details-marker]:hidden">
-                <span className="flex items-center justify-between gap-2">
-                  <span>Deployment Architecture</span>
-                  <ChevronDown className="size-3.5 text-primary transition-transform duration-200 group-open/filter:rotate-180" aria-hidden="true" />
-                </span>
-              </summary>
-              <div className="space-y-3 pt-3">
-                {CATALOGUE_DEPLOYMENTS.map((dep) => (
-                  <div key={dep} className="flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-2">
-                      <Checkbox
-                        id={`cat-dep-${dep}`}
-                        checked={selectedDeployments.includes(dep)}
-                        onCheckedChange={() => handleToggleDeployment(dep)}
-                      />
-                      <label
-                        htmlFor={`cat-dep-${dep}`}
-                        className="cursor-pointer select-none text-xs text-body"
-                      >
-                        {dep === "Cloud"
-                          ? "SAP Cloud Server"
-                          : dep === "On-Premises"
-                            ? "SAP On-Premises Server"
-                            : "Hybrid Deployment"}
-                      </label>
-                    </div>
-                    <span className="text-[11px] tabular-nums text-muted-foreground">
-                      ({queryResult.counts.deployments[dep] || 0})
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </details>
-
-            {/* Service & Pricing Assurance Notice */}
-            <div className="p-3.5 rounded-xl bg-surface-soft border border-border text-[11px] text-muted-foreground space-y-1.5">
-              <div className="flex items-center gap-1.5 text-ink font-semibold">
-                <ShieldCheck className="size-3.5 text-primary" />
-                <span>Verified Basis Support</span>
-              </div>
-              <p className="leading-snug">
-                Charges cover 24x7 Basis administration and remote server availability. Systems operate under SAP NCL licensing guidelines.
-              </p>
-            </div>
+      <Container className="pt-10">
+        <div className="grid items-start gap-8 lg:grid-cols-[17rem_minmax(0,1fr)] xl:grid-cols-[18rem_minmax(0,1fr)] xl:gap-10">
+          <aside className="sticky top-24 hidden self-start lg:block" aria-label="Catalogue filters">
+            <FilterPanel
+              idPrefix="catalogue-desktop"
+              groups={groups}
+              activeCount={activeCount}
+              onClear={resetFilters}
+              footer={
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  Charges cover hosting and Basis support. Systems operate under SAP NCL licensing.{" "}
+                  <Link href="/policies/disclaimer" className="font-semibold text-primary hover:underline">Disclaimer</Link>
+                </p>
+              }
+            />
           </aside>
 
-          {/* Right Product Grid Area */}
-          <div className="lg:col-span-9 space-y-5">
-            {/* Top Toolbar: Count, Mobile Filters, and Sorting */}
-            <div className="flex flex-wrap items-center justify-between gap-4 p-3 rounded-xl bg-white border border-border shadow-2xs">
-              <div className="flex min-w-0 items-center gap-2">
-                {/* Mobile Filter Sheet Trigger */}
-                <Sheet open={mobileFilterOpen} onOpenChange={setMobileFilterOpen}>
-                  <SheetTrigger
-                    className="lg:hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border text-xs font-semibold text-ink hover:bg-surface-soft"
-                    render={<Button variant="outline" size="sm" />}
-                  >
-                    <Filter className="size-3.5 text-primary" />
-                    <span>Filters</span>
-                    {selectedDeployments.length > 0 && (
-                      <Badge className="size-4 p-0 text-[10px] flex items-center justify-center bg-primary text-white">
-                        {selectedDeployments.length}
-                      </Badge>
-                    )}
-                  </SheetTrigger>
-
-                  <SheetContent side="right" data-lenis-prevent className="w-[300px] space-y-6 overflow-y-auto p-6">
-                    <SheetHeader>
-                      <SheetTitle className="text-base text-ink">Catalogue Filters</SheetTitle>
-                      <SheetDescription className="text-xs text-muted-foreground">
-                        Filter by the deployment types available in the catalogue.
-                      </SheetDescription>
-                    </SheetHeader>
-
-                    <div className="space-y-4">
-                      <h4 className="text-xs font-bold text-ink uppercase tracking-wider">
-                        Deployment
-                      </h4>
-                      {CATALOGUE_DEPLOYMENTS.map((dep) => (
-                        <div key={dep} className="flex items-center justify-between">
-                          <div className="flex items-center gap-2">
-                            <Checkbox
-                              id={`sheet-dep-${dep}`}
-                              checked={selectedDeployments.includes(dep)}
-                              onCheckedChange={() => handleToggleDeployment(dep)}
-                            />
-                            <label htmlFor={`sheet-dep-${dep}`} className="text-xs text-body">
-                              {dep}
-                            </label>
-                          </div>
-                          <span className="text-[11px] font-mono text-muted-foreground">
-                            ({queryResult.counts.deployments[dep] || 0})
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-
-                    <div className="border-t border-border pt-4 flex gap-2">
-                      <Button
-                        size="sm"
-                        className="w-full"
-                        onClick={() => setMobileFilterOpen(false)}
-                      >
-                        Apply Filters ({queryResult.totalMatches})
-                      </Button>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={handleResetFilters}
-                      >
-                        Reset
-                      </Button>
-                    </div>
-                  </SheetContent>
-                </Sheet>
-
-                <span className="truncate text-xs text-muted-foreground">
-                  Showing{" "}
-                  <AnimatePresence initial={false} mode="wait">
-                    <motion.strong
-                      key={`${queryResult.currentPage}-${queryResult.totalMatches}`}
-                      initial={prefersReducedMotion ? false : { opacity: 0, y: 3 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -3 }}
-                      transition={{ duration: prefersReducedMotion ? 0 : 0.18 }}
-                      className="inline-block font-semibold text-ink"
-                    >
-                      {queryResult.products.length > 0
-                        ? (queryResult.currentPage - 1) * queryResult.pageSize + 1
-                        : 0}
-                      –
-                      {Math.min(
-                        queryResult.currentPage * queryResult.pageSize,
-                        queryResult.totalMatches
-                      )} of {queryResult.totalMatches} verified SAP environments
-                    </motion.strong>
-                  </AnimatePresence>
-                </span>
-              </div>
-
-              {/* Sorting Control */}
-              <div className="flex items-center gap-2">
-                <span className="hidden sm:inline text-xs text-muted-foreground">Sort by:</span>
-                <Select
-                  value={sortOrder}
-                  onValueChange={(val) =>
-                    handleSortChange(val as "name-asc" | "name-desc" | "featured")
-                  }
+          <div ref={resultsRef} id="catalogue-results" className="min-w-0 scroll-mt-28">
+            <div className="flex items-center gap-3 rounded-2xl border border-border/80 bg-white px-3 py-2.5 shadow-[0_1px_2px_rgba(16,43,117,0.04)]">
+              <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
+                <SheetTrigger
+                  className="inline-flex h-9 shrink-0 items-center gap-2 rounded-full border border-border px-3.5 text-[13px] font-semibold text-ink transition-colors hover:border-primary/40 hover:text-primary lg:hidden"
+                  render={<button type="button" />}
                 >
-                  <SelectTrigger className="h-8 text-xs w-40 rounded-lg bg-surface">
-                    <SelectValue placeholder="Sort by" />
-                  </SelectTrigger>
-                  <SelectContent align="end">
-                    <SelectItem value="featured">Featured Systems</SelectItem>
-                    <SelectItem value="name-asc">Name (A–Z)</SelectItem>
-                    <SelectItem value="name-desc">Name (Z–A)</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
+                  <SlidersHorizontal className="size-3.5 text-primary" />
+                  Filters
+                  {activeCount > 0 && (
+                    <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-white">{activeCount}</span>
+                  )}
+                </SheetTrigger>
+                <SheetContent side="right" data-lenis-prevent className="w-[min(90vw,380px)] overflow-y-auto bg-background p-0">
+                  <SheetHeader className="border-b border-border/70 px-5 py-4">
+                    <SheetTitle className="text-base text-ink">Filter the catalogue</SheetTitle>
+                    <SheetDescription className="text-xs">Counts update as you combine filters.</SheetDescription>
+                  </SheetHeader>
+                  <div className="p-4">
+                    <FilterPanel idPrefix="catalogue-sheet" groups={groups} activeCount={activeCount} onClear={resetFilters} />
+                  </div>
+                  <div className="sticky bottom-0 border-t border-border/70 bg-background/95 p-4 backdrop-blur">
+                    <Button className="h-11 w-full rounded-full" onClick={() => setSheetOpen(false)}>
+                      Show {queryResult.totalMatches} systems
+                    </Button>
+                  </div>
+                </SheetContent>
+              </Sheet>
+
+              <p className="min-w-0 flex-1 truncate whitespace-nowrap text-[13px] text-muted-foreground" aria-live="polite">
+                <strong className="font-semibold text-ink">{firstShown}–{lastShown}</strong> of {queryResult.totalMatches}
+                <span className="hidden sm:inline"> SAP environments</span>
+              </p>
+
+              <Select value={sortOrder} onValueChange={(value) => updateUrl({ sort: value as SortOrder })}>
+                <SelectTrigger aria-label="Sort systems" className="h-9 w-[9.75rem] shrink-0 whitespace-nowrap rounded-full bg-white text-[12.5px]">
+                  <SelectValue placeholder="Sort by">{(value: string) => SORT_LABELS[value as SortOrder] ?? "Featured first"}</SelectValue>
+                </SelectTrigger>
+                <SelectContent align="end" sideOffset={6}>
+                  {(Object.keys(SORT_LABELS) as SortOrder[]).map((key) => (
+                    <SelectItem key={key} value={key}>{SORT_LABELS[key]}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
 
-            {/* Active Filter Chips */}
-            <AnimatePresence initial={false}>
-              {isFilterActive && (
-                <motion.div
-                  key="active-filter-chips"
-                  initial={prefersReducedMotion ? false : { opacity: 0, y: 4 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -4 }}
-                  transition={{ duration: prefersReducedMotion ? 0 : 0.18 }}
-                  className="flex flex-wrap items-center gap-2"
-                >
-                <span className="text-xs text-muted-foreground">Active filters:</span>
-                <LayoutGroup id="catalogue-active-filters">
-                  <AnimatePresence initial={false}>
-                {searchQuery && (
-                  <motion.span
-                    layout={!prefersReducedMotion}
-                    key="filter-search"
-                    initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.97 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    exit={prefersReducedMotion ? undefined : { opacity: 0, scale: 0.97 }}
-                    transition={{ duration: prefersReducedMotion ? 0 : 0.16 }}
-                    className="inline-flex"
+            {chips.length > 0 && (
+              <div className="mt-4 flex flex-wrap items-center gap-2">
+                {chips.map((chip) => (
+                  <button
+                    key={chip.key}
+                    type="button"
+                    onClick={() => {
+                      chip.onRemove()
+                      requestAnimationFrame(() => searchInputRef.current?.focus({ preventScroll: true }))
+                    }}
+                    className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full bg-ink px-3 text-xs font-semibold text-white transition-colors hover:bg-primary"
+                    aria-label={`Remove filter ${chip.label}`}
                   >
-                    <Badge variant="secondary" className="gap-1 text-xs">
-                      Search: &ldquo;{searchQuery}&rdquo;
-                      <button
-                        type="button"
-                        aria-label="Remove search filter"
-                        onClick={() => {
-                        setSearchQuery("")
-                        updateUrl({ q: "" })
-                          focusSearch()
-                        }}
-                        className="ml-1 rounded-sm hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                      >
-                        ×
-                      </button>
-                    </Badge>
-                  </motion.span>
-                )}
-                {selectedCategory !== "All" && (
-                  <motion.span
-                    layout={!prefersReducedMotion}
-                    key="filter-category"
-                    initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.97 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    exit={prefersReducedMotion ? undefined : { opacity: 0, scale: 0.97 }}
-                    transition={{ duration: prefersReducedMotion ? 0 : 0.16 }}
-                    className="inline-flex"
-                  >
-                    <Badge variant="secondary" className="gap-1 text-xs">
-                      Category: {selectedCategory}
-                      <button
-                        type="button"
-                        aria-label={`Remove ${selectedCategory} category filter`}
-                        onClick={() => {
-                          handleCategorySelect("All")
-                          focusSearch()
-                        }}
-                        className="ml-1 rounded-sm hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                      >
-                        ×
-                      </button>
-                    </Badge>
-                  </motion.span>
-                )}
-                {selectedDeployments.map((d) => (
-                  <motion.span
-                    layout={!prefersReducedMotion}
-                    key={`filter-deployment-${d}`}
-                    initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.97 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    exit={prefersReducedMotion ? undefined : { opacity: 0, scale: 0.97 }}
-                    transition={{ duration: prefersReducedMotion ? 0 : 0.16 }}
-                    className="inline-flex"
-                  >
-                    <Badge variant="secondary" className="gap-1 text-xs">
-                      {d}
-                      <button
-                        type="button"
-                        aria-label={`Remove ${d} deployment filter`}
-                        onClick={() => {
-                          handleToggleDeployment(d)
-                          focusSearch()
-                        }}
-                        className="ml-1 rounded-sm hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                      >
-                        ×
-                      </button>
-                    </Badge>
-                  </motion.span>
+                    {chip.label}
+                    <X className="size-3" />
+                  </button>
                 ))}
-                  </AnimatePresence>
-                </LayoutGroup>
-                <button
-                  type="button"
-                  onClick={() => {
-                    handleResetFilters()
-                    focusSearch()
-                  }}
-                  className="ml-2 text-xs font-semibold text-primary hover:underline"
-                >
+                <button type="button" onClick={resetFilters} className="ml-1 text-xs font-semibold text-primary hover:underline">
                   Clear all
                 </button>
-                </motion.div>
-              )}
-            </AnimatePresence>
+              </div>
+            )}
 
-            {/* Product cards animate presence and position without fading the whole grid. */}
             <LayoutGroup id="catalogue-products">
-              <div
-                id="catalogue-results"
-                className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4"
-              >
+              <div className="mt-5 grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
                 <AnimatePresence initial={false} mode="popLayout">
-                  {queryResult.products.length > 0 ? queryResult.products.map((product) => (
-                    <motion.article
-                      key={product.slug}
-                      layout={!prefersReducedMotion}
-                      initial={prefersReducedMotion ? false : { opacity: 1, y: 7, scale: 1 }}
-                      animate={{ opacity: 1, y: 0, scale: 1 }}
-                      exit={prefersReducedMotion ? undefined : { opacity: 0.72, y: -4, scale: 1 }}
-                      transition={{
-                        layout: { duration: prefersReducedMotion ? 0 : 0.32, ease: [0.22, 1, 0.36, 1] },
-                        opacity: { duration: prefersReducedMotion ? 0 : 0.2 },
-                        y: { duration: prefersReducedMotion ? 0 : 0.3, ease: [0.22, 1, 0.36, 1] },
-                        scale: { duration: prefersReducedMotion ? 0 : 0.3, ease: [0.22, 1, 0.36, 1] },
-                      }}
-                      data-product-card={product.id}
-                      className="group relative flex flex-col justify-between rounded-xl border border-border/80 bg-white p-4 shadow-2xs transition-[border-color,box-shadow] hover:border-primary/40 hover:shadow-card"
-                    >
-                    <div>
-                      {/* Top Bar: SAP Badge + Deployment Type */}
-                      <div className="flex items-center justify-between mb-3">
-                        <div className="flex items-center gap-1.5 px-2 py-0.5 rounded bg-primary/10 text-primary text-[11px] font-bold tracking-tight">
-                          <span>SAP</span>
-                        </div>
-                        <span className="text-[10px] font-medium text-muted-foreground bg-surface-soft px-2 py-0.5 rounded-full">
-                          {product.deployment}
-                        </span>
-                      </div>
-
-                      {/* 3D Visual Asset */}
-                      <div
-                        data-product-image={product.id}
-                        data-motion="mediaReveal"
-                        className="relative w-full h-18 flex items-center justify-center mb-3"
+                  {queryResult.products.length > 0 ? (
+                    queryResult.products.map((product, index) => (
+                      <motion.article
+                        key={product.slug}
+                        layout={!prefersReducedMotion}
+                        initial={prefersReducedMotion ? false : { opacity: 0, y: 24, scale: 0.97 }}
+                        animate={{ opacity: 1, y: 0, scale: 1, transition: { ...transition, delay: prefersReducedMotion ? 0 : Math.min(index, 8) * 0.035 } }}
+                        exit={prefersReducedMotion ? undefined : { opacity: 0, scale: 0.94, transition: { duration: 0.22 } }}
+                        transition={transition}
+                        data-product-card={product.id}
+                        className={productCardClassName}
                       >
-                        <ProductImage
-                          slug={product.slug}
-                          src={product.image || product.visualUrl}
-                          title={product.title}
-                          category={product.category}
-                        />
-                      </div>
-
-                      {/* Product Title & Short Description */}
-                      <Link href={`/products/${product.slug}`}>
-                        <h3 className="text-sm font-bold text-ink group-hover:text-deep-blue transition-colors tracking-tight line-clamp-1">
-                          {product.title}
-                        </h3>
-                      </Link>
-                      <p className="text-[11px] text-muted-foreground leading-snug line-clamp-2 mt-1">
-                        {product.shortDescription}
-                      </p>
-
-                      {/* Pricing Policy Status */}
-                      <div className="mt-3 pt-2 border-t border-border/50 text-[11px] text-muted-foreground">
-                        <span className="font-semibold text-ink">Price:</span> Quote upon configuration
-                      </div>
-                    </div>
-
-                    {/* Bottom Action Triggers */}
-                    <div className="pt-3 mt-3 border-t border-border/60 flex items-center gap-2">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="flex-1 text-xs h-8 border-border hover:border-primary/40 hover:text-deep-blue"
-                        render={<Link href={`/products/${product.slug}`} />}
-                      >
-                        View System
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={(e) => handleQuickAdd(e, product)}
-                        className="h-8 px-2.5 text-xs font-semibold gap-1.5 shrink-0 bg-primary/5 text-primary border-primary/20 hover:bg-primary hover:text-white transition-colors"
-                        aria-label={`Add ${product.title} to bag`}
-                        title="Add to Bag"
-                      >
-                        <ShoppingCart className="size-3.5" />
-                        <span className="hidden xl:inline">Add</span>
-                      </Button>
-                    </div>
-                    </motion.article>
-                  )) : (
+                        <ProductCardBody product={product} onAdd={onAdd} index={firstShown - 1 + index} />
+                      </motion.article>
+                    ))
+                  ) : (
                     <motion.div
                       key="catalogue-empty-state"
-                      initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
+                      initial={prefersReducedMotion ? false : { opacity: 0, y: 10 }}
                       animate={{ opacity: 1, y: 0 }}
                       exit={prefersReducedMotion ? undefined : { opacity: 0 }}
-                      transition={{ duration: prefersReducedMotion ? 0 : 0.18 }}
-                      className="col-span-full space-y-4 rounded-2xl border border-border bg-white p-14 text-center shadow-xs"
+                      className="col-span-full flex flex-col items-center rounded-[1.75rem] border border-dashed border-primary/25 bg-white/70 px-6 py-16 text-center"
                     >
-                      <div className="mx-auto flex size-14 items-center justify-center rounded-full bg-surface-soft text-primary">
+                      <span className="flex size-14 items-center justify-center rounded-2xl bg-brand-mist text-primary">
                         <Server className="size-6" />
-                      </div>
-                      <div className="space-y-1">
-                        <h3 className="text-base font-bold text-ink">No matching SAP environments</h3>
-                        <p className="mx-auto max-w-sm text-xs text-muted-foreground">
-                          No products matched your active filters. Try clearing your search keyword or switching category tabs.
-                        </p>
-                      </div>
-                      <Button size="sm" onClick={handleResetFilters} className="gap-1.5">
-                        <RotateCcw className="size-3.5" />
-                        <span>Reset All Filters</span>
+                      </span>
+                      <h2 className="mt-5 text-lg font-bold text-ink">No SAP environments match</h2>
+                      <p className="mt-1.5 max-w-sm text-sm text-body/80">Remove a filter or try a broader search term such as “S/4HANA” or “HANA”.</p>
+                      <Button variant="outline" className="mt-6 rounded-full" onClick={resetFilters}>
+                        <RotateCcw className="size-3.5" /> Reset all filters
                       </Button>
                     </motion.div>
                   )}
@@ -736,48 +409,43 @@ export function CatalogueExplorer({
               </div>
             </LayoutGroup>
 
-            {/* Pagination Controls */}
             {queryResult.totalPages > 1 && (
-              <div className="flex items-center justify-between pt-6 border-t border-border">
+              <nav aria-label="Catalogue pages" className="mt-10 flex items-center justify-between gap-3 border-t border-border/70 pt-6">
                 <Button
                   variant="outline"
-                  size="sm"
+                  aria-label="Previous page"
+                  className="h-10 gap-1.5 rounded-full"
                   disabled={queryResult.currentPage <= 1}
-                  onClick={() => handlePageChange(queryResult.currentPage - 1)}
-                  className="gap-1.5 text-xs"
+                  onClick={() => goToPage(queryResult.currentPage - 1)}
                 >
-                  <ChevronLeft className="size-3.5" />
-                  <span>Previous</span>
+                  <ChevronLeft className="size-4" /> <span className="hidden sm:inline">Previous</span>
                 </Button>
-
                 <div className="flex items-center gap-1.5">
-                  {Array.from({ length: queryResult.totalPages }, (_, i) => i + 1).map((pg) => (
+                  {Array.from({ length: queryResult.totalPages }, (_, i) => i + 1).map((page) => (
                     <button
-                      key={pg}
-                      onClick={() => handlePageChange(pg)}
+                      key={page}
+                      type="button"
+                      onClick={() => goToPage(page)}
+                      aria-current={page === queryResult.currentPage ? "page" : undefined}
                       className={cn(
-                        "size-8 rounded-lg text-xs font-medium transition-colors",
-                        pg === queryResult.currentPage
-                          ? "bg-primary text-white font-semibold shadow-xs"
-                          : "bg-white border border-border text-body hover:bg-surface-soft"
+                        "size-10 rounded-full text-sm font-semibold tabular-nums transition-colors",
+                        page === queryResult.currentPage ? "bg-ink text-white" : "bg-white text-ink ring-1 ring-border hover:ring-primary/40"
                       )}
                     >
-                      {pg}
+                      {page}
                     </button>
                   ))}
                 </div>
-
                 <Button
                   variant="outline"
-                  size="sm"
+                  aria-label="Next page"
+                  className="h-10 gap-1.5 rounded-full"
                   disabled={queryResult.currentPage >= queryResult.totalPages}
-                  onClick={() => handlePageChange(queryResult.currentPage + 1)}
-                  className="gap-1.5 text-xs"
+                  onClick={() => goToPage(queryResult.currentPage + 1)}
                 >
-                  <span>Next</span>
-                  <ChevronRight className="size-3.5" />
+                  <span className="hidden sm:inline">Next</span> <ChevronRight className="size-4" />
                 </Button>
-              </div>
+              </nav>
             )}
           </div>
         </div>

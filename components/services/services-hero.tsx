@@ -1,80 +1,84 @@
+import Image from "next/image"
 import Link from "next/link"
+import { ArrowRight, ArrowUpRight } from "lucide-react"
 import { Container } from "@/components/layout/container"
 import { Button } from "@/components/ui/button"
-import { ArrowRight } from "lucide-react"
-import { WordRotate } from "@/components/magicui/word-rotate"
+
+/** Facts stated on the company's own site (brain/01-source-audit). No SLAs or response-time claims. */
+const FACTS = [
+  { value: "Since 2015", label: "Providing SAP hosting services" },
+  { value: "24×7×365", label: "Technical support availability" },
+  { value: "Cloud + On-prem", label: "Hosting models supported" },
+  { value: "Basis scope", label: "Technical, not functional, support" },
+]
 
 export function ServicesHero() {
   return (
-    <section className="border-b border-border/70 bg-background py-12 sm:py-16 lg:py-20">
-      <Container>
-        <div className="grid gap-8 lg:grid-cols-12 lg:items-end lg:gap-12">
-          <div className="lg:col-span-8">
-            <div className="mb-5 flex items-center gap-3">
-              <span className="size-2 rounded-sm bg-primary" aria-hidden="true" />
-              <WordRotate
-                words={[
-                  "Technical Basis Services",
-                  "24×7 Basis Administration",
-                  "Managed SAP Support",
-                ]}
-                duration={4200}
-                ariaLabel="Technical Basis Services"
-                className="text-xs font-bold uppercase tracking-[0.16em] text-primary"
-              />
-            </div>
-
-            <h1
-              data-motion="textLineReveal"
-              className="max-w-[18ch] text-[clamp(3.25rem,7vw,6.75rem)] font-semibold leading-[0.94] tracking-[-0.055em] text-ink"
-            >
-              Reliable SAP Managed Services &amp; 24x7 Basis Administration
-            </h1>
-          </div>
-
-          <aside data-motion="softReveal" className="max-w-md pb-1 lg:col-span-4 lg:justify-self-end lg:pb-2">
-            <p className="border-l-2 border-primary/30 pl-4 text-sm leading-relaxed text-muted-foreground sm:text-base">
-              Proactive infrastructure administration, continuous system telemetry, database health optimization, and kernel patch management—delivered by seasoned SAP engineers operating 24x7x365.
+    <section className="relative overflow-hidden border-b border-border/70 bg-gradient-to-b from-brand-mist/80 to-background pb-14 pt-14 sm:pt-16 lg:pb-16 lg:pt-20">
+      <div aria-hidden="true" className="nf-grid absolute inset-0 opacity-60" />
+      <Container className="relative">
+        <div className="grid items-center gap-10 lg:grid-cols-12 lg:gap-14">
+          <div className="lg:col-span-7">
+            <p className="text-eyebrow mb-5 flex items-center gap-2.5 text-primary">
+              Technical Basis services
             </p>
-            <div className="mt-6 flex flex-wrap gap-2.5">
+            <h1 data-motion="lines" className="text-masthead max-w-[17ch] text-ink">
+              SAP managed services and 24×7 Basis administration
+            </h1>
+            <p data-motion="softReveal" className="text-lead mt-6 max-w-xl text-body">
+              Monitoring, Basis administration, kernel and support-package maintenance, HANA administration, migrations and backups for the SAP systems we host — handled by one technical team.
+            </p>
+            <div data-motion="softReveal" className="mt-8 flex flex-col gap-3 sm:flex-row">
               <Button
                 size="lg"
-                className="gap-2 text-xs font-bold sm:text-sm"
+                className="group h-12 gap-2 rounded-full bg-ink px-7 text-sm font-bold text-white hover:bg-primary"
                 render={<Link href="/contact" />}
               >
-                Request Support Consultation
-                <ArrowRight className="size-4" />
+                Request a consultation
+                <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
               </Button>
               <Button
-                variant="outline"
                 size="lg"
-                className="text-xs font-semibold sm:text-sm"
+                variant="outline"
+                className="h-12 gap-2 rounded-full border-border bg-white px-6 text-sm font-semibold hover:border-primary/40 hover:text-primary"
                 render={<Link href="/solutions" />}
               >
-                View Infrastructure Blueprints
+                Hosting solutions
+                <ArrowUpRight className="size-4" />
               </Button>
             </div>
-          </aside>
+          </div>
+
+          <div className="relative lg:col-span-5">
+            <div data-motion="clipReveal" className="relative aspect-[4/3] overflow-hidden rounded-[2rem] shadow-float">
+              <Image
+                src="/images/experience/monitoring-operations.webp"
+                alt="Engineer reviewing infrastructure monitoring dashboards"
+                fill
+                loading="eager"
+                sizes="(max-width: 1024px) 100vw, 40vw"
+                className="object-cover"
+              />
+              <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-brand-night/50 to-transparent" />
+            </div>
+            <div className="hero-glass absolute -bottom-5 left-4 right-4 flex items-center gap-3 rounded-2xl px-4 py-3 sm:left-6 sm:right-auto">
+              <span className="relative flex size-2.5">
+                <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-60" />
+                <span className="relative inline-flex size-2.5 rounded-full bg-emerald-500" />
+              </span>
+              <span className="text-sm font-semibold text-ink">Support desk available 24×7×365</span>
+            </div>
+          </div>
         </div>
 
-        <div data-motion="staggerReveal" className="mt-10 grid grid-cols-2 gap-x-5 gap-y-5 border-t border-border/60 pt-6 text-xs sm:grid-cols-4 lg:mt-12">
-          <div className="space-y-0.5">
-            <span className="text-[11px] font-semibold uppercase text-muted-foreground">Response Window</span>
-            <p className="text-base font-bold text-ink">&lt; 30 Mins (P1)</p>
-          </div>
-          <div className="space-y-0.5">
-            <span className="text-[11px] font-semibold uppercase text-muted-foreground">Support Coverage</span>
-            <p className="text-base font-bold text-ink">24x7x365 NOC</p>
-          </div>
-          <div className="space-y-0.5">
-            <span className="text-[11px] font-semibold uppercase text-muted-foreground">SAP Experience</span>
-            <p className="text-base font-bold text-ink">Since 2015</p>
-          </div>
-          <div className="space-y-0.5">
-            <span className="text-[11px] font-semibold uppercase text-muted-foreground">Scope Boundary</span>
-            <p className="text-base font-bold text-ink">Strictly Basis</p>
-          </div>
-        </div>
+        <dl data-motion="staggerReveal" className="mt-16 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-border/80 bg-border/80 lg:grid-cols-4">
+          {FACTS.map((fact) => (
+            <div key={fact.label} className="flex flex-col-reverse gap-1 bg-white px-5 py-5">
+              <dt className="text-xs text-body/80">{fact.label}</dt>
+              <dd className="text-lg font-bold tracking-[-0.02em] text-ink sm:text-xl">{fact.value}</dd>
+            </div>
+          ))}
+        </dl>
       </Container>
     </section>
   )

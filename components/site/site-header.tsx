@@ -9,6 +9,37 @@ import { SiteActions } from "./site-actions"
 import { MobileNavigation } from "./mobile-navigation"
 import { cn } from "@/lib/utils"
 
+const announcementItems = [
+  "Trusted SAP Silver Partner",
+  "SAP Implementation",
+  "Managed SAP Hosting",
+  "SAP S/4HANA & HANA",
+  "Application Management Services",
+  "Enterprise Security",
+  "24/7 Global Support",
+]
+
+function AnnouncementTicker() {
+  return (
+    <div className="hero-announcement fixed inset-x-0 top-0 z-50 h-9 overflow-hidden bg-[#07152f] text-white sm:h-10" role="region" aria-label="Saraswati Technologies services">
+      <span className="sr-only">Trusted SAP Silver Partner. SAP Implementation. Managed SAP Hosting. SAP S/4HANA and HANA. Application Management Services. Enterprise Security. 24/7 Global Support.</span>
+      <div className="hero-announcement-track flex h-full w-max items-center" aria-hidden="true">
+        {[0, 1].map((copy) => (
+          <div key={copy} className="flex h-full shrink-0 items-center">
+            {announcementItems.map((item, index) => (
+              <span key={`${copy}-${item}`} className="inline-flex h-full items-center gap-2 px-5 text-[10px] font-semibold tracking-wide sm:px-7 sm:text-xs">
+                <span className="size-1.5 rounded-full bg-[#4b91ff]" />
+                {item}
+                {index < announcementItems.length - 1 && <span className="ml-4 h-4 w-px bg-white/20 sm:ml-6" />}
+              </span>
+            ))}
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 /**
  * Global responsive SiteHeader component.
  * Features brand identity, centered desktop navigation with submenus,
@@ -38,12 +69,12 @@ export function SiteHeader() {
 
   return (
     <>
+      {isHome && <AnnouncementTicker />}
       <header
         id="site-header"
-        data-hero-nav
-        data-entry-state={isHome ? "loading" : undefined}
         className={cn(
-          "fixed top-0 inset-x-0 z-40 w-full transition-[background-color,border-color,box-shadow,backdrop-filter] duration-300 ease-in-out",
+          "fixed inset-x-0 z-40 w-full transition-[background-color,border-color,box-shadow,backdrop-filter] duration-300 ease-in-out",
+          isHome ? "top-9 sm:top-10" : "top-0",
           showBackground
             ? "bg-background/85 backdrop-blur-md border-b border-border/70 shadow-xs"
             : "bg-transparent border-b border-transparent shadow-none"
@@ -51,17 +82,17 @@ export function SiteHeader() {
       >
         <Container fluid className="flex items-center justify-between h-16 sm:h-18 px-4 sm:px-8 md:px-10 lg:px-14 xl:px-16 2xl:px-20 max-w-[1680px] mx-auto">
           {/* Left: Brand Identity */}
-          <div data-hero-nav-brand className="flex items-center shrink-0">
+          <div className="flex items-center shrink-0">
             <SiteBrand />
           </div>
 
           {/* Center: Desktop Navigation (Lg+ only) */}
-          <div className="hidden lg:flex items-center justify-center flex-1 mx-6">
+          <div className="hidden xl:flex items-center justify-center flex-1 mx-6">
             <DesktopNavigation />
           </div>
 
           {/* Right: Actions & Mobile Drawer Trigger */}
-          <div data-hero-nav-actions className="flex items-center gap-2 sm:gap-3">
+          <div className="flex items-center gap-2 sm:gap-3">
             <SiteActions />
             <MobileNavigation />
           </div>

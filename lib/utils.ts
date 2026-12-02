@@ -1,5 +1,18 @@
 import { clsx, type ClassValue } from "clsx"
-import { twMerge } from "tailwind-merge"
+import { extendTailwindMerge } from "tailwind-merge"
+
+/**
+ * The fluid type utilities from globals.css (`@utility text-section` …) are font
+ * sizes. Without registering them, tailwind-merge assumes `text-section` is a
+ * colour and drops it whenever a colour such as `text-ink` follows.
+ */
+const twMerge = extendTailwindMerge({
+  extend: {
+    classGroups: {
+      "font-size": [{ text: ["display", "masthead", "section", "subsection", "lead", "eyebrow"] }],
+    },
+  },
+})
 
 /**
  * Merges class names safely using clsx and tailwind-merge.

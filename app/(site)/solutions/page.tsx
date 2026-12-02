@@ -1,8 +1,9 @@
 import type { Metadata } from "next"
 import { SolutionsHero } from "@/components/solutions/solutions-hero"
 import { SolutionsGrid } from "@/components/solutions/solutions-grid"
+import { ConnectedInfrastructure } from "@/components/solutions/connected-infrastructure"
 import { SolutionsComparison } from "@/components/solutions/solutions-comparison"
-import { SolutionsCta } from "@/components/solutions/solutions-cta"
+import { ContactCta } from "@/components/home/contact-cta"
 import { PageFeedback } from "@/components/content/page-feedback"
 
 export const metadata: Metadata = {
@@ -16,9 +17,17 @@ export default function SolutionsPage() {
     <div className="w-full">
       <SolutionsHero />
       <SolutionsGrid />
+      <ConnectedInfrastructure />
       <SolutionsComparison />
       <PageFeedback question="Was this solutions overview helpful?" />
-      <SolutionsCta />
+      <div className="pt-[clamp(4rem,2.75rem+4.2vw,7rem)]">
+        <ContactCta
+          eyebrow="Architecture consultation"
+          title="Ready to deploy or migrate your SAP landscape?"
+          description="Talk to our Basis team about sizing, cloud or on-premises hosting, and the move itself."
+          ctaLabel="Start a conversation"
+        />
+      </div>
     </div>
   )
 }

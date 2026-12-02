@@ -36,9 +36,11 @@ export function DesktopNavigation() {
           return (
             <DropdownMenu key={item.title}>
               <DropdownMenuTrigger
-                data-hero-nav-item
+                openOnHover
+                delay={90}
+                closeDelay={140}
                 className={cn(
-                  "inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium transition-all outline-none",
+                  "group/trigger inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium transition-all outline-none",
                   "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 select-none",
                   active
                     ? "text-primary font-semibold bg-primary/10"
@@ -47,21 +49,21 @@ export function DesktopNavigation() {
                 aria-label={`${item.title} submenu`}
               >
                 <span>{item.title}</span>
-                <ChevronDown className="size-3 text-muted-foreground transition-transform duration-200 group-data-[state=open]:rotate-180" />
+                <ChevronDown className="size-3 text-muted-foreground transition-transform duration-300 group-data-[popup-open]/trigger:rotate-180 group-data-[popup-open]/trigger:text-primary" />
               </DropdownMenuTrigger>
 
               <DropdownMenuContent
                 align="start"
-                sideOffset={8}
-                className="w-72 p-2 rounded-xl bg-card border border-border shadow-lg"
+                sideOffset={12}
+                className="nav-dropdown w-[22rem] rounded-2xl border border-white/80 bg-white/92 p-2.5 shadow-[0_30px_60px_-28px_rgba(16,43,117,0.45)] backdrop-blur-xl"
               >
-                <div className="px-2 py-1 mb-1 text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
-                  {item.title} Directory
+                <div className="mb-1 flex items-center gap-2 px-2.5 pb-2 pt-1 text-[10.5px] font-bold uppercase tracking-[0.16em] text-primary">
+                  {item.title}
                 </div>
                 {item.children.map((sub) => (
                   <DropdownMenuItem
                     key={sub.title}
-                    className="p-2.5 rounded-lg cursor-pointer hover:bg-surface-soft focus:bg-surface-soft transition-colors group"
+                    className="group cursor-pointer rounded-xl p-2.5 transition-colors hover:bg-brand-mist focus:bg-brand-mist"
                     render={<Link href={sub.href} />}
                   >
                     <div className="flex flex-col gap-0.5 w-full">
@@ -83,7 +85,7 @@ export function DesktopNavigation() {
                 ))}
                 <div className="pt-1 mt-1 border-t border-border/60">
                   <DropdownMenuItem
-                    className="p-2 rounded-lg text-xs font-semibold text-primary hover:bg-primary/10 focus:bg-primary/10 justify-between cursor-pointer"
+                    className="cursor-pointer justify-between rounded-xl p-2.5 text-xs font-bold text-primary hover:bg-primary/10 focus:bg-primary/10"
                     render={<Link href={item.href} />}
                   >
                     <span>View All {item.title}</span>
@@ -99,7 +101,6 @@ export function DesktopNavigation() {
         return (
           <Link
             key={item.title}
-            data-hero-nav-item
             href={item.href}
             className={cn(
               "px-3.5 py-1.5 rounded-full text-xs font-medium transition-all outline-none",

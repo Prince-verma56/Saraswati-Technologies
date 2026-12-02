@@ -18,9 +18,12 @@ export function WordReveal({
     <Tag id={id} data-motion="wordReveal" className={className}>
       <span aria-hidden="true">
         {words.map((word, index) => (
-          <span key={`${word}-${index}`} className="word-reveal-mask">
+          <span
+            key={`${word}-${index}`}
+            className="word-reveal-mask"
+            style={{ marginInlineEnd: index < words.length - 1 ? "0.16em" : 0 }}
+          >
             <span className="word-reveal-word">{word}</span>
-            {index < words.length - 1 ? " " : null}
           </span>
         ))}
       </span>

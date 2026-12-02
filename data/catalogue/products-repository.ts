@@ -8,8 +8,12 @@ import {
 export interface CatalogueFilterOptions {
   query?: string
   category?: ProductCategory | "All"
+  /** Multi-select families (sidebar checkboxes). Takes precedence over `category`. */
+  categories?: ProductCategory[]
   deployment?: ProductDeployment | "All"
   deployments?: ProductDeployment[]
+  /** Only systems flagged `featured` in the catalogue data. */
+  featuredOnly?: boolean
   sort?: "name-asc" | "name-desc" | "featured"
   page?: number
   pageSize?: number
@@ -25,6 +29,8 @@ export interface CatalogueQueryResult {
     total: number
     categories: Record<string, number>
     deployments: Record<string, number>
+    /** Matches flagged featured under all other active refinements. */
+    featured: number
   }
 }
 
@@ -52,8 +58,10 @@ export function queryProducts(options: CatalogueFilterOptions = {}): CatalogueQu
   const {
     query = "",
     category = "All",
+    categories = [],
     deployment = "All",
     deployments = [],
+    featuredOnly = false,
     sort = "featured",
     page = 1,
     pageSize = 12,
@@ -74,15 +82,30 @@ export function queryProducts(options: CatalogueFilterOptions = {}): CatalogueQu
     )
   }
 
+  const matchesCategoryFor = (product: CatalogueProduct) =>
+    categories.length > 0
+      ? categories.includes(product.category)
+      : !category || category === "All" || product.category === category
+
+  const matchesDeployment = (product: CatalogueProduct) =>
+    deployments.length > 0
+      ? deployments.includes(product.deployment)
+      : deployment === "All" || product.deployment === deployment
+
+  // Featured count: every other refinement applied, featured flag excluded.
+  const featuredCount = searchMatches.filter(
+    (product) => product.featured && matchesDeployment(product) && matchesCategoryFor(product)
+  ).length
+  if (featuredOnly) searchMatches = searchMatches.filter((product) => product.featured)
+
   // Facet counts apply all other active refinements and exclude their own facet.
   const categoryBase = searchMatches.filter(
     (product) => deployments.length === 0
       ? deployment === "All" || product.deployment === deployment
       : deployments.includes(product.deployment)
   )
-  const deploymentBase = searchMatches.filter(
-    (product) => !category || category === "All" || product.category === category
-  )
+  const matchesCategory = matchesCategoryFor
+  const deploymentBase = searchMatches.filter(matchesCategory)
 
   const categoriesCount: Record<string, number> = {}
   CATALOGUE_CATEGORIES.forEach((value) => {
@@ -96,10 +119,7 @@ export function queryProducts(options: CatalogueFilterOptions = {}): CatalogueQu
     deploymentsCount[value] = deploymentBase.filter((product) => product.deployment === value).length
   })
 
-  let filtered = searchMatches
-  if (category && category !== "All") {
-    filtered = filtered.filter((product) => product.category === category)
-  }
+  let filtered = searchMatches.filter(matchesCategory)
   if (deployments.length > 0) {
     filtered = filtered.filter((product) => deployments.includes(product.deployment))
   } else if (deployment && deployment !== "All") {
@@ -134,6 +154,7 @@ export function queryProducts(options: CatalogueFilterOptions = {}): CatalogueQu
       total: ALL_CATALOGUE_PRODUCTS.length,
       categories: categoriesCount,
       deployments: deploymentsCount,
+      featured: featuredCount,
     },
   }
 }

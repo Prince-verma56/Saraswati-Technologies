@@ -2,223 +2,186 @@
 
 import * as React from "react"
 import Link from "next/link"
-import { ProductImage } from "@/components/media/product-image"
+import Image from "next/image"
+import { ArrowUpRight, Plus } from "lucide-react"
 import { Container } from "@/components/layout/container"
+import { SectionHeading } from "@/components/layout/section-heading"
+import { EditorialCarousel } from "@/components/carousel/editorial-carousel"
 import { Button } from "@/components/ui/button"
-import { ArrowRight, ArrowUpRight, ShoppingCart } from "lucide-react"
-import { FEATURED_SOLUTIONS, FeaturedSolution } from "@/data/mock/homepage-data"
-import { ALL_CATALOGUE_PRODUCTS } from "@/data/catalogue/products-data"
-import { useCommerce, generateLineId } from "@/components/providers/commerce-provider"
+import { FEATURED_SOLUTIONS } from "@/data/mock/homepage-data"
+import { ALL_CATALOGUE_PRODUCTS, type CatalogueProduct } from "@/data/catalogue/products-data"
 import { getProductImage } from "@/data/catalogue/product-images"
-import { flyToCartDrawer } from "@/lib/fly-to-cart"
-import { showCartToast } from "@/components/cart/cart-toast"
-import { useReducedMotion } from "@/hooks/use-reduced-motion"
+import { useQuickAdd } from "@/hooks/use-quick-add"
 import { cn } from "@/lib/utils"
 
-export function FeaturedSolutions() {
-  const { addToCart, openCartDrawer, setLastAddedLineId } = useCommerce()
-  const prefersReducedMotion = useReducedMotion()
+/** Additional catalogue systems flagged `featured` in the verified product data. */
+const EXTRA_FEATURED_SLUGS = [
+  "sap-s-4hana-mdg",
+  "sap-btp-starter-package",
+  "sap-pi-po7-5-with-ecc",
+  "sap-sac-bi-planning-with-s-4hana-2025",
+  "sap-success-factor-ecp",
+]
 
-  const handleQuickAdd = (
-    e: React.MouseEvent<HTMLButtonElement>,
-    sol: FeaturedSolution
-  ) => {
-    e.preventDefault()
-    e.stopPropagation()
+type SolutionSlide = {
+  product: CatalogueProduct
+  title: string
+  subtitle: string
+  highlighted: boolean
+}
 
-    const catalogProduct = ALL_CATALOGUE_PRODUCTS.find(
-      (p) => p.slug === sol.productSlug
-    )
-    if (!catalogProduct) return
+function buildSlides(): SolutionSlide[] {
+  const bySlug = new Map(ALL_CATALOGUE_PRODUCTS.map((product) => [product.slug, product]))
+  const curated = FEATURED_SOLUTIONS.flatMap((solution) => {
+    const product = bySlug.get(solution.productSlug)
+    return product
+      ? [{ product, title: solution.title, subtitle: solution.subtitle, highlighted: Boolean(solution.isHighlighted) }]
+      : []
+  })
+  const extra = EXTRA_FEATURED_SLUGS.flatMap((slug) => {
+    const product = bySlug.get(slug)
+    return product?.featured
+      ? [{ product, title: product.title, subtitle: product.shortDescription, highlighted: false }]
+      : []
+  })
+  return [...curated, ...extra]
+}
 
-    const resolvedImage =
-      getProductImage(catalogProduct.slug) ||
-      catalogProduct.image ||
-      catalogProduct.visualUrl
-
-    const targetLineId = generateLineId(
-      catalogProduct.id,
-      3,
-      catalogProduct.deployment
-    )
-
-    addToCart({
-      id: targetLineId,
-      productId: catalogProduct.id,
-      productTitle: catalogProduct.title,
-      productSlug: catalogProduct.slug,
-      deploymentLabel: catalogProduct.deployment,
-      durationMonths: 3,
-      quantity: 1,
-      currency: "INR",
-      deliveryEstimate: "24-48 Business Hours",
-      image: resolvedImage || undefined,
-      category: catalogProduct.category,
-      pricingModel: "quote",
-    })
-
-    openCartDrawer()
-
-    if (!prefersReducedMotion && typeof document !== "undefined") {
-      const cardEl = e.currentTarget.closest(`[data-solution-card="${sol.id}"]`)
-      const sourceEl =
-        (cardEl?.querySelector(
-          `[data-solution-image="${sol.id}"]`
-        ) as HTMLElement | null) || (cardEl as HTMLElement | null)
-
-      if (sourceEl) {
-        flyToCartDrawer({
-          sourceElement: sourceEl,
-          targetLineId,
-          imageSrc: resolvedImage || undefined,
-          onBeforeFlight: () => {
-            setLastAddedLineId(targetLineId)
-          },
-          onLand: () => {
-            setLastAddedLineId(null)
-            showCartToast({
-              title: catalogProduct.title,
-              durationMonths: 3,
-              quantity: 1,
-            })
-          },
-        })
-      } else {
-        setLastAddedLineId(null)
-        showCartToast({
-          title: catalogProduct.title,
-          durationMonths: 3,
-          quantity: 1,
-        })
-      }
-    } else {
-      setLastAddedLineId(null)
-      showCartToast({
-        title: catalogProduct.title,
-        durationMonths: 3,
-        quantity: 1,
-      })
-    }
-  }
+function SolutionCard({ slide, index, onAdd }: { slide: SolutionSlide; index: number; onAdd: ReturnType<typeof useQuickAdd> }) {
+  const { product, highlighted } = slide
+  const image = getProductImage(product.slug)
+  const href = `/products/${product.slug}`
 
   return (
-    <section className="w-full pt-6 sm:pt-8 pb-12 sm:pb-16" aria-labelledby="solutions-heading">
-      <Container fluid className="px-4 sm:px-8 md:px-10 lg:px-14 xl:px-16 2xl:px-20 max-w-[1680px] mx-auto">
-        {/* Section Header */}
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
-          <div>
-            <div className="inline-flex items-center gap-2 mb-2">
-              <span className="text-xs font-bold tracking-widest text-primary uppercase">
-                Our Solutions
-              </span>
-            </div>
-            <h2
-              data-motion="textLineReveal"
-              id="solutions-heading"
-              className="text-2xl sm:text-3xl md:text-4xl font-bold text-ink tracking-tight"
-            >
-              A Complete SAP Ecosystem for Your Business
-            </h2>
-          </div>
-
-          <Button
-            variant="outline"
-            size="sm"
-            className="self-start sm:self-auto gap-1.5 rounded-full border-border bg-white text-xs font-semibold hover:border-primary/40 hover:text-deep-blue shrink-0"
-            render={<Link href="/products" />}
-          >
-            <span>View All Products</span>
-            <ArrowUpRight className="size-3.5" />
-          </Button>
-        </div>
-
-        {/* 5-Card Responsive Solutions Grid (horizontal snap scroll on mobile/tablet, 5-col grid on desktop) */}
-        <div
-          data-motion="staggerReveal"
-          className="flex lg:grid lg:grid-cols-5 overflow-x-auto lg:overflow-visible snap-x snap-mandatory gap-4 pb-2 -mx-4 px-4 sm:-mx-8 sm:px-8 md:-mx-10 md:px-10 lg:mx-0 lg:px-0 lg:pb-0 no-scrollbar"
+    <article
+      data-product-card={product.id}
+      className={cn(
+        "group relative flex h-full min-h-[27rem] flex-col overflow-hidden rounded-[1.75rem] p-5 transition-[box-shadow,border-color,transform] duration-500 sm:p-6",
+        "hover:-translate-y-1.5",
+        highlighted
+          ? "bg-[radial-gradient(120%_90%_at_80%_0%,#3d62f5_0%,#1640b8_38%,#0c1c50_100%)] text-white shadow-[0_30px_60px_-30px_rgba(12,28,80,0.8)]"
+          : "border border-[#d5e0f6] bg-[linear-gradient(180deg,#e9effd_0%,#f1f5fe_100%)] hover:border-primary/35 hover:shadow-float"
+      )}
+    >
+      <div className="flex items-center justify-between">
+        <span className={cn("font-mono text-xs font-semibold tabular-nums", highlighted ? "text-white/60" : "text-muted-foreground")}>
+          {String(index + 1).padStart(2, "0")}
+        </span>
+        <span
+          className={cn(
+            "rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em]",
+            highlighted ? "bg-white/12 text-white ring-1 ring-white/20" : "bg-brand-mist text-deep-blue ring-1 ring-primary/10"
+          )}
         >
-          {FEATURED_SOLUTIONS.map((sol) => (
-            <div
-              key={sol.id}
-              data-solution-card={sol.id}
-              className={cn(
-                "motion-sheen group relative flex flex-col justify-between p-5 rounded-2xl transition-[border-color,box-shadow] duration-200 outline-none select-none w-[78vw] max-w-[290px] sm:w-[270px] lg:w-auto shrink-0 snap-start",
-                "hover:shadow-card",
-                sol.isHighlighted
-                  ? "bg-gradient-to-br from-[#0c1c50] via-[#1447ba] to-[#5a39e8] text-white shadow-card"
-                  : "bg-white border border-border/80 shadow-xs hover:border-primary/40"
-              )}
+          {product.deployment}
+        </span>
+      </div>
+
+      {/* Product art on an arch stage */}
+      <div data-product-image={product.id} className="product-stage relative mx-auto mt-4 aspect-[1/0.92] w-full">
+        <span aria-hidden="true" className={cn("product-arch", highlighted && "product-arch--dark")} />
+        <span aria-hidden="true" className="product-floor" />
+        {image && (
+          <Image
+            src={image}
+            alt=""
+            fill
+            sizes="(max-width: 640px) 70vw, 280px"
+            className="product-art-img object-contain p-[12%] drop-shadow-[0_24px_24px_rgba(16,43,117,0.22)]"
+          />
+        )}
+      </div>
+
+      <div className="mt-5 flex flex-1 flex-col">
+        <p className={cn("text-[11px] font-semibold uppercase tracking-[0.14em]", highlighted ? "text-white/60" : "text-primary")}>
+          {product.category}
+        </p>
+        <h3 className={cn("mt-2 text-xl font-bold leading-tight tracking-[-0.02em]", highlighted ? "text-white" : "text-ink")}>
+          <Link href={href} className="outline-none after:absolute after:inset-0 after:content-[''] focus-visible:underline">
+            {slide.title}
+          </Link>
+        </h3>
+        <p className={cn("mt-2 line-clamp-2 text-sm leading-relaxed", highlighted ? "text-white/80" : "text-body/90")}>
+          {slide.subtitle}
+        </p>
+
+        <div className="mt-auto flex items-center justify-between gap-3 pt-5">
+          <button
+            type="button"
+            onClick={(event) => onAdd(event, product)}
+            aria-label={`Add ${slide.title} to bag`}
+            className={cn(
+              "relative z-10 inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-semibold transition-[background-color,color,transform] duration-300 active:scale-95",
+              highlighted ? "bg-white/12 text-white ring-1 ring-white/20 hover:bg-white hover:text-brand-navy" : "bg-white text-ink shadow-[0_1px_2px_rgba(16,43,117,0.08)] hover:bg-primary hover:text-white"
+            )}
+          >
+            <Plus className="size-3.5" strokeWidth={2.5} />
+            Add to bag
+          </button>
+          <span
+            aria-hidden="true"
+            className={cn(
+              "flex size-11 shrink-0 items-center justify-center rounded-full transition-[background-color,color,transform] duration-500 group-hover:rotate-45",
+              highlighted ? "bg-white text-brand-navy" : "bg-ink text-white group-hover:bg-primary"
+            )}
+          >
+            <ArrowUpRight className="size-4" />
+          </span>
+        </div>
+      </div>
+    </article>
+  )
+}
+
+export function FeaturedSolutions() {
+  const onAdd = useQuickAdd()
+  const slides = React.useMemo(() => buildSlides(), [])
+
+  return (
+    <section className="section-y w-full overflow-hidden" aria-labelledby="solutions-heading">
+      <Container>
+        <SectionHeading
+          eyebrow="Our Solutions"
+          id="solutions-heading"
+          title="A complete SAP ecosystem for your business"
+          description="Flagship SAP systems we provision and support — from ERP cores and in-memory databases to analytics, integration and HR."
+          actions={
+            <Button
+              variant="outline"
+              className="h-11 gap-2 rounded-full border-border bg-white px-5 text-sm font-semibold hover:border-primary/40 hover:text-deep-blue"
+              render={<Link href="/products" />}
             >
-              {/* Card Top: Existing Media Area */}
-              <div
-                data-solution-image={sol.id}
-                className="relative w-full h-24 mb-3 flex items-center justify-center"
+              View all products
+              <ArrowUpRight className="size-4" />
+            </Button>
+          }
+        />
+
+        <div className="mt-10 sm:mt-14">
+          <EditorialCarousel
+            label="Featured SAP solutions"
+            revealSlides="cardRise"
+            slideClassName="basis-[84%] sm:basis-[48%] lg:basis-[32%] xl:basis-[25%]"
+          >
+            {[
+              ...slides.map((slide, index) => (
+                <SolutionCard key={slide.product.slug} slide={slide} index={index} onAdd={onAdd} />
+              )),
+              <Link
+                key="all"
+                href="/products"
+                className="group flex h-full min-h-[27rem] flex-col items-center justify-center gap-5 rounded-[1.75rem] border border-dashed border-primary/30 bg-brand-mist/60 p-8 text-center transition-colors duration-300 hover:border-primary hover:bg-white"
               >
-                <ProductImage
-                  slug={sol.productSlug}
-                  src={sol.image || sol.visualUrl}
-                  title={sol.title}
-                  sizes="112px"
-                  containerClassName="w-28 h-20"
-                />
-              </div>
-
-              {/* Card Middle: Content */}
-              <div className="space-y-1 mb-4 flex-1">
-                <Link href={`/products/${sol.productSlug}`}>
-                  <h3
-                    className={cn(
-                      "text-base font-bold tracking-tight hover:underline",
-                      sol.isHighlighted
-                        ? "text-white"
-                        : "text-ink group-hover:text-deep-blue transition-colors"
-                    )}
-                  >
-                    {sol.title}
-                  </h3>
-                </Link>
-                <p
-                  className={cn(
-                    "text-xs leading-relaxed line-clamp-2",
-                    sol.isHighlighted ? "text-white/80" : "text-muted-foreground"
-                  )}
-                >
-                  {sol.subtitle}
-                </p>
-              </div>
-
-              {/* Card Bottom: Navigation & Quick Add */}
-              <div className="pt-2 border-t border-border/40 flex items-center justify-between">
-                <Link
-                  href={`/products/${sol.productSlug}`}
-                  className={cn(
-                    "text-xs font-semibold inline-flex items-center gap-1 transition-colors",
-                    sol.isHighlighted
-                      ? "text-white/90 hover:text-white"
-                      : "text-muted-foreground hover:text-deep-blue"
-                  )}
-                >
-                  <span>Explore</span>
-                  <ArrowRight className="size-3" />
-                </Link>
-
-                <button
-                  type="button"
-                  onClick={(e) => handleQuickAdd(e, sol)}
-                  className={cn(
-                    "size-7 rounded-full flex items-center justify-center transition-all shadow-xs",
-                    sol.isHighlighted
-                      ? "bg-white/20 hover:bg-white text-white hover:text-[#0c1c50]"
-                      : "bg-primary/10 hover:bg-primary text-primary hover:text-white"
-                  )}
-                  aria-label={`Add ${sol.title} to bag`}
-                  title="Add to Bag"
-                >
-                  <ShoppingCart className="size-3.5" />
-                </button>
-              </div>
-            </div>
-          ))}
+                <span className="flex size-16 items-center justify-center rounded-full bg-ink text-white transition-[transform,background-color] duration-500 group-hover:rotate-90 group-hover:bg-primary">
+                  <Plus className="size-6" />
+                </span>
+                <span className="text-xl font-bold tracking-[-0.02em] text-ink">
+                  Browse all {ALL_CATALOGUE_PRODUCTS.length} SAP systems
+                </span>
+                <span className="text-sm text-body/80">Cloud and on-premises environments in the full catalogue.</span>
+              </Link>,
+            ]}
+          </EditorialCarousel>
         </div>
       </Container>
     </section>

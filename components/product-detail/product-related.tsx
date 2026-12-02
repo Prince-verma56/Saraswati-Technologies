@@ -1,82 +1,52 @@
+"use client"
+
 import * as React from "react"
 import Link from "next/link"
-import { CatalogueProduct } from "@/data/catalogue/products-data"
-import { ProductImage } from "@/components/media/product-image"
-import { Button } from "@/components/ui/button"
-import { ArrowRight, Layers } from "lucide-react"
+import { ArrowUpRight } from "lucide-react"
+import type { CatalogueProduct } from "@/data/catalogue/products-data"
+import { ProductCard } from "@/components/catalogue/product-card"
+import { EditorialCarousel } from "@/components/carousel/editorial-carousel"
+import { useQuickAdd } from "@/hooks/use-quick-add"
 
 interface ProductRelatedProps {
   products: CatalogueProduct[]
 }
 
+/** Related systems in the homepage product-card language, as a swipeable carousel. */
 export function ProductRelated({ products }: ProductRelatedProps) {
+  const onAdd = useQuickAdd()
   if (!products || products.length === 0) return null
 
   return (
-    <div className="space-y-5 pt-8 border-t border-border/80">
-      <div className="flex items-center justify-between">
-        <div className="space-y-0.5">
-          <div className="flex items-center gap-2">
-            <Layers className="size-4 text-primary" />
-            <h3 className="text-lg font-bold text-ink tracking-tight">
-              Related SAP Environments
-            </h3>
-          </div>
-          <p className="text-xs text-muted-foreground">
-            Complementary platforms within the same solution family and architecture tier.
+    <section className="border-t border-border/80 pt-12" aria-labelledby="related-heading">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p data-motion="softReveal" className="text-eyebrow text-primary">Related SAP environments</p>
+          <h2 id="related-heading" data-motion="lines" className="text-section mt-3 text-ink">
+            Complementary systems
+          </h2>
+          <p data-motion="softReveal" className="mt-2 text-sm text-body/80">
+            From the same solution family or deployment model.
           </p>
         </div>
-        <Button
-          variant="outline"
-          size="sm"
-          className="text-xs font-semibold"
-          render={<Link href="/products" />}
+        <Link
+          href="/products"
+          className="inline-flex h-11 items-center gap-2 self-start rounded-full border border-border bg-white px-5 text-sm font-semibold text-ink transition-colors hover:border-primary/40 hover:text-primary sm:self-auto"
         >
-          View Full Catalogue
-        </Button>
+          View full catalogue <ArrowUpRight className="size-4" />
+        </Link>
       </div>
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {products.map((item) => (
-          <Link
-            key={item.id}
-            href={`/products/${item.slug}`}
-            className="group flex flex-col justify-between p-4 rounded-2xl bg-white border border-border/80 shadow-2xs hover:shadow-card hover:border-primary/40 transition-all"
-          >
-            <div>
-              <div className="flex items-center justify-between mb-3">
-                <span className="px-2 py-0.5 rounded bg-primary/10 text-primary text-[10px] font-extrabold tracking-tight">
-                  SAP
-                </span>
-                <span className="text-[10px] font-medium text-muted-foreground bg-surface-soft px-2 py-0.5 rounded-full">
-                  {item.deployment}
-                </span>
-              </div>
-
-              <div className="relative w-full h-20 flex items-center justify-center mb-3">
-                <ProductImage
-                  slug={item.slug}
-                  src={item.image || item.visualUrl}
-                  title={item.title}
-                  category={item.category}
-                />
-              </div>
-
-              <h4 className="text-xs font-bold text-ink group-hover:text-deep-blue transition-colors line-clamp-1">
-                {item.title}
-              </h4>
-              <p className="text-[11px] text-muted-foreground line-clamp-2 mt-1 leading-snug">
-                {item.shortDescription}
-              </p>
-            </div>
-
-            <div className="pt-3 mt-3 border-t border-border/50 flex items-center justify-between text-xs text-primary font-semibold group-hover:translate-x-0.5 transition-transform">
-              <span>Explore Spec</span>
-              <ArrowRight className="size-3.5" />
-            </div>
-          </Link>
-        ))}
+      <div className="mt-10">
+        <EditorialCarousel
+          label="Related SAP environments"
+          revealSlides="cardRise"
+          slideClassName="basis-[80%] sm:basis-[46%] lg:basis-[31%] xl:basis-[25%]"
+        >
+          {products.map((product, index) => (
+            <ProductCard key={product.slug} product={product} onAdd={onAdd} index={index} />
+          ))}
+        </EditorialCarousel>
       </div>
-    </div>
+    </section>
   )
 }

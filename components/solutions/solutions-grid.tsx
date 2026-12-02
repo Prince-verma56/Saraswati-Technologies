@@ -2,9 +2,10 @@ import * as React from "react"
 import Link from "next/link"
 import Image from "next/image"
 import { Container } from "@/components/layout/container"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-import { ArrowRight, CheckCircle2 } from "lucide-react"
+import { ArrowRight, Check } from "lucide-react"
+import { SectionHeading } from "@/components/layout/section-heading"
+import { EditorialCarousel } from "@/components/carousel/editorial-carousel"
+import { cn } from "@/lib/utils"
 
 type VisualKind = "cloud" | "rack" | "access" | "backup" | "security" | "basis"
 
@@ -23,7 +24,7 @@ const SOLUTIONS: {
     title: "SAP Cloud Server Hosting",
     category: "Cloud Infrastructure",
     description:
-      "Enterprise SAP landscape hosting deployed across AWS, Microsoft Azure, and Google Cloud Platform with automated scaling, multi-AZ failover, and optimized memory sizing.",
+      "Enterprise SAP landscape hosting on cloud infrastructure, sized for SAP HANA memory requirements and the way your teams use the system.",
     features: [
       "Custom memory sizing for SAP HANA workloads",
       "Dynamic vertical scaling for month-end batch runs",
@@ -74,7 +75,7 @@ const SOLUTIONS: {
     features: [
       "Automated daily SAP HANA database snapshots and transaction logs",
       "Geographically separated secondary off-site backup copies",
-      "Documented disaster recovery drill protocols and SLAs",
+      "Documented restore procedures",
     ],
     visual: "backup",
     href: "/services",
@@ -87,7 +88,7 @@ const SOLUTIONS: {
     description:
       "Defense-in-depth network architecture with hardware firewalls, proactive intrusion prevention, operating system hardening, and continuous patch orchestration.",
     features: [
-      "Perimeter hardware firewalls with DDoS mitigation",
+      "Perimeter firewalls and network isolation",
       "OS-level kernel hardening following SAP security baselines",
       "Regular SAP Security Notes (SPS) and patch evaluation",
       "Isolated VLAN segmentation between DB and App tiers",
@@ -101,7 +102,7 @@ const SOLUTIONS: {
     title: "24x7x365 Managed Basis Technical Administration",
     category: "NOC Engineering",
     description:
-      "Round-the-clock technical administration conducted by certified engineers from our Rajasthan NOC facility, handling system dumps, memory bottlenecks, and kernel updates.",
+      "Round-the-clock technical Basis administration for hosted systems: system dumps, memory bottlenecks, kernel updates and landscape housekeeping.",
     features: [
       "Continuous system telemetry, lock analysis, and dump investigation",
       "Proactive threshold alerting for CPU, memory, and tablespaces",
@@ -114,141 +115,154 @@ const SOLUTIONS: {
   },
 ]
 
+const VISUALS: Record<VisualKind, { src: string; alt: string }> = {
+  cloud: { src: "/images/experience/cloud-hosting.webp", alt: "Cloud infrastructure supporting SAP workloads" },
+  rack: { src: "/images/experience/dedicated-servers.webp", alt: "Dedicated enterprise server infrastructure" },
+  access: { src: "/images/experience/remote-access.webp", alt: "Secure remote access to enterprise systems" },
+  backup: { src: "/images/experience/backup-recovery.webp", alt: "Enterprise backup and recovery infrastructure" },
+  security: { src: "/images/experience/infrastructure-security.webp", alt: "Hardened enterprise infrastructure" },
+  basis: { src: "/images/experience/monitoring-operations.webp", alt: "Infrastructure monitoring and operations" },
+}
+
+const byId = (id: string) => SOLUTIONS.find((solution) => solution.id === id)!
+
+function Features({ items, dark = false, columns = false }: { items: string[]; dark?: boolean; columns?: boolean }) {
+  return (
+    <ul className={cn("grid gap-x-6 gap-y-2.5", columns && "sm:grid-cols-2")}>
+      {items.map((feature) => (
+        <li key={feature} className="flex items-start gap-2.5 text-[13.5px] leading-snug">
+          <span className={cn("mt-0.5 flex size-4.5 shrink-0 items-center justify-center rounded-full", dark ? "bg-white/15 text-white" : "bg-primary/10 text-primary")}>
+            <Check className="size-3" strokeWidth={3} />
+          </span>
+          <span className={dark ? "text-white/80" : "text-body"}>{feature}</span>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function ExploreLink({ href, dark = false, label = "Explore systems" }: { href: string; dark?: boolean; label?: string }) {
+  return (
+    <Link href={href} className={cn("group/link mt-6 inline-flex items-center gap-2 text-sm font-bold", dark ? "text-white" : "text-ink hover:text-primary")}>
+      {label}
+      <span className={cn("flex size-8 items-center justify-center rounded-full transition-[background-color,transform] duration-300 group-hover/link:translate-x-0.5", dark ? "bg-white text-brand-night" : "bg-ink text-white group-hover/link:bg-primary")}>
+        <ArrowRight className="size-3.5" />
+      </span>
+    </Link>
+  )
+}
+
+/** Two large image-led compositions for the primary hosting models. */
+function FeaturedHosting() {
+  return (
+    <div className="grid gap-6 lg:grid-cols-2">
+      {["cloud-hosting", "on-premises-servers"].map((id, index) => {
+        const solution = byId(id)
+        const visual = VISUALS[solution.visual]
+        return (
+          <article key={id} id={id} className="group scroll-mt-28 overflow-hidden rounded-[2rem] border border-border/80 bg-white">
+            <div data-motion="clipReveal" className="relative aspect-[16/9] overflow-hidden">
+              <Image src={visual.src} alt={visual.alt} fill sizes="(max-width: 1024px) 100vw, 46vw" className="object-cover transition-transform duration-[1200ms] ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.04]" />
+              <span className="absolute left-5 top-5 rounded-full bg-white/90 px-3 py-1.5 text-[10.5px] font-bold uppercase tracking-[0.14em] text-deep-blue backdrop-blur">
+                {String(index + 1).padStart(2, "0")} · {solution.category}
+              </span>
+            </div>
+            <div className="p-6 sm:p-8">
+              <h3 data-motion="lines" className="text-subsection text-ink">{solution.title}</h3>
+              <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-body">{solution.description}</p>
+              <div className="mt-6 border-t border-border/70 pt-6">
+                <Features items={solution.features} columns />
+              </div>
+              <ExploreLink href={solution.href} />
+            </div>
+          </article>
+        )
+      })}
+    </div>
+  )
+}
+
+/** Horizontal visual showcase: access, continuity and security. */
+function CapabilityShowcase() {
+  const ids = ["remote-server-access", "backup-dr", "security-compliance"]
+  return (
+    <div className="mt-16 sm:mt-20">
+      <div className="mb-8 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+        <h3 data-motion="lines" className="text-subsection max-w-md text-ink">Access, continuity and security around every landscape</h3>
+        <p data-motion="softReveal" className="max-w-sm text-sm text-body/80">The three layers that protect a hosted system — swipe on mobile.</p>
+      </div>
+      <EditorialCarousel label="Access, continuity and security solutions" revealSlides="cardRise" slideClassName="basis-[86%] sm:basis-[60%] lg:basis-[33.333%]">
+        {ids.map((id) => {
+          const solution = byId(id)
+          const visual = VISUALS[solution.visual]
+          return (
+            <article key={id} id={id} className="group flex h-full scroll-mt-28 flex-col overflow-hidden rounded-[1.75rem] border border-border/80 bg-white transition-shadow duration-500 hover:shadow-float">
+              <div className="relative aspect-[4/3] overflow-hidden">
+                <Image src={visual.src} alt={visual.alt} fill sizes="(max-width: 640px) 86vw, (max-width: 1024px) 60vw, 30vw" className="object-cover transition-transform duration-[1200ms] ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.06]" />
+                <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-brand-night/60 via-transparent to-transparent" />
+                <span className="absolute bottom-4 left-4 rounded-full bg-white/90 px-3 py-1 text-[10.5px] font-bold uppercase tracking-[0.14em] text-deep-blue">{solution.category}</span>
+              </div>
+              <div className="flex flex-1 flex-col p-6">
+                <h4 className="text-lg font-bold leading-snug tracking-[-0.02em] text-ink">{solution.title}</h4>
+                <p className="mt-2 text-sm leading-relaxed text-body/90">{solution.description}</p>
+                <div className="mt-5 flex-1 border-t border-border/70 pt-5">
+                  <Features items={solution.features.slice(0, 3)} />
+                </div>
+                <ExploreLink href={solution.href} label="Learn more" />
+              </div>
+            </article>
+          )
+        })}
+      </EditorialCarousel>
+    </div>
+  )
+}
+
+/** Full-width dark editorial band for managed Basis administration. */
+function ManagedBasisFeature() {
+  const solution = byId("managed-basis")
+  const visual = VISUALS[solution.visual]
+  return (
+    <article id={solution.id} className="relative mt-16 scroll-mt-28 overflow-hidden rounded-[2.25rem] bg-brand-night sm:mt-20">
+      <div aria-hidden="true" className="absolute -left-24 -top-24 size-96 rounded-full bg-[radial-gradient(closest-side,rgba(23,107,255,0.4),transparent)]" />
+      <div className="relative grid items-center gap-10 p-6 sm:p-10 lg:grid-cols-12 lg:gap-12 lg:p-14">
+        <div className="lg:col-span-6">
+          <p className="text-eyebrow flex items-center gap-3 text-[#8fb6ff]">
+            <span data-motion="softReveal">{solution.category}</span>
+          </p>
+          <h3 data-motion="lines" className="text-section mt-4 text-white">{solution.title}</h3>
+          <p data-motion="softReveal" className="text-lead mt-4 text-white/70">{solution.description}</p>
+          <div data-motion="softReveal" className="mt-8">
+            <Features items={solution.features} dark columns />
+          </div>
+          <ExploreLink href={solution.href} dark label="See managed services" />
+        </div>
+        <div className="lg:col-span-6">
+          <div data-motion="wipeUp" className="relative aspect-[4/3] overflow-hidden rounded-[1.5rem]">
+            <Image src={visual.src} alt={visual.alt} fill sizes="(max-width: 1024px) 100vw, 44vw" className="object-cover" />
+          </div>
+        </div>
+      </div>
+    </article>
+  )
+}
+
 export function SolutionsGrid() {
   return (
-    <section className="bg-background py-16 sm:py-20">
+    <section className="section-y" aria-labelledby="core-solutions-heading">
       <Container>
-        <div className="mb-10 grid gap-4 md:mb-12 md:grid-cols-[minmax(0,1fr)_minmax(240px,420px)] md:items-end">
-          <div>
-            <p className="mb-2 text-xs font-bold uppercase tracking-[0.16em] text-primary">Our Core Architectures</p>
-            <h2 data-motion="textLineReveal" className="text-2xl font-extrabold tracking-tight text-ink sm:text-3xl md:text-4xl">
-              Comprehensive SAP Infrastructure Solutions
-            </h2>
-          </div>
-          <p className="text-sm leading-relaxed text-muted-foreground">
-            Engineered to support full SAP lifecycles—from initial sandbox scoping and development testing to high-availability production workloads.
-          </p>
+        <SectionHeading
+          eyebrow="Our core architectures"
+          id="core-solutions-heading"
+          title="Comprehensive SAP infrastructure solutions"
+          description="From sandbox and training environments to production workloads — hosted, accessed, protected and administered by one team."
+        />
+        <div className="mt-12">
+          <FeaturedHosting />
         </div>
-
-        <div data-motion="staggerReveal" data-motion-axis="x" className="grid grid-cols-1 gap-4 md:grid-cols-12 md:gap-5">
-          {SOLUTIONS.map((solution) => (
-            <article
-              key={solution.id}
-              id={solution.id}
-              className={[
-                "group scroll-mt-24 overflow-hidden rounded-[24px] border border-border/80 bg-white shadow-2xs transition-[border-color,box-shadow] duration-300 hover:border-primary/30 hover:shadow-card",
-                solution.layout === "feature" ? "md:col-span-7" : "",
-                solution.layout === "portrait" ? "md:col-span-5" : "",
-                solution.layout === "compact" ? "md:col-span-4" : "",
-                solution.layout === "wide" ? "md:col-span-12" : "",
-              ].join(" ")}
-            >
-              {solution.layout === "feature" && (
-                <div className="grid h-full md:grid-cols-[0.9fr_1.1fr]">
-                  <SolutionVisual kind={solution.visual} className="min-h-44 md:min-h-full" />
-                  <SolutionCopy solution={solution} />
-                </div>
-              )}
-
-              {solution.layout === "portrait" && (
-                <div className="flex h-full flex-col">
-                  <SolutionVisual kind={solution.visual} className="min-h-44" />
-                  <SolutionCopy solution={solution} />
-                </div>
-              )}
-
-              {solution.layout === "compact" && (
-                <div className="flex h-full flex-col">
-                  <SolutionVisual kind={solution.visual} className="min-h-36" />
-                  <SolutionCopy solution={solution} compact />
-                </div>
-              )}
-
-              {solution.layout === "wide" && (
-                <div className="grid h-full md:grid-cols-[0.85fr_1.15fr]">
-                  <SolutionVisual kind={solution.visual} className="min-h-44 md:min-h-full" />
-                  <SolutionCopy solution={solution} wide />
-                </div>
-              )}
-            </article>
-          ))}
-        </div>
+        <CapabilityShowcase />
+        <ManagedBasisFeature />
       </Container>
     </section>
-  )
-}
-
-function SolutionCopy({
-  solution,
-  compact = false,
-  wide = false,
-}: {
-  solution: (typeof SOLUTIONS)[number]
-  compact?: boolean
-  wide?: boolean
-}) {
-  return (
-    <div className={[
-      "flex min-w-0 flex-1 flex-col p-5 sm:p-6",
-      compact ? "p-5" : "",
-      wide ? "md:p-7" : "",
-    ].join(" ")}>
-      <Badge variant="outline" className="mb-3 w-fit text-[10px] font-semibold text-muted-foreground">
-        {solution.category}
-      </Badge>
-      <h3 className="text-base font-bold leading-snug tracking-tight text-ink transition-colors duration-250 group-hover:text-deep-blue sm:text-lg">
-        {solution.title}
-      </h3>
-      <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-        {solution.description}
-      </p>
-      <ul className={[
-        "mt-4 grid gap-x-5 gap-y-2 border-t border-border/70 pt-4 text-[11px] text-muted-foreground",
-        wide ? "sm:grid-cols-2" : "",
-      ].join(" ")}>
-        {solution.features.map((feature) => (
-          <li key={feature} className="flex items-start gap-2">
-            <CheckCircle2 aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-primary" />
-            <span className="leading-snug">{feature}</span>
-          </li>
-        ))}
-      </ul>
-      <div className="mt-5 border-t border-border/70 pt-4">
-        <Button
-          variant="outline"
-          size="sm"
-          className="h-9 w-full justify-between text-xs font-semibold transition-colors duration-250 hover:border-primary/40 hover:bg-primary/5 hover:text-deep-blue"
-          render={<Link href={solution.href} />}
-        >
-          <span>Explore Systems</span>
-          <ArrowRight className="size-3.5 transition-transform duration-250 group-hover:translate-x-0.5" />
-        </Button>
-      </div>
-    </div>
-  )
-}
-
-function SolutionVisual({ kind, className = "" }: { kind: VisualKind; className?: string }) {
-  const visuals: Record<VisualKind, { src: string; alt: string }> = {
-    cloud: { src: "/images/experience/cloud-hosting.webp", alt: "Cloud infrastructure supporting SAP workloads" },
-    rack: { src: "/images/experience/dedicated-servers.webp", alt: "Dedicated enterprise server infrastructure" },
-    access: { src: "/images/experience/remote-access.webp", alt: "Secure remote access to enterprise systems" },
-    backup: { src: "/images/experience/backup-recovery.webp", alt: "Enterprise backup and recovery infrastructure" },
-    security: { src: "/images/experience/infrastructure-security.webp", alt: "Hardened enterprise infrastructure" },
-    basis: { src: "/images/experience/monitoring-operations.webp", alt: "Infrastructure monitoring and operations" },
-  }
-  const visual = visuals[kind]
-
-  return (
-    <div className={`solution-visual relative overflow-hidden bg-surface-soft ${className}`}>
-      <Image
-        src={visual.src}
-        alt={visual.alt}
-        fill
-        sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 40vw"
-        className="object-cover transition-transform duration-700 ease-out group-hover:scale-[1.025]"
-      />
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-primary/10 via-transparent to-white/15" />
-    </div>
   )
 }

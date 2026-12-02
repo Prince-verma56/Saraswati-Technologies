@@ -1,7 +1,6 @@
 import { Suspense } from "react"
 import { CatalogueExplorer } from "@/components/catalogue/catalogue-explorer"
-import { Container } from "@/components/layout/container"
-import { Skeleton } from "@/components/ui/skeleton"
+import { CatalogueSkeleton } from "@/components/feedback/skeletons"
 import { ProductCategory, ProductDeployment } from "@/data/catalogue/products-data"
 import type { Metadata } from "next"
 
@@ -97,44 +96,29 @@ export async function generateMetadata({
   }
 }
 
-function CategoryFallback() {
-  return (
-    <div className="py-16">
-      <Container>
-        <div className="space-y-4 max-w-xl mb-8">
-          <Skeleton className="h-6 w-32 rounded-full" />
-          <Skeleton className="h-10 w-96 rounded-lg" />
-          <Skeleton className="h-5 w-80 rounded" />
-        </div>
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-          <Skeleton className="h-96 rounded-2xl hidden md:block" />
-          <div className="md:col-span-3 grid grid-cols-1 sm:grid-cols-3 gap-4">
-            {Array.from({ length: 6 }).map((_, i) => (
-              <Skeleton key={i} className="h-64 rounded-xl" />
-            ))}
-          </div>
-        </div>
-      </Container>
-    </div>
-  )
-}
-
-export default async function ProductCategoryPage({
-  params,
-}: {
-  params: Promise<{ slug: string }>
-}) {
+/** Reads URL data inside the Suspense boundary so the route shell stays shareable. */
+async function CategoryContent({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params
   const config = resolveCategory(slug)
 
   return (
-    <Suspense fallback={<CategoryFallback />}>
-      <CatalogueExplorer
-        initialCategory={config.initialCategory}
-        initialDeployment={config.initialDeployment}
-        title={config.title}
-        subtitle={config.subtitle}
-      />
+    <CatalogueExplorer
+      initialCategory={config.initialCategory}
+      initialDeployment={config.initialDeployment}
+      title={config.title}
+      subtitle={config.subtitle}
+    />
+  )
+}
+
+export default function ProductCategoryPage({
+  params,
+}: {
+  params: Promise<{ slug: string }>
+}) {
+  return (
+    <Suspense fallback={<CatalogueSkeleton />}>
+      <CategoryContent params={params} />
     </Suspense>
   )
 }

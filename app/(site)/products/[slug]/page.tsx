@@ -1,3 +1,4 @@
+import { Suspense } from "react"
 import { notFound } from "next/navigation"
 import type { Metadata } from "next"
 import { ALL_CATALOGUE_PRODUCTS, CatalogueProduct } from "@/data/catalogue/products-data"
@@ -6,6 +7,7 @@ import {
   getRelatedProducts,
 } from "@/data/catalogue/products-repository"
 import { ProductDetailView } from "@/components/product-detail/product-detail-view"
+import { ProductDetailSkeleton } from "@/components/feedback/skeletons"
 
 interface ProductPageProps {
   params: Promise<{ slug: string }>
@@ -32,7 +34,7 @@ export async function generateMetadata({
 
   return {
     title: `${product.title} (${product.deployment}) - Enterprise SAP Hosting`,
-    description: `${product.shortDescription} Provisioned with 24x7 Basis support, automated backups, and encrypted remote access by Saraswati Technologies.`,
+    description: `${product.shortDescription} Provisioned with 24x7 Basis support and secure remote access by Saraswati Technologies.`,
     openGraph: {
       title: `${product.title} | Saraswati Technologies`,
       description: product.shortDescription,
@@ -40,7 +42,8 @@ export async function generateMetadata({
   }
 }
 
-export default async function ProductDetailPage({ params }: ProductPageProps) {
+/** Reads URL data inside the Suspense boundary so the route shell stays shareable. */
+async function ProductDetailContent({ params }: ProductPageProps) {
   const { slug } = await params
   const product = getProductBySlug(slug)
 
@@ -48,7 +51,15 @@ export default async function ProductDetailPage({ params }: ProductPageProps) {
     notFound()
   }
 
-  const relatedProducts = getRelatedProducts(product, 4)
+  const relatedProducts = getRelatedProducts(product, 8)
 
   return <ProductDetailView product={product} relatedProducts={relatedProducts} />
+}
+
+export default function ProductDetailPage({ params }: ProductPageProps) {
+  return (
+    <Suspense fallback={<ProductDetailSkeleton />}>
+      <ProductDetailContent params={params} />
+    </Suspense>
+  )
 }

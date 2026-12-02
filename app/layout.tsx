@@ -5,6 +5,7 @@ import { TooltipProvider } from "@/components/ui/tooltip"
 import { Toaster } from "@/components/ui/sonner"
 import { SmoothScrollProvider } from "@/components/providers/smooth-scroll-provider"
 import { CommerceProvider } from "@/components/providers/commerce-provider"
+import { SiteIntro, siteIntroGateScript } from "@/components/site/site-intro"
 
 const manrope = Manrope({
   variable: "--font-manrope",
@@ -60,10 +61,15 @@ export default function RootLayout({
       suppressHydrationWarning
       className={`${manrope.variable} ${geistMono.variable} h-full antialiased`}
     >
+      <head>
+        {/* Decides before first paint whether the first-visit brand entrance shows. */}
+        <script dangerouslySetInnerHTML={{ __html: siteIntroGateScript }} />
+      </head>
       <body
         suppressHydrationWarning
         className="min-h-full flex flex-col bg-background text-foreground"
       >
+        <SiteIntro />
         <SmoothScrollProvider enabled={true}>
           <TooltipProvider delay={200}>
             <CommerceProvider>
