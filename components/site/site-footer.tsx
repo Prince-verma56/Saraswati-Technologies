@@ -1,9 +1,9 @@
 "use client"
 
 import * as React from "react"
-import Link from "next/link"
 import { Container } from "@/components/layout/container"
 import { SiteBrand } from "@/components/site/site-brand"
+import { LineLink } from "@/components/ui/skiper-ui/skiper40"
 import {
   MapPin,
   Clock,
@@ -219,12 +219,12 @@ export function SiteFooter() {
                     <div className="flex flex-wrap items-center gap-x-2 font-medium text-ink">
                       {COMPANY_CONTACT_DETAILS.phones.map((phone, idx) => (
                         <React.Fragment key={phone}>
-                          <a
+                          <LineLink
                             href={`tel:${phone.replace(/[^+\d]/g, "")}`}
-                            className="hover:text-deep-blue transition-colors"
+                            className="transition-colors hover:text-deep-blue"
                           >
                             {phone}
-                          </a>
+                          </LineLink>
                           {idx === 0 && <span className="text-border">·</span>}
                         </React.Fragment>
                       ))}
@@ -234,12 +234,12 @@ export function SiteFooter() {
                   {/* Support Email */}
                   <div className="flex items-center gap-2.5">
                     <Mail className="size-3.5 text-primary shrink-0" />
-                    <a
+                    <LineLink
                       href={`mailto:${COMPANY_CONTACT_DETAILS.email}`}
-                      className="text-primary hover:underline font-medium transition-colors"
+                      className="font-medium text-primary"
                     >
                       {COMPANY_CONTACT_DETAILS.email}
-                    </a>
+                    </LineLink>
                   </div>
                 </div>
               </div>
@@ -249,15 +249,15 @@ export function SiteFooter() {
                 <h3 className="text-[11px] font-mono font-bold tracking-widest text-ink uppercase">
                   Solutions
                 </h3>
-                <ul className="space-y-2 text-xs">
+                <ul className="space-y-2.5 text-xs">
                   {SOLUTIONS_LINKS.map((link) => (
                     <li key={link.title}>
-                      <Link
+                      <LineLink
                         href={link.href}
-                        className="text-muted-foreground hover:text-deep-blue transition-colors duration-200 inline-block py-0.5"
+                        className="text-muted-foreground transition-colors duration-200 hover:text-deep-blue"
                       >
                         {link.title}
-                      </Link>
+                      </LineLink>
                     </li>
                   ))}
                 </ul>
@@ -268,15 +268,15 @@ export function SiteFooter() {
                 <h3 className="text-[11px] font-mono font-bold tracking-widest text-ink uppercase">
                   Products
                 </h3>
-                <ul className="space-y-2 text-xs">
+                <ul className="space-y-2.5 text-xs">
                   {PRODUCTS_LINKS.map((link) => (
                     <li key={link.title}>
-                      <Link
+                      <LineLink
                         href={link.href}
-                        className="text-muted-foreground hover:text-deep-blue transition-colors duration-200 inline-block py-0.5"
+                        className="text-muted-foreground transition-colors duration-200 hover:text-deep-blue"
                       >
                         {link.title}
-                      </Link>
+                      </LineLink>
                     </li>
                   ))}
                 </ul>
@@ -287,15 +287,15 @@ export function SiteFooter() {
                 <h3 className="text-[11px] font-mono font-bold tracking-widest text-ink uppercase">
                   Services
                 </h3>
-                <ul className="space-y-2 text-xs">
+                <ul className="space-y-2.5 text-xs">
                   {SERVICES_LINKS.map((link) => (
                     <li key={link.title}>
-                      <Link
+                      <LineLink
                         href={link.href}
-                        className="text-muted-foreground hover:text-deep-blue transition-colors duration-200 inline-block py-0.5"
+                        className="text-muted-foreground transition-colors duration-200 hover:text-deep-blue"
                       >
                         {link.title}
-                      </Link>
+                      </LineLink>
                     </li>
                   ))}
                 </ul>
@@ -395,26 +395,26 @@ export function SiteFooter() {
                 className="flex flex-wrap items-center justify-center gap-3 sm:gap-4 text-xs order-1 md:order-2"
                 aria-label="Legal links"
               >
-                <Link
+                <LineLink
                   href="/policies/privacy-policy"
-                  className="hover:text-ink transition-colors duration-200"
+                  className="transition-colors duration-200 hover:text-ink"
                 >
                   Privacy Policy
-                </Link>
+                </LineLink>
                 <span className="text-border" aria-hidden="true">·</span>
-                <Link
+                <LineLink
                   href="/policies/terms-and-conditions"
-                  className="hover:text-ink transition-colors duration-200"
+                  className="transition-colors duration-200 hover:text-ink"
                 >
                   Terms &amp; Conditions
-                </Link>
+                </LineLink>
                 <span className="text-border" aria-hidden="true">·</span>
-                <Link
+                <LineLink
                   href="/policies/disclaimer"
-                  className="hover:text-ink transition-colors duration-200"
+                  className="transition-colors duration-200 hover:text-ink"
                 >
                   Legal Disclaimer
-                </Link>
+                </LineLink>
               </nav>
 
               {/* Right: Agency Credit & Back to Top Button */}

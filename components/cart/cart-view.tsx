@@ -8,6 +8,7 @@ import { ProductImage } from "@/components/media/product-image"
 import { CartEmpty } from "./cart-empty"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
+import { LineLink } from "@/components/ui/skiper-ui/skiper40"
 import {
   Trash2,
   ArrowRight,
@@ -198,12 +199,9 @@ export function CartView() {
 
           {/* Continue Shopping Link */}
           <div className="pt-2">
-            <Link
-              href="/products"
-              className="text-xs font-bold text-primary hover:underline inline-flex items-center gap-1.5"
-            >
-              <span>← Add Another System from Catalogue</span>
-            </Link>
+            <LineLink href="/products" className="text-xs font-bold text-primary">
+              ← Add Another System from Catalogue
+            </LineLink>
           </div>
         </div>
 

@@ -324,8 +324,8 @@ export function SiteIntro() {
 
         <div data-intro-hud className="intro-hud">
           <div className="intro-labels">
-            {STAGES.map((stage) => (
-              <span key={stage.label} data-intro-label className="intro-label">
+            {STAGES.map((stage, index) => (
+              <span key={stage.label} data-intro-label={index} className="intro-label">
                 {stage.label}
               </span>
             ))}

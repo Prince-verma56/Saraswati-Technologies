@@ -2,11 +2,11 @@
 
 import * as React from "react"
 import { AnimatePresence, LayoutGroup, motion } from "motion/react"
-import Link from "next/link"
 import { useRouter, useSearchParams, usePathname } from "next/navigation"
 import { ChevronLeft, ChevronRight, RotateCcw, Search, Server, SlidersHorizontal, X } from "lucide-react"
 import { Container } from "@/components/layout/container"
 import { Button } from "@/components/ui/button"
+import { LineLink } from "@/components/ui/skiper-ui/skiper40"
 import {
   Select,
   SelectContent,
@@ -294,7 +294,7 @@ export function CatalogueExplorer({
               footer={
                 <p className="text-xs leading-relaxed text-muted-foreground">
                   Charges cover hosting and Basis support. Systems operate under SAP NCL licensing.{" "}
-                  <Link href="/policies/disclaimer" className="font-semibold text-primary hover:underline">Disclaimer</Link>
+                  <LineLink href="/policies/disclaimer" className="font-semibold text-primary">Disclaimer</LineLink>
                 </p>
               }
             />

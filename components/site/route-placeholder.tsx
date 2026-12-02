@@ -3,6 +3,7 @@ import { Container } from "@/components/layout/container"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
+import { LineLink } from "@/components/ui/skiper-ui/skiper40"
 import { ArrowLeft, ArrowRight, Construction } from "lucide-react"
 
 interface RoutePlaceholderProps {
@@ -29,13 +30,13 @@ export function RoutePlaceholder({
       <Container className="max-w-3xl">
         {/* Breadcrumb back link */}
         <div className="mb-6">
-          <Link
+          <LineLink
             href="/"
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-deep-blue transition-colors"
+            className="gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-deep-blue"
           >
-            <ArrowLeft className="size-3.5" />
+            <ArrowLeft aria-hidden="true" className="size-3.5" />
             <span>Return to Home</span>
-          </Link>
+          </LineLink>
         </div>
 
         <Card className="border border-border bg-card shadow-sm overflow-hidden">

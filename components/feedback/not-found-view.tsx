@@ -1,6 +1,7 @@
 import Image from "next/image"
 import Link from "next/link"
 import { ArrowLeft, ArrowUpRight } from "lucide-react"
+import { LineLink } from "@/components/ui/skiper-ui/skiper40"
 
 const QUICK_LINKS = [
   { label: "Solutions", href: "/solutions" },
@@ -70,9 +71,9 @@ export function NotFoundView() {
           <ul className="flex flex-wrap items-center justify-center gap-x-6 gap-y-3 text-sm">
             {QUICK_LINKS.map((link) => (
               <li key={link.href}>
-                <Link href={link.href} className="font-medium text-body transition-colors hover:text-primary">
+                <LineLink href={link.href} className="font-medium text-body transition-colors hover:text-primary">
                   {link.label}
-                </Link>
+                </LineLink>
               </li>
             ))}
           </ul>

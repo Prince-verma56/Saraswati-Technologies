@@ -8,6 +8,7 @@ import { ArrowUpRight, ChevronDown, Mail, Phone, Search, ShoppingBag, User, X } 
 import { MAIN_NAVIGATION, HEADER_ACTIONS } from "@/content/navigation"
 import { COMPANY_CONTACT_DETAILS } from "@/content/footer"
 import { SiteBrand } from "@/components/site/site-brand"
+import { LineLink } from "@/components/ui/skiper-ui/skiper40"
 import { openSearch } from "@/components/search/search-store"
 import { useCommerce } from "@/components/providers/commerce-provider"
 import { cn } from "@/lib/utils"
@@ -176,12 +177,18 @@ export function MobileNavigation() {
               </span>
             </Link>
             <div className="mt-3 flex flex-wrap items-center justify-center gap-x-5 gap-y-1 text-xs text-body/80">
-              <a href={`tel:${COMPANY_CONTACT_DETAILS.phones[0].replace(/[^+\d]/g, "")}`} className="inline-flex items-center gap-1.5 hover:text-primary">
-                <Phone className="size-3.5 text-primary" /> {COMPANY_CONTACT_DETAILS.phones[0]}
-              </a>
-              <a href={`mailto:${COMPANY_CONTACT_DETAILS.email}`} className="inline-flex items-center gap-1.5 hover:text-primary">
-                <Mail className="size-3.5 text-primary" /> {COMPANY_CONTACT_DETAILS.email}
-              </a>
+              <span className="inline-flex items-center gap-1.5">
+                <Phone aria-hidden="true" className="size-3.5 text-primary" />
+                <LineLink href={`tel:${COMPANY_CONTACT_DETAILS.phones[0].replace(/[^+\d]/g, "")}`} className="transition-colors hover:text-primary">
+                  {COMPANY_CONTACT_DETAILS.phones[0]}
+                </LineLink>
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <Mail aria-hidden="true" className="size-3.5 text-primary" />
+                <LineLink href={`mailto:${COMPANY_CONTACT_DETAILS.email}`} className="transition-colors hover:text-primary">
+                  {COMPANY_CONTACT_DETAILS.email}
+                </LineLink>
+              </span>
             </div>
           </div>
         </Dialog.Popup>

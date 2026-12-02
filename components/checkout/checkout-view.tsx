@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import { Checkbox } from "@/components/ui/checkbox"
+import { LineLink } from "@/components/ui/skiper-ui/skiper40"
 import {
   CheckCircle2,
   ArrowRight,
@@ -136,7 +137,7 @@ export function CheckoutView() {
 
         {/* Prototype Label */}
         <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-[11px] text-blue-900 leading-snug max-w-lg mx-auto">
-          <strong>UI Prototype Mode:</strong> This demo requisition simulates the end-to-end checkout and scoping workflow. For live enterprise provisioning, our engineering desk can be reached at <a href="tel:+917014621884" className="underline font-bold">+91-701-462-1884</a>.
+          <strong>UI Prototype Mode:</strong> This demo requisition simulates the end-to-end checkout and scoping workflow. For live enterprise provisioning, our engineering desk can be reached at <LineLink href="tel:+917014621884" className="font-bold">+91-701-462-1884</LineLink>.
         </div>
 
         <div className="pt-2 flex flex-wrap items-center justify-center gap-3">

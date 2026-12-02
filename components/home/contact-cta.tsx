@@ -3,6 +3,7 @@ import Link from "next/link"
 import { ArrowRight, Mail, Phone } from "lucide-react"
 import { Container } from "@/components/layout/container"
 import { Button } from "@/components/ui/button"
+import { LineLink } from "@/components/ui/skiper-ui/skiper40"
 import { COMPANY_CONTACT_DETAILS } from "@/content/footer"
 
 /**
@@ -82,10 +83,12 @@ export function ContactCta({
                 <span aria-hidden="true" className="size-1.5 rounded-full bg-emerald-400" />
                 Support available 24×7×365
               </span>
-              <a href={`mailto:${COMPANY_CONTACT_DETAILS.email}`} className="inline-flex items-center gap-2 hover:text-white">
-                <Mail className="size-3.5" />
-                {COMPANY_CONTACT_DETAILS.email}
-              </a>
+              <span className="inline-flex items-center gap-2">
+                <Mail aria-hidden="true" className="size-3.5" />
+                <LineLink href={`mailto:${COMPANY_CONTACT_DETAILS.email}`} className="transition-colors hover:text-white">
+                  {COMPANY_CONTACT_DETAILS.email}
+                </LineLink>
+              </span>
             </p>
           </div>
         </div>

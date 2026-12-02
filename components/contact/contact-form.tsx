@@ -1,9 +1,9 @@
 "use client"
 
 import * as React from "react"
-import Link from "next/link"
 import { useSearchParams } from "next/navigation"
 import { Input } from "@/components/ui/input"
+import { LineLink } from "@/components/ui/skiper-ui/skiper40"
 import { Textarea } from "@/components/ui/textarea"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -81,7 +81,7 @@ export function ContactForm() {
         </div>
 
         <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-[11px] text-blue-900 leading-snug max-w-md mx-auto">
-          <strong>Demo Notice:</strong> This frontend prototype has captured your request locally. For urgent live support, call <a href="tel:+917014621884" className="underline font-bold">+91-701-462-1884</a>.
+          <strong>Demo Notice:</strong> This frontend prototype has captured your request locally. For urgent live support, call <LineLink href="tel:+917014621884" className="font-bold">+91-701-462-1884</LineLink>.
         </div>
 
         <Button
@@ -204,9 +204,9 @@ export function ContactForm() {
 
         <p className="text-[11px] text-muted-foreground text-center">
           We respect your privacy. All information is held confidential under our{" "}
-          <Link href="/policies/privacy-policy" className="underline hover:text-ink">
+          <LineLink href="/policies/privacy-policy" className="font-semibold text-ink">
             Privacy Policy
-          </Link>
+          </LineLink>
           .
         </p>
       </form>

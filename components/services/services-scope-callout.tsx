@@ -1,7 +1,7 @@
-import Link from "next/link"
 import { ArrowRight, Check, Minus } from "lucide-react"
 import { Container } from "@/components/layout/container"
 import { SectionHeading } from "@/components/layout/section-heading"
+import { LineLink } from "@/components/ui/skiper-ui/skiper40"
 
 const INCLUDED = [
   "Infrastructure availability, server hardware and network monitoring",
@@ -58,9 +58,9 @@ export function ServicesScopeCallout() {
         </div>
         <p className="mt-6 flex flex-wrap items-center justify-between gap-3 text-sm text-body/80">
           <span>All systems operate under SAP NCL guidelines. Trademarks belong to their respective owners.</span>
-          <Link href="/policies/disclaimer" className="inline-flex items-center gap-1.5 font-semibold text-primary hover:underline">
-            Read the full disclaimer <ArrowRight className="size-3.5" />
-          </Link>
+          <LineLink href="/policies/disclaimer" className="gap-1.5 font-semibold text-primary">
+            Read the full disclaimer <ArrowRight aria-hidden="true" className="size-3.5" />
+          </LineLink>
         </p>
       </Container>
     </section>

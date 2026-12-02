@@ -521,6 +521,11 @@ html[data-intro="pending"] .site-intro {
   text-transform: uppercase;
   color: var(--brand-primary);
 }
+/* Only the first stage label is visible before GSAP takes over (mirrors .intro-object). */
+.intro-label:not([data-intro-label="0"]) {
+  opacity: 0;
+  visibility: hidden;
+}
 .intro-percent {
   font-size: clamp(2.6rem, 6vw, 3.6rem);
   font-weight: 700;
