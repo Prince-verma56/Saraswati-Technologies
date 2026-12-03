@@ -19,6 +19,10 @@ const announcementItems = [
   "24/7 Global Support",
 ]
 
+/**
+ * Announcement strip: permanently fixed at the very top of the homepage — it
+ * never scrolls away — with the navbar always sitting directly beneath it.
+ */
 function AnnouncementTicker() {
   return (
     <div className="hero-announcement fixed inset-x-0 top-0 z-50 h-9 overflow-hidden bg-[#07152f] text-white sm:h-10" role="region" aria-label="Saraswati Technologies services">
@@ -45,10 +49,11 @@ function AnnouncementTicker() {
  * Features brand identity, centered desktop navigation with submenus,
  * search/account/cart triggers, quote CTA, and responsive mobile Sheet drawer.
  *
- * Homepage, top of the page (xl+): "docked" — the four parts (brand, navigation,
- * utilities, quote CTA) sit together in one compact frosted capsule. On scroll the
- * capsule dissolves and the parts glide apart into the full-width layout, which is
- * also the permanent state on every other route. All changes are CSS transitions.
+ * Scroll behaviour: on the homepage the bar starts as a slightly narrower
+ * floating capsule under the (always-visible) announcement strip, and on
+ * scroll eases into the full-width flush bar with an opaque blurred surface,
+ * bottom border and slightly reduced height. The width step is deliberately
+ * small and quick (~400 ms), never the old dramatic dock-to-full morph.
  */
 export function SiteHeader() {
   const pathname = usePathname()
@@ -56,8 +61,6 @@ export function SiteHeader() {
   const [isScrolled, setIsScrolled] = React.useState(false)
 
   React.useEffect(() => {
-    if (!isHome) return
-
     const handleScroll = () => {
       setIsScrolled(window.scrollY > 24)
     }
@@ -65,30 +68,33 @@ export function SiteHeader() {
     handleScroll()
     window.addEventListener("scroll", handleScroll, { passive: true })
     return () => window.removeEventListener("scroll", handleScroll)
-  }, [isHome])
+  }, [])
 
-  const showBackground = !isHome || isScrolled
-  const docked = isHome && !isScrolled
+  // Floating capsule state: homepage top, under the always-visible strip.
+  const floating = isHome && !isScrolled
 
   return (
     <>
       {isHome && <AnnouncementTicker />}
       <header
         id="site-header"
-        data-docked={docked ? "true" : "false"}
+        data-floating={floating ? "true" : "false"}
         className={cn(
-          "fixed inset-x-0 z-40 w-full transition-[background-color,border-color,box-shadow,backdrop-filter] duration-300 ease-in-out",
+          "fixed inset-x-0 z-40 w-full transition-[background-color,border-color,box-shadow] duration-300 ease-out",
           isHome ? "top-9 sm:top-10" : "top-0",
-          showBackground
-            ? "bg-background/85 backdrop-blur-md border-b border-border/70 shadow-xs"
-            : "bg-transparent border-b border-transparent shadow-none"
+          floating
+            ? "border-b border-transparent bg-transparent shadow-none"
+            : "border-b border-border/70 bg-background/90 shadow-xs backdrop-blur-md"
         )}
       >
         <Container
           fluid
           className={cn(
-            "site-header-bar mx-auto flex h-16 max-w-[1680px] items-center justify-between px-4 sm:h-18 sm:px-8 md:px-10 lg:px-14 xl:px-16 2xl:px-20",
-            docked && "xl:max-w-[76rem] xl:pl-5 xl:pr-2.5 2xl:max-w-[82rem] 2xl:pl-5 2xl:pr-2.5"
+            "site-header-bar mx-auto flex max-w-[1680px] items-center justify-between px-4 sm:px-8 md:px-10 lg:px-14 xl:px-16 2xl:px-20",
+            "transition-[height] duration-300 ease-out",
+            isScrolled ? "h-14 sm:h-16" : "h-16 sm:h-18",
+            // Subtly narrower floating capsule; eases to the full bar on scroll.
+            floating && "xl:max-w-[88rem] xl:px-8 2xl:max-w-[96rem] 2xl:px-10"
           )}
         >
           {/* Left: Brand Identity */}

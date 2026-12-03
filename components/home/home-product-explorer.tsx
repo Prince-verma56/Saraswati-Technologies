@@ -68,7 +68,9 @@ export function HomeProductExplorer({ eyebrow = "Our Products", heading = "Explo
         deployments,
         sort: sortOrder,
         page: 1,
-        pageSize: 6,
+        // 12 previews make complete rows at 2, 3 and 4 columns; the full
+        // catalogue stays one click away and keeps every product.
+        pageSize: 12,
       }),
     [searchQuery, families, deployments, sortOrder]
   )
@@ -123,7 +125,7 @@ export function HomeProductExplorer({ eyebrow = "Our Products", heading = "Explo
   }
 
   return (
-    <section id="products" className="section-y w-full bg-gradient-to-b from-brand-mist/70 via-brand-mist/40 to-background" aria-labelledby="home-products-heading">
+    <section id="products" className="atmo-products section-y w-full" aria-labelledby="home-products-heading">
       <Container>
         <SectionHeading
           eyebrow={eyebrow}

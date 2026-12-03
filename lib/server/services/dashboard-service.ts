@@ -64,7 +64,12 @@ export async function getDashboard(admin: AdminContext) {
           .limit(6)
       : null,
     canServices
-      ? db.select({ id: services.id, title: services.title, status: services.status, updatedAt: services.updatedAt }).from(services).where(isNull(services.deletedAt)).orderBy(desc(services.updatedAt)).limit(5)
+      ? db
+          .select({ id: services.id, title: services.title, status: services.status, coverImageId: services.coverImageId, updatedAt: services.updatedAt })
+          .from(services)
+          .where(isNull(services.deletedAt))
+          .orderBy(desc(services.updatedAt))
+          .limit(5)
       : null,
     canAudit ? recentActivity(8) : null,
     canContent || canServices || canCaseStudies ? recentActivity(6, ["content", "service", "case_study", "job", "seo", "media"]) : null,
@@ -106,8 +111,22 @@ export async function getDashboard(admin: AdminContext) {
     attention.push({ label: `${expired} published job${expired === 1 ? "" : "s"} past the deadline`, detail: "Hidden publicly — close or update them", href: "/admin/careers?status=published", tone: "info" })
   }
 
+  /** Real per-group publishing state for the "publishing health" widget. */
+  const pagesSummary = pages
+    ? {
+        total: pages.length,
+        published: pages.filter((page) => page.status === "published").length,
+        groups: (["Main pages", "Listings", "Legal"] as const).map((group) => ({
+          group,
+          total: pages.filter((page) => page.group === group).length,
+          published: pages.filter((page) => page.group === group && page.status === "published").length,
+        })),
+      }
+    : null
+
   return {
     careersEnabled,
+    pagesSummary,
     metrics: {
       publishedPages,
       activeServices: serviceCounts ? byStatus(serviceCounts, "published") : null,

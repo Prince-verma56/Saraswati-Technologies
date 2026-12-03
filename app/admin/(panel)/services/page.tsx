@@ -6,11 +6,13 @@ import { reorderServicesAction } from "@/app/admin/_actions/services"
 import { ReorderDialog } from "@/components/admin/editorial/reorder-dialog"
 import { DataTable, MobileRow, Pagination, Td, Th, Tr } from "@/components/admin/ui/data-table"
 import { ListToolbar } from "@/components/admin/ui/list-toolbar"
+import { MediaThumb } from "@/components/admin/ui/media-picker"
 import { AccessDenied, Badge, EmptyState, PageHeader, StatusBadge } from "@/components/admin/ui/primitives"
 import { Button } from "@/components/ui/button"
 import { formatDateTime, formatRelative, parsePaging } from "@/lib/admin/format"
 import { can } from "@/lib/server/auth/guards"
 import { requireAdminPage } from "@/lib/server/auth/page-guard"
+import { getMediaSummaries } from "@/lib/server/services/media-service"
 import { listServices } from "@/lib/server/services/service-catalog"
 
 /** Per-request admin page: the session is verified on the server before it renders. */
@@ -27,6 +29,7 @@ export default async function ServicesPage({ searchParams }: PageProps<"/admin/s
     listServices({ q, status, sort, page, pageSize }),
     can(admin, "services.publish") ? listServices({ page: 1, pageSize: 500 }) : null,
   ])
+  const covers = await getMediaSummaries(items.map((item) => item.coverImageId ?? ""))
   const now = new Date()
   const filtered = Boolean(q || status)
 
@@ -86,6 +89,7 @@ export default async function ServicesPage({ searchParams }: PageProps<"/admin/s
         <thead>
           <tr>
             <Th className="w-14">#</Th>
+            <Th className="w-24">Cover</Th>
             <Th>Service</Th>
             <Th>Category</Th>
             <Th>Status</Th>
@@ -99,6 +103,11 @@ export default async function ServicesPage({ searchParams }: PageProps<"/admin/s
           {items.map((item) => (
             <Tr key={item.id}>
               <Td className="font-mono text-xs text-muted-foreground">{item.position + 1}</Td>
+              <Td>
+                <Link href={`/admin/services/${item.id}`} tabIndex={-1} aria-hidden="true">
+                  <MediaThumb media={item.coverImageId ? covers.get(item.coverImageId) ?? null : null} className="h-12 w-[4.5rem]" />
+                </Link>
+              </Td>
               <Td>
                 <Link href={`/admin/services/${item.id}`} className="font-semibold text-ink hover:text-primary">
                   {item.title}

@@ -2,6 +2,7 @@ import type { Metadata } from "next"
 import { Fragment, type ReactNode } from "react"
 import { HomeHero } from "@/components/home/home-hero"
 import { FeaturedSolutions } from "@/components/home/featured-solutions"
+import { MajorProducts } from "@/components/home/major-products"
 import { HomeProductExplorer } from "@/components/home/home-product-explorer"
 import { HostingServicesSection } from "@/components/home/hosting-services-section"
 import { AboutSection } from "@/components/home/about-section"
@@ -57,7 +58,7 @@ export default async function HomePage() {
   }
 
   return (
-    <div className="flex w-full flex-col overflow-x-clip">
+    <div className="home-atmosphere flex w-full flex-col overflow-x-clip">
       <StructuredData type="page" targetKey="home" />
       {/* First frame: on desktop the hero and the featured showcase share one viewport. */}
       <div className="flex flex-col lg:min-h-[100svh]">
@@ -68,7 +69,10 @@ export default async function HomePage() {
         <FeaturedSolutions content={sections.featured.data} />
       </div>
 
-      {/* 3+. Product explorer, services, about, testimonials and CTA in their managed order. */}
+      {/* 3. Major SAP platforms: discovery layer between the featured four and the full catalogue. */}
+      <MajorProducts />
+
+      {/* 4+. Product explorer, services, about, testimonials and CTA in their managed order. */}
       {content.order
         .filter((key) => key in flowing && sections[key].visible)
         .map((key) => (

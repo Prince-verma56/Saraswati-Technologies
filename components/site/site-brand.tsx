@@ -23,8 +23,8 @@ export function SiteBrand({ className, onClick }: SiteBrandProps) {
         width={2172}
         height={724}
         loading="eager"
-        sizes="(max-width: 640px) 176px, (max-width: 1024px) 220px, 256px"
-        className="site-brand-logo h-[40px] w-[176px] object-cover object-center transition-opacity duration-200 group-hover:opacity-85 sm:h-[46px] sm:w-[220px] lg:h-[52px] lg:w-[256px]"
+        sizes="(max-width: 640px) 194px, (max-width: 1024px) 248px, 316px"
+        className="site-brand-logo h-[44px] w-[194px] object-cover object-center transition-opacity duration-200 group-hover:opacity-85 sm:h-[52px] sm:w-[248px] lg:h-[64px] lg:w-[316px]"
       />
     </Link>
   )

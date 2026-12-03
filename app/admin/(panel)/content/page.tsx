@@ -1,8 +1,8 @@
 import type { Metadata } from "next"
 import Link from "next/link"
-import { Layers } from "lucide-react"
+import { ExternalLink, Layers, PenLine, SearchCheck } from "lucide-react"
 import { DataTable, MobileRow, Td, Th, Tr } from "@/components/admin/ui/data-table"
-import { AccessDenied, Badge, PageHeader, StatusBadge } from "@/components/admin/ui/primitives"
+import { AccessDenied, Badge, PageHeader, SectionLabel, StatusBadge } from "@/components/admin/ui/primitives"
 import { Button } from "@/components/ui/button"
 import { formatDateTime, formatRelative } from "@/lib/admin/format"
 import { can } from "@/lib/server/auth/guards"
@@ -29,15 +29,25 @@ export default async function ContentPage() {
         title="Page content"
         description="Structured, section-based content for the public pages. Edits are drafts until the page is published; every publish is kept as a revision."
         breadcrumbs={[{ label: "Dashboard", href: "/admin" }, { label: "Page content" }]}
+        meta={
+          <>
+            <Badge tone="neutral" dot={false}>{pages.length} managed pages</Badge>
+            <Badge tone="green" dot={false}>{pages.filter((page) => page.status === "published").length} published</Badge>
+            {pages.some((page) => page.hasUnpublishedChanges && page.status === "published") && (
+              <Badge tone="amber" dot={false}>{pages.filter((page) => page.hasUnpublishedChanges && page.status === "published").length} with unpublished edits</Badge>
+            )}
+          </>
+        }
       />
       <div className="space-y-6">
         {groups.map((group) => {
           const rows = pages.filter((page) => page.group === group)
           return (
             <section key={group} aria-labelledby={`group-${group}`}>
-              <h2 id={`group-${group}`} className="mb-2 px-1 text-[11px] font-bold uppercase tracking-[0.14em] text-[#8f9ab0]">
-                {group}
-              </h2>
+              <div className="mb-2 flex items-baseline gap-2 px-1">
+                <SectionLabel id={`group-${group}`}>{group}</SectionLabel>
+                <span className="text-[11px] font-semibold tabular-nums text-[#b4bfd4]">{rows.length}</span>
+              </div>
               <DataTable
                 mobile={rows.map((page) => (
                   <MobileRow
@@ -103,17 +113,17 @@ export default async function ContentPage() {
                           </Td>
                         )}
                         <Td align="right">
-                          <div className="flex justify-end gap-1.5">
-                            <Button variant="ghost" size="sm" className="rounded-md" render={<a href={`/api/preview?path=${encodeURIComponent(page.route)}`} target="_blank" rel="noopener noreferrer" />}>
-                              Preview
+                          <div className="flex justify-end gap-1">
+                            <Button variant="ghost" size="sm" className="rounded-lg text-muted-foreground hover:text-ink" render={<a href={`/api/preview?path=${encodeURIComponent(page.route)}`} target="_blank" rel="noopener noreferrer" aria-label={`Preview ${page.title}`} />}>
+                              <ExternalLink className="size-3.5" /> <span className="hidden xl:inline">Preview</span>
                             </Button>
                             {can(admin, "seo.view") && (
-                              <Button variant="ghost" size="sm" className="rounded-md" render={<Link href={`/admin/seo/page/${page.key}`} />}>
-                                SEO
+                              <Button variant="ghost" size="sm" className="rounded-lg text-muted-foreground hover:text-ink" render={<Link href={`/admin/seo/page/${page.key}`} aria-label={`SEO for ${page.title}`} />}>
+                                <SearchCheck className="size-3.5" /> <span className="hidden xl:inline">SEO</span>
                               </Button>
                             )}
-                            <Button variant="outline" size="sm" className="rounded-md" render={<Link href={`/admin/content/${page.key}`} />}>
-                              {can(admin, "content.edit") ? "Open editor" : "Open"}
+                            <Button variant="outline" size="sm" className="rounded-lg" render={<Link href={`/admin/content/${page.key}`} />}>
+                              <PenLine className="size-3.5" /> {can(admin, "content.edit") ? "Open editor" : "Open"}
                             </Button>
                           </div>
                         </Td>
@@ -127,12 +137,12 @@ export default async function ContentPage() {
         })}
 
         <section aria-labelledby="group-templates">
-          <h2 id="group-templates" className="mb-2 px-1 text-[11px] font-bold uppercase tracking-[0.14em] text-[#8f9ab0]">
+          <SectionLabel id="group-templates" className="mb-2 px-1">
             Templates
-          </h2>
-          <div className="flex flex-col gap-3 rounded-xl border border-dashed border-[#d3dcea] bg-white/60 p-4 sm:flex-row sm:items-center sm:justify-between">
+          </SectionLabel>
+          <div className="flex flex-col gap-3 rounded-2xl border border-dashed border-[#d3dcea] bg-white/70 p-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-start gap-3">
-              <span className="flex size-9 items-center justify-center rounded-lg bg-[#eef3ff] text-primary">
+              <span className="flex size-10 items-center justify-center rounded-xl bg-[linear-gradient(140deg,#eef3ff,#f3eeff)] text-primary ring-1 ring-inset ring-[#e2e9ff]">
                 <Layers className="size-4" />
               </span>
               <div>

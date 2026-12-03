@@ -21,7 +21,11 @@ export function listHref(pathname: string, params: SearchParams, overrides: Reco
   return query ? `${pathname}?${query}` : pathname
 }
 
-/** Responsive list container: a refined table from md, cards below. */
+/**
+ * Responsive list container: a refined table from lg, card rows below. The
+ * switch happens at lg (not md) because wide tables squeezed into tablet
+ * portrait become unreadable and force horizontal page scrolling.
+ */
 export function DataTable({ children, mobile, footer, toolbar, empty }: { children: React.ReactNode; mobile?: React.ReactNode; footer?: React.ReactNode; toolbar?: React.ReactNode; empty?: React.ReactNode }) {
   return (
     <div className={cn(surface, "overflow-hidden")}>
@@ -30,10 +34,10 @@ export function DataTable({ children, mobile, footer, toolbar, empty }: { childr
         empty
       ) : (
         <>
-          <div className={cn("overflow-x-auto", mobile && "hidden md:block")}>
+          <div className={cn("overflow-x-auto", mobile && "hidden lg:block")}>
             <table className="w-full min-w-[640px] border-collapse text-left text-sm">{children}</table>
           </div>
-          {mobile && <div className="divide-y divide-[#edf1f7] md:hidden">{mobile}</div>}
+          {mobile && <div className="divide-y divide-[#edf1f7] lg:hidden">{mobile}</div>}
         </>
       )}
       {footer && <div className="border-t border-[#edf1f7] px-4 py-3">{footer}</div>}

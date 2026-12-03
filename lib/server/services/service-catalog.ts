@@ -74,6 +74,7 @@ export interface ServiceListItem {
   category: string
   status: ServiceRow["status"]
   position: number
+  coverImageId: string | null
   hasUnpublishedChanges: boolean
   publishedAt: string | null
   updatedAt: string
@@ -109,6 +110,7 @@ export async function listServices(params: ListParams): Promise<{ items: Service
       category: row.category,
       status: row.status,
       position: row.position,
+      coverImageId: row.coverImageId,
       hasUnpublishedChanges: row.status === "published" && Boolean(row.publishedAt && row.updatedAt > row.publishedAt),
       publishedAt: row.publishedAt?.toISOString() ?? null,
       updatedAt: row.updatedAt.toISOString(),

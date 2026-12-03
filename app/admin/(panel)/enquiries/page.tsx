@@ -4,7 +4,7 @@ import { Suspense } from "react"
 import { Download, Inbox } from "lucide-react"
 import { DataTable, listHref, MobileRow, Pagination, Td, Th, Tr } from "@/components/admin/ui/data-table"
 import { ListToolbar } from "@/components/admin/ui/list-toolbar"
-import { AccessDenied, EmptyState, PageHeader, StatusBadge } from "@/components/admin/ui/primitives"
+import { AccessDenied, EmptyState, InitialsAvatar, PageHeader, StatusBadge } from "@/components/admin/ui/primitives"
 import { Button } from "@/components/ui/button"
 import { formatDateTime, formatRelative, parsePaging } from "@/lib/admin/format"
 import { ENQUIRY_STATUS_LABELS, ENQUIRY_STATUSES, enquiryFiltersSchema } from "@/lib/admin/validation/enquiry"
@@ -107,17 +107,22 @@ export default async function EnquiriesPage({ searchParams }: PageProps<"/admin/
         </thead>
         <tbody>
           {items.map((item) => (
-            <Tr key={item.id} className={item.status === "new" ? "bg-[#fbfdff]" : undefined}>
+            <Tr key={item.id} className={item.status === "new" ? "bg-[#fbfdff] shadow-[inset_2px_0_0_var(--primary)]" : undefined}>
               <Td className="font-mono text-[12.5px]">
                 <Link href={`/admin/enquiries/${item.id}`} className="font-semibold text-primary hover:underline">
                   {item.reference}
                 </Link>
               </Td>
               <Td>
-                <Link href={`/admin/enquiries/${item.id}`} className={cn("text-ink hover:text-primary", item.status === "new" ? "font-bold" : "font-semibold")}>
-                  {item.fullName}
-                </Link>
-                <p className="text-[12px] text-muted-foreground">{item.email}</p>
+                <div className="flex items-center gap-3">
+                  <InitialsAvatar name={item.fullName} className="size-8 text-[11px]" />
+                  <div className="min-w-0">
+                    <Link href={`/admin/enquiries/${item.id}`} className={cn("text-ink hover:text-primary", item.status === "new" ? "font-bold" : "font-semibold")}>
+                      {item.fullName}
+                    </Link>
+                    <p className="truncate text-[12px] text-muted-foreground">{item.email}</p>
+                  </div>
+                </div>
               </Td>
               <Td>
                 <p className="max-w-xs truncate">{item.company || <span className="text-muted-foreground">—</span>}</p>

@@ -124,9 +124,16 @@ export function PageEditor({ pageKey, page, sections: initialSections, media: in
 
   return (
     <div className="space-y-5">
-      <div className={cn(surface, "flex flex-col gap-3 p-3 sm:flex-row sm:items-center sm:justify-between sm:p-4")}>
+      {/* Workspace bar: stays in view while editing long pages, so status and
+          publish actions are always one glance away. */}
+      <div className={cn(surface, "sticky top-[4.5rem] z-10 flex flex-col gap-3 bg-white/95 p-3 backdrop-blur supports-[backdrop-filter]:bg-white/85 sm:flex-row sm:items-center sm:justify-between sm:p-4")}>
         <div className="flex flex-wrap items-center gap-2 text-[13px]">
           <StatusBadge status={page.status} />
+          {dirty && (
+            <Badge tone="amber" dot>
+              Unsaved changes
+            </Badge>
+          )}
           {page.hasUnpublishedChanges && live && <Badge tone="amber" dot={false}>Draft differs from live</Badge>}
           {!live && page.liveWithoutPublish && <span className="text-muted-foreground">Public page shows its built-in content</span>}
           {!live && !page.liveWithoutPublish && <span className="text-muted-foreground">Public route is offline until published</span>}
