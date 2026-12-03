@@ -45,8 +45,10 @@ function AnnouncementTicker() {
  * Features brand identity, centered desktop navigation with submenus,
  * search/account/cart triggers, quote CTA, and responsive mobile Sheet drawer.
  *
- * On the homepage hero, starts completely transparent (no background/border).
- * Smoothly transitions to frosted glass upon scrolling down or on other routes.
+ * Homepage, top of the page (xl+): "docked" — the four parts (brand, navigation,
+ * utilities, quote CTA) sit together in one compact frosted capsule. On scroll the
+ * capsule dissolves and the parts glide apart into the full-width layout, which is
+ * also the permanent state on every other route. All changes are CSS transitions.
  */
 export function SiteHeader() {
   const pathname = usePathname()
@@ -66,12 +68,14 @@ export function SiteHeader() {
   }, [isHome])
 
   const showBackground = !isHome || isScrolled
+  const docked = isHome && !isScrolled
 
   return (
     <>
       {isHome && <AnnouncementTicker />}
       <header
         id="site-header"
+        data-docked={docked ? "true" : "false"}
         className={cn(
           "fixed inset-x-0 z-40 w-full transition-[background-color,border-color,box-shadow,backdrop-filter] duration-300 ease-in-out",
           isHome ? "top-9 sm:top-10" : "top-0",
@@ -80,7 +84,13 @@ export function SiteHeader() {
             : "bg-transparent border-b border-transparent shadow-none"
         )}
       >
-        <Container fluid className="flex items-center justify-between h-16 sm:h-18 px-4 sm:px-8 md:px-10 lg:px-14 xl:px-16 2xl:px-20 max-w-[1680px] mx-auto">
+        <Container
+          fluid
+          className={cn(
+            "site-header-bar mx-auto flex h-16 max-w-[1680px] items-center justify-between px-4 sm:h-18 sm:px-8 md:px-10 lg:px-14 xl:px-16 2xl:px-20",
+            docked && "xl:max-w-[76rem] xl:pl-5 xl:pr-2.5 2xl:max-w-[82rem] 2xl:pl-5 2xl:pr-2.5"
+          )}
+        >
           {/* Left: Brand Identity */}
           <div className="flex items-center shrink-0">
             <SiteBrand />

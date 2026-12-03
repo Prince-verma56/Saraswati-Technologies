@@ -4,6 +4,14 @@ import { CatalogueSkeleton } from "@/components/feedback/skeletons"
 import { ProductCategory, ProductDeployment } from "@/data/catalogue/products-data"
 import type { Metadata } from "next"
 
+/**
+ * The site layout's navigation reads the pathname outside a Suspense boundary.
+ * Known slugs are still prerendered at build time; this lets Next.js regenerate
+ * them on the server after a CMS publish or cache revalidation instead of
+ * failing the static-shell check (which returned HTTP 500 in production).
+ */
+export const instant = false
+
 export function generateStaticParams() {
   return [
     { slug: "cloud-servers" },

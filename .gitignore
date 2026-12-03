@@ -41,3 +41,10 @@ yarn-error.log*
 next-env.d.ts
 
 /brain
+# env template is committed; real env files stay ignored
+!.env.example
+!.env.docker.example
+
+# local runtime data: uploaded media (storage/) and legacy local database files (.data/)
+/.data/
+/storage/

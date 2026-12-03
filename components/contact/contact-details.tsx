@@ -1,21 +1,36 @@
 import * as React from "react"
 import { MapPin, Phone, Mail, Clock, AlertCircle } from "lucide-react"
+import { contactPage } from "@/lib/cms/pages/site-pages"
+import type { PageContent } from "@/lib/cms/define"
+import { phoneHref, phoneList, type SiteSettings } from "@/lib/content/contact-links"
 
-export function ContactDetails() {
+type ContactContent = PageContent<typeof contactPage>["sections"]
+
+const PHONE_LABELS = ["Primary", "Secondary"]
+
+/**
+ * Contact channels. Phone numbers, e-mail, address and hours come from Company
+ * Settings; the introduction and escalation note come from the Contact page
+ * content (both managed in the admin panel).
+ */
+export function ContactDetails({
+  settings,
+  intro,
+  escalation,
+}: {
+  settings: Pick<SiteSettings, "primaryPhone" | "secondaryPhone" | "supportEmail" | "address" | "businessHours">
+  intro: ContactContent["intro"]["data"]
+  escalation: ContactContent["escalation"] | null
+}) {
+  const phones = phoneList(settings)
   return (
     <div className="space-y-6 text-left">
       <div className="space-y-2">
         <div className="inline-flex items-center gap-2">
-          <span className="text-xs font-bold tracking-widest text-primary uppercase">
-            Official Channels
-          </span>
+          <span className="text-xs font-bold tracking-widest text-primary uppercase">{intro.eyebrow}</span>
         </div>
-        <h1 className="text-3xl sm:text-4xl font-extrabold text-ink tracking-tight">
-          Connect With Our Technical Desk
-        </h1>
-        <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
-          Whether you need a custom SAP server quotation, landscape migration scoping, or emergency Basis support, our engineers are ready to assist.
-        </p>
+        <h1 className="text-3xl sm:text-4xl font-extrabold text-ink tracking-tight">{intro.heading}</h1>
+        <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">{intro.description}</p>
       </div>
 
       <div className="space-y-4 pt-2">
@@ -26,20 +41,16 @@ export function ContactDetails() {
             <span>Direct Engineering & Support Lines</span>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 text-xs">
-            <a
-              href="tel:+917014621884"
-              className="p-2.5 rounded-xl bg-surface hover:bg-surface-soft border border-border/60 font-semibold text-primary transition-colors flex items-center justify-between"
-            >
-              <span>+91-701-462-1884</span>
-              <span className="text-[10px] text-muted-foreground">Primary</span>
-            </a>
-            <a
-              href="tel:+918384901718"
-              className="p-2.5 rounded-xl bg-surface hover:bg-surface-soft border border-border/60 font-semibold text-primary transition-colors flex items-center justify-between"
-            >
-              <span>+91-838-490-1718</span>
-              <span className="text-[10px] text-muted-foreground">Secondary</span>
-            </a>
+            {phones.map((phone, index) => (
+              <a
+                key={phone}
+                href={phoneHref(phone)}
+                className="p-2.5 rounded-xl bg-surface hover:bg-surface-soft border border-border/60 font-semibold text-primary transition-colors flex items-center justify-between"
+              >
+                <span>{phone}</span>
+                <span className="text-[10px] text-muted-foreground">{PHONE_LABELS[index]}</span>
+              </a>
+            ))}
           </div>
         </div>
 
@@ -50,10 +61,10 @@ export function ContactDetails() {
             <span>Official Email Address</span>
           </div>
           <a
-            href="mailto:support@saraswatitechnologies.in"
+            href={`mailto:${settings.supportEmail}`}
             className="block p-2.5 rounded-xl bg-surface hover:bg-surface-soft border border-border/60 text-xs font-semibold text-primary transition-colors"
           >
-            support@saraswatitechnologies.in
+            {settings.supportEmail}
           </a>
         </div>
 
@@ -63,11 +74,7 @@ export function ContactDetails() {
             <MapPin className="size-4 text-primary" />
             <span>Headquarters & NOC Facility</span>
           </div>
-          <p className="text-xs text-muted-foreground leading-relaxed pl-6">
-            RV-2, Ridhi Sidhi Enclave, Phase 1, Behind Ridhi Sidhi Mall,
-            <br />
-            Sri Ganganagar, Rajasthan 335001, India.
-          </p>
+          <p className="text-xs text-muted-foreground leading-relaxed pl-6">{settings.address}</p>
         </div>
 
         {/* Timings */}
@@ -77,20 +84,20 @@ export function ContactDetails() {
           </div>
           <div className="text-xs">
             <span className="font-bold text-ink block">Operational Timings</span>
-            <span className="text-muted-foreground">24x7x365 Round-the-Clock NOC Coverage</span>
+            <span className="text-muted-foreground">{settings.businessHours}</span>
           </div>
         </div>
 
         {/* Emergency Escalation Note */}
-        <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/25 flex items-start gap-3">
-          <AlertCircle className="size-4 text-amber-700 shrink-0 mt-0.5" />
-          <div className="text-xs text-amber-950 space-y-0.5">
-            <p className="font-bold">Urgent Production Outage?</p>
-            <p className="text-[11px] text-amber-900/90 leading-relaxed">
-              If your live SAP system is halted by an unhandled dump or lock deadlock, call our primary phone directly for immediate P1 technical intervention.
-            </p>
+        {escalation?.visible && (
+          <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/25 flex items-start gap-3">
+            <AlertCircle className="size-4 text-amber-700 shrink-0 mt-0.5" />
+            <div className="text-xs text-amber-950 space-y-0.5">
+              <p className="font-bold">{escalation.data.title}</p>
+              <p className="text-[11px] text-amber-900/90 leading-relaxed">{escalation.data.text}</p>
+            </div>
           </div>
-        </div>
+        )}
       </div>
     </div>
   )

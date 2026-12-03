@@ -198,9 +198,8 @@ export function ProductPurchasePanel({ product }: ProductPurchasePanelProps) {
           <span className="font-bold text-ink">Quote Upon Configuration</span>
         </div>
         <p className="text-[11px] text-muted-foreground leading-relaxed">
-          Standard infrastructure fees cover dedicated remote server access, 24x7 Basis support,
-          daily snapshots, and OS maintenance.{" "}
-          <strong className="text-ink font-semibold">18% GST</strong> applicable on official invoices.
+          Covers remote server access, 24x7 Basis support, daily snapshots and OS maintenance ·{" "}
+          <strong className="text-ink font-semibold">18% GST</strong> on invoices.
         </p>
       </div>
 

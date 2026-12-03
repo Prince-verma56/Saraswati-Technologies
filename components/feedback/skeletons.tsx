@@ -1,21 +1,24 @@
 import { Container } from "@/components/layout/container"
 import { Skeleton } from "@/components/ui/skeleton"
 
-/** Placeholder shaped like a product card (arch stage + text rows). */
+/** Placeholder shaped like the compact product card (brand mark, render, text rows). */
 function ProductCardSkeleton() {
   return (
-    <div className="flex flex-col rounded-[1.75rem] border border-[#d5e0f6] bg-brand-mist/70 p-5">
-      <div className="flex justify-between">
-        <Skeleton className="h-3 w-8 rounded-full" />
-        <Skeleton className="h-5 w-16 rounded-full" />
+    <div className="flex flex-col rounded-[1.25rem] border border-[#dfe7f6] bg-white/80 p-4">
+      <div className="flex items-start justify-between">
+        <div className="space-y-2.5 pt-0.5">
+          <Skeleton className="h-[18px] w-10 rounded-md" />
+          <Skeleton className="h-2.5 w-14 rounded-full" />
+        </div>
+        <Skeleton className="h-[4.5rem] w-[6.5rem] rounded-2xl bg-brand-mist" />
       </div>
-      <Skeleton className="mx-auto mt-4 aspect-[1/0.9] w-[82%] rounded-t-full rounded-b-2xl bg-white/80" />
-      <Skeleton className="mt-5 h-3 w-24 rounded-full" />
-      <Skeleton className="mt-2 h-5 w-3/4 rounded-md" />
-      <Skeleton className="mt-2 h-3.5 w-full rounded-md" />
-      <div className="mt-5 flex justify-between">
-        <Skeleton className="h-9 w-28 rounded-full" />
-        <Skeleton className="size-10 rounded-full" />
+      <Skeleton className="mt-2.5 h-4 w-2/3 rounded-md" />
+      <div className="mt-2.5 flex items-center gap-2.5">
+        <div className="flex-1 space-y-1.5">
+          <Skeleton className="h-3 w-full rounded-md" />
+          <Skeleton className="h-3 w-4/5 rounded-md" />
+        </div>
+        <Skeleton className="size-8 rounded-full" />
       </div>
     </div>
   )
@@ -41,8 +44,8 @@ export function CatalogueSkeleton() {
           <Skeleton className="hidden h-[26rem] rounded-[1.5rem] lg:block" />
           <div>
             <Skeleton className="h-14 rounded-2xl" />
-            <div className="mt-5 grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-              {Array.from({ length: 6 }, (_, index) => (
+            <div className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+              {Array.from({ length: 8 }, (_, index) => (
                 <ProductCardSkeleton key={index} />
               ))}
             </div>

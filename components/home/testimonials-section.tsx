@@ -5,6 +5,11 @@ import { SectionHeading } from "@/components/layout/section-heading"
 import { EditorialCarousel } from "@/components/carousel/editorial-carousel"
 import { Button } from "@/components/ui/button"
 import { VERIFIED_TESTIMONIALS } from "@/data/mock/homepage-data"
+import { defaultPageContent, type PageContent } from "@/lib/cms/define"
+import { homePage } from "@/lib/cms/pages/home"
+
+type TestimonialsContent = PageContent<typeof homePage>["sections"]["testimonials"]["data"]
+const DEFAULTS = defaultPageContent(homePage).sections.testimonials.data
 
 function initials(name: string) {
   return name
@@ -14,22 +19,23 @@ function initials(name: string) {
     .join("")
 }
 
-export function TestimonialsSection() {
+/** Heading copy comes from Page Content › Home › Testimonials; quotes stay the verified list. */
+export function TestimonialsSection({ content = DEFAULTS }: { content?: TestimonialsContent } = {}) {
   return (
     <section className="section-y w-full overflow-hidden" aria-labelledby="testimonials-heading">
       <Container>
         <SectionHeading
-          eyebrow="Customer proof"
+          eyebrow={content.eyebrow}
           id="testimonials-heading"
-          title="Trusted by SAP leaders and consulting teams"
-          description="Feedback from directors, SAP practice heads and executives who run their environments with Saraswati Technologies."
+          title={content.heading}
+          description={content.description}
           actions={
             <Button
               variant="outline"
               className="h-11 gap-2 rounded-full border-border bg-white px-5 text-sm font-semibold hover:border-primary/40 hover:text-deep-blue"
-              render={<Link href="/reviews" />}
+              render={<Link href={content.ctaHref} />}
             >
-              All client stories
+              {content.ctaLabel}
               <ArrowUpRight className="size-4" />
             </Button>
           }

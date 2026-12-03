@@ -36,7 +36,9 @@ export function SmoothScrollProvider({
       wheelMultiplier: 1,
       anchors: false,
       autoRaf: false,
-      allowNestedScroll: false,
+      // Inner scroll areas (select lists, drawers, overflow panels) scroll natively
+      // instead of having their wheel input captured for the page.
+      allowNestedScroll: true,
       prevent: (node) => node.closest("[data-lenis-prevent]") !== null,
       stopInertiaOnNavigate: true,
       respectReducedMotion: true,
@@ -47,11 +49,19 @@ export function SmoothScrollProvider({
     // Keep Lenis' external clock aligned with GSAP's ticker after long frames.
     gsap.ticker.lagSmoothing(0)
 
+    // Lenis pauses while the preloader holds the page or a modal dialog (drawer, search,
+    // mobile menu) locks it; on release it re-measures so its target matches reality.
+    const isModalOpen = () => document.querySelector('[role="dialog"][data-open], [role="alertdialog"][data-open]') !== null
+    let stopped = false
     const syncPreloaderScrollState = () => {
-      if (document.documentElement.dataset.sitePreloaderActive === "true") {
+      const shouldStop = document.documentElement.dataset.sitePreloaderActive === "true" || isModalOpen()
+      if (shouldStop && !stopped) {
         lenis.stop()
-      } else {
+        stopped = true
+      } else if (!shouldStop) {
+        if (stopped) lenis.resize()
         lenis.start()
+        stopped = false
       }
     }
     const preloaderObserver = new MutationObserver(syncPreloaderScrollState)
@@ -59,6 +69,8 @@ export function SmoothScrollProvider({
       attributes: true,
       attributeFilter: ["data-site-preloader-active"],
     })
+    const modalObserver = new MutationObserver(syncPreloaderScrollState)
+    modalObserver.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-open"] })
     syncPreloaderScrollState()
 
     // A tab restored from BFCache or made visible after a device sleep can
@@ -74,6 +86,7 @@ export function SmoothScrollProvider({
 
     return () => {
       preloaderObserver.disconnect()
+      modalObserver.disconnect()
       window.removeEventListener("pageshow", recoverScrollState)
       document.removeEventListener("visibilitychange", recoverScrollState)
       gsap.ticker.remove(tickerCallback)

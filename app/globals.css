@@ -61,6 +61,9 @@
     /* Motion easing (CSS mirrors of the GSAP presets) */
     --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
     --ease-in-out-quart: cubic-bezier(0.76, 0, 0.24, 1);
+
+    /* How far the homepage featured showcase overlaps the hero's lower edge. */
+    --featured-overlap: clamp(3.5rem, 6.5vw, 6.5rem);
   }
 
   .dark {
@@ -141,12 +144,14 @@
 
   --shadow-float: var(--shadow-float);
 
-  --font-sans: var(--font-manrope);
+  --font-sans: var(--font-inter);
+  --font-display: var(--font-jakarta);
   --font-mono: var(--font-geist-mono);
 }
 
 /* ── Typography scale (fluid, calibrated so headings wrap to 2–3 lines max) ── */
 @utility text-display {
+  font-family: var(--font-display), var(--font-sans), system-ui, sans-serif;
   font-size: clamp(2.35rem, 1.55rem + 3.1vw, 4.5rem);
   line-height: 1.02;
   letter-spacing: -0.045em;
@@ -155,6 +160,7 @@
 }
 
 @utility text-masthead {
+  font-family: var(--font-display), var(--font-sans), system-ui, sans-serif;
   font-size: clamp(2.25rem, 1.45rem + 3vw, 4.25rem);
   line-height: 1.02;
   letter-spacing: -0.048em;
@@ -163,6 +169,7 @@
 }
 
 @utility text-section {
+  font-family: var(--font-display), var(--font-sans), system-ui, sans-serif;
   font-size: clamp(1.75rem, 1.3rem + 1.6vw, 2.75rem);
   line-height: 1.08;
   letter-spacing: -0.035em;
@@ -171,6 +178,7 @@
 }
 
 @utility text-subsection {
+  font-family: var(--font-display), var(--font-sans), system-ui, sans-serif;
   font-size: clamp(1.25rem, 1.08rem + 0.6vw, 1.625rem);
   line-height: 1.18;
   letter-spacing: -0.025em;
@@ -200,6 +208,29 @@
   padding-block: clamp(3rem, 2.25rem + 2.6vw, 5rem);
 }
 
+/* Tailwind v4's preflight resets buttons to the default cursor; every enabled
+   control on this site is clickable, so it should read that way. */
+button:not(:disabled),
+[role="button"]:not([aria-disabled="true"]),
+[role="tab"],
+[role="option"],
+[role="menuitem"],
+[role="checkbox"],
+summary,
+label[for],
+select {
+  cursor: pointer;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-family: var(--font-display), var(--font-sans), system-ui, sans-serif;
+}
+
 body {
   background-color: var(--background);
   color: var(--foreground);
@@ -216,19 +247,123 @@ body {
   text-shadow: 0 1px 8px rgba(255, 255, 255, 0.9);
 }
 
-.hero-word-mask {
-  display: inline-block;
+/* ── Homepage hero: headline lines rise out of per-line masks ── */
+.hero-line-mask {
+  display: block;
   overflow: hidden;
-  margin-right: 0.22em;
-  padding-block: 0.08em;
-  margin-block: -0.08em;
-  vertical-align: bottom;
-  perspective: 700px;
+  /* Room for descenders/commas inside the mask without changing line spacing. */
+  padding-block: 0.04em 0.14em;
+  margin-block: -0.04em -0.14em;
 }
 
-.hero-word {
+.hero-line {
   display: inline-block;
-  transform-origin: 50% 100%;
+}
+
+/* "Smarter, Faster," — blue → indigo → violet fill (client reference) plus a one-time sheen layer
+   (parked off-canvas until the entrance sweeps --hero-sheen across). */
+.hero-gradient-text {
+  --hero-sheen: -100%;
+  padding-bottom: 0.12em;
+  margin-bottom: -0.12em;
+  background-image:
+    linear-gradient(100deg, transparent 0%, rgba(255, 255, 255, 0.85) 50%, transparent 100%),
+    linear-gradient(95deg, #1a5cff 0%, #2f6dff 34%, #5468f6 62%, #7a55ef 84%, #8a4ce9 100%);
+  background-size: 45% 100%, 100% 100%;
+  background-repeat: no-repeat;
+  background-position: var(--hero-sheen) 0, 0 0;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+  /* A text-shadow would show through the transparent fill. */
+  text-shadow: none;
+}
+
+/* Sky behind the art board: matches the render's pale top-left haze and
+   deepens toward its bluer lower edge, so feathered edges never show a seam. */
+.hero-sky {
+  background:
+    radial-gradient(70% 55% at 74% 6%, rgba(190, 216, 253, 0.5), transparent 72%),
+    linear-gradient(180deg, #f3f6fe 0%, #e9f0fd 42%, #d8e6fd 100%);
+}
+
+/* Mobile (cropped strip) and tablet: top and bottom of the render dissolve into the sky. */
+.hero-art-feather {
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 14%, #000 84%, transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0%, #000 14%, #000 84%, transparent 100%);
+}
+@media (min-width: 768px) and (max-width: 1023px) {
+  .hero-art-feather {
+    -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 22%, #000 80%, transparent 100%);
+    mask-image: linear-gradient(180deg, transparent 0%, #000 22%, #000 80%, transparent 100%);
+  }
+}
+
+@media (min-width: 1024px) {
+  /* Desktop: left and top edges feather; the bottom sits under the featured panel. */
+  .hero-art-feather {
+    -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 15%), linear-gradient(180deg, transparent 0%, #000 13%);
+    -webkit-mask-composite: source-in;
+    mask-image: linear-gradient(90deg, transparent 0%, #000 15%), linear-gradient(180deg, transparent 0%, #000 13%);
+    mask-composite: intersect;
+  }
+}
+
+/* Entrance-only soft radial bloom from the building; removed once complete. */
+.hero-reveal[data-revealing] {
+  --hero-reveal: 135%;
+  -webkit-mask-image: radial-gradient(circle farthest-corner at 62% 58%, #000 calc(var(--hero-reveal) - 24%), transparent var(--hero-reveal));
+  mask-image: radial-gradient(circle farthest-corner at 62% 58%, #000 calc(var(--hero-reveal) - 24%), transparent var(--hero-reveal));
+}
+
+.hero-art-wash {
+  background: radial-gradient(48% 70% at 4% 50%, rgba(246, 249, 255, 0.82), rgba(246, 249, 255, 0.36) 52%, transparent 78%);
+}
+
+/* Primary CTA: deep blue gradient that brightens and lifts on hover. */
+.hero-cta-primary {
+  background-image: linear-gradient(135deg, #2a7bff 0%, #176bff 45%, #1153dc 100%);
+  background-size: 140% 140%;
+  background-position: 0% 0%;
+  box-shadow: 0 14px 30px -12px rgba(23, 107, 255, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  transition: transform 300ms var(--ease-out-expo), box-shadow 300ms ease, background-position 500ms ease;
+}
+.hero-cta-primary:hover {
+  transform: translateY(-2px);
+  background-position: 100% 100%;
+  box-shadow: 0 20px 38px -14px rgba(23, 107, 255, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+
+.hero-cta-secondary {
+  box-shadow: 0 10px 26px -16px rgba(16, 43, 117, 0.45);
+  transition: transform 300ms var(--ease-out-expo), box-shadow 300ms ease, background-color 300ms ease, color 300ms ease;
+}
+.hero-cta-secondary:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 16px 32px -16px rgba(16, 43, 117, 0.5);
+}
+
+.hero-play {
+  background-image: linear-gradient(135deg, #2a7bff, #1153dc);
+  box-shadow: 0 6px 14px -6px rgba(23, 107, 255, 0.8);
+  transition: transform 400ms var(--ease-out-expo), box-shadow 400ms ease;
+}
+.group\/watch:hover .hero-play {
+  transform: scale(1.08);
+  box-shadow: 0 0 0 5px rgba(23, 107, 255, 0.12), 0 8px 18px -6px rgba(23, 107, 255, 0.85);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-cta-primary,
+  .hero-cta-secondary,
+  .hero-play {
+    transition: none;
+  }
+  .hero-cta-primary:hover,
+  .hero-cta-secondary:hover {
+    transform: none;
+  }
 }
 
 .hero-announcement-track {
@@ -279,6 +414,179 @@ a.hero-glass:hover {
   position: relative;
   z-index: 1;
 }
+
+/* ── Hero service labels: light architectural info plates (no transforms here;
+      GSAP owns the label's transform for its entrance). ── */
+.hero-callout {
+  background: linear-gradient(150deg, rgba(255, 255, 255, 0.9) 0%, rgba(244, 248, 255, 0.7) 100%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  backdrop-filter: blur(18px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  box-shadow:
+    0 18px 40px -22px rgba(16, 43, 117, 0.42),
+    0 2px 6px -2px rgba(16, 43, 117, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 1);
+  transition: background-color 300ms ease, border-color 300ms ease, box-shadow 400ms ease;
+}
+.hero-callout:hover,
+.hero-callout:focus-visible {
+  background: linear-gradient(150deg, rgba(255, 255, 255, 0.98) 0%, rgba(248, 251, 255, 0.92) 100%);
+  border-color: rgba(23, 107, 255, 0.28);
+  box-shadow:
+    0 22px 44px -22px rgba(16, 43, 117, 0.5),
+    0 0 0 4px rgba(23, 107, 255, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 1);
+}
+.hero-callout-icon {
+  filter: drop-shadow(0 4px 8px rgba(23, 107, 255, 0.25));
+  transition: transform 400ms var(--ease-out-expo);
+}
+.hero-callout:hover .hero-callout-icon {
+  transform: scale(1.06);
+}
+
+/* ── Featured showcase: curved light panel that overlaps the hero's lower edge ── */
+/* Palette continues the hero render: icy sky/water blues (#d8e6fd → #eaf1ff) with a
+   soft glow beneath the building, settling into the product explorer's top tone
+   (#f3f7ff) so hero → showcase → explorer reads as one continuous wash. */
+.featured-curve {
+  --curve-depth: clamp(1.75rem, 3.5vw, 4rem);
+  border-top-left-radius: 50% var(--curve-depth);
+  border-top-right-radius: 50% var(--curve-depth);
+  background:
+    radial-gradient(55% 75% at 68% 0%, rgba(176, 207, 255, 0.34), transparent 72%),
+    radial-gradient(40% 70% at 6% 0%, rgba(206, 224, 255, 0.4), transparent 70%),
+    linear-gradient(180deg, rgba(229, 238, 255, 0.86) 0%, rgba(234, 242, 255, 0.95) 5rem, #eef4ff 11rem, #f3f7ff 100%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  backdrop-filter: blur(18px) saturate(150%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 -16px 40px -30px rgba(23, 90, 210, 0.3);
+}
+
+/* Compact featured product card (homepage only; the catalogue keeps ProductCard). */
+.featured-card {
+  background: linear-gradient(180deg, #ffffff 0%, rgba(255, 255, 255, 0.9) 100%);
+  border: 1px solid #dfe7f6;
+  box-shadow: 0 1px 2px rgba(16, 43, 117, 0.05), 0 16px 34px -26px rgba(16, 43, 117, 0.42);
+  transition: transform 500ms var(--ease-out-expo), box-shadow 500ms ease, border-color 400ms ease;
+}
+.featured-card::before {
+  /* Hover surface highlight. */
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(90% 70% at 50% 0%, rgba(23, 107, 255, 0.09), transparent 70%);
+  opacity: 0;
+  transition: opacity 500ms ease;
+}
+.featured-card > * {
+  position: relative;
+  z-index: 1;
+}
+.featured-card:hover,
+.featured-card:focus-visible {
+  transform: translateY(-4px);
+  border-color: rgba(23, 107, 255, 0.28);
+  box-shadow: 0 2px 4px rgba(16, 43, 117, 0.04), 0 28px 48px -28px rgba(16, 43, 117, 0.52);
+}
+.featured-card:hover::before,
+.featured-card:focus-visible::before {
+  opacity: 1;
+}
+.featured-card--highlight {
+  background: radial-gradient(130% 100% at 78% 0%, #4a86ff 0%, #2160f0 32%, #1743c2 68%, #10318a 100%);
+  border-color: rgba(140, 196, 255, 0.75);
+  box-shadow:
+    0 0 0 1px rgba(80, 170, 255, 0.35),
+    0 0 22px -4px rgba(60, 150, 255, 0.55),
+    0 24px 44px -22px rgba(21, 72, 214, 0.8),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+.featured-card--highlight::before {
+  background: radial-gradient(90% 70% at 50% 0%, rgba(255, 255, 255, 0.16), transparent 70%);
+}
+.featured-card--highlight:hover,
+.featured-card--highlight:focus-visible {
+  border-color: rgba(255, 255, 255, 0.3);
+  box-shadow: 0 30px 54px -26px rgba(21, 72, 214, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+.featured-card-media::before {
+  /* Icy glow that reserves the artwork area. */
+  content: "";
+  position: absolute;
+  inset: 2% 12% 8%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(214, 229, 255, 0.7), rgba(214, 229, 255, 0) 100%);
+}
+.featured-card--highlight .featured-card-media::before {
+  background: radial-gradient(closest-side, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0) 100%);
+}
+.featured-card-media::after {
+  /* Contact shadow under the render. */
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 3%;
+  width: 56%;
+  height: 12%;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(16, 43, 117, 0.22), transparent);
+  filter: blur(3px);
+  transition: transform 600ms var(--ease-out-expo), opacity 600ms ease;
+}
+.featured-card--highlight .featured-card-media::after {
+  background: radial-gradient(closest-side, rgba(3, 15, 60, 0.5), transparent);
+}
+.featured-card-art {
+  z-index: 1;
+  filter: drop-shadow(0 14px 14px rgba(16, 43, 117, 0.18));
+  transition: transform 600ms var(--ease-out-expo);
+}
+.featured-card:hover .featured-card-art,
+.featured-card:focus-visible .featured-card-art {
+  transform: translateY(-4px) scale(1.06);
+}
+.featured-card:hover .featured-card-media::after {
+  transform: translateX(-50%) scaleX(0.85);
+  opacity: 0.7;
+}
+/* Arrow: white disc with an ink arrow (reference); fills blue on hover. */
+.featured-card-arrow {
+  background: #ffffff;
+  color: var(--brand-ink);
+  box-shadow: 0 6px 14px -6px rgba(16, 43, 117, 0.35), inset 0 0 0 1px rgba(16, 43, 117, 0.06);
+  transition: background-color 400ms ease, color 400ms ease, transform 500ms var(--ease-out-expo);
+}
+.featured-card:hover .featured-card-arrow,
+.featured-card:focus-visible .featured-card-arrow {
+  background: var(--primary);
+  color: #ffffff;
+  transform: translateX(3px);
+}
+.featured-card--highlight .featured-card-arrow,
+.featured-card--highlight:hover .featured-card-arrow,
+.featured-card--highlight:focus-visible .featured-card-arrow {
+  background: #ffffff;
+  color: var(--primary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .featured-card,
+  .featured-card-art,
+  .featured-card-arrow,
+  .featured-card-media::after,
+  .hero-callout-icon {
+    transition: none;
+  }
+  .featured-card:hover,
+  .featured-card:focus-visible,
+  .featured-card:hover .featured-card-art,
+  .featured-card:hover .featured-card-arrow {
+    transform: none;
+  }
+}
 }
 
 .hero-announcement:hover .hero-announcement-track,
@@ -292,14 +600,6 @@ a.hero-glass:hover {
 
 @media (prefers-reduced-motion: reduce) {
   .hero-announcement-track { animation: none; }
-}
-
-[data-hero-visual="1"],
-[data-hero-visual="2"],
-[data-hero-visual="3"],
-[data-hero-copy]:not(:first-child) {
-  visibility: hidden;
-  opacity: 0;
 }
 
 .word-reveal-mask {
@@ -336,11 +636,6 @@ html[data-site-preloader-active="true"] body {
   scrollbar-width: none;
 }
 
-/* ── Accordion smooth height transition (base-ui panel) ── */
-[data-slot="accordion-content"] > div {
-  transition: height 280ms cubic-bezier(0.4, 0, 0.2, 1);
-  overflow: hidden;
-}
 
 /* ── SplitText line masks: room for descenders while a line is masked ── */
 .st-line-mask {
@@ -441,6 +736,18 @@ html[data-intro="pending"] .site-intro {
 .intro-object:not([data-intro-object="0"]) {
   opacity: 0;
   visibility: hidden;
+}
+/* Stage 1 rises from the very first paint (before JavaScript), so it never appears,
+   vanishes and replays. `backwards` fill: once finished, GSAP's inline styles own it. */
+html[data-intro="pending"] .intro-object[data-intro-object="0"] {
+  animation: intro-object-rise 1.15s var(--ease-out-expo) 0.1s backwards;
+}
+@keyframes intro-object-rise {
+  from { opacity: 0; transform: translateY(70px) scale(0.82) rotateX(18deg); filter: blur(8px); }
+  to { opacity: 1; transform: none; filter: blur(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-intro="pending"] .intro-object[data-intro-object="0"] { animation: none; }
 }
 .intro-object-float {
   position: absolute;
@@ -602,67 +909,81 @@ html[data-intro="pending"] .site-intro {
   display: inline-block;
 }
 
-/* ── Product art stage: an arch backdrop behind transparent 3D renders.
-      On hover the arch floods with brand blue and the render lifts out of it. ── */
-.product-stage {
+/* ── Site header: docked capsule (homepage top, xl+) ⇄ spread full-width layout.
+      Calm by design: only the bar's width/padding ease (no overshoot), and the capsule
+      surface is a separate layer that changes opacity only — it fades out quickly as
+      the bar spreads and fades in after the bar has narrowed, so no stretching corners. ── */
+.site-header-bar {
   position: relative;
-  isolation: isolate;
+  transition:
+    max-width 700ms cubic-bezier(0.4, 0, 0.2, 1),
+    padding 700ms cubic-bezier(0.4, 0, 0.2, 1);
 }
-.product-arch {
-  position: absolute;
-  inset: 6% 9% 0;
-  z-index: -1;
-  overflow: hidden;
-  border-radius: 999px 999px 1.1rem 1.1rem;
-  background: linear-gradient(180deg, #ffffff 0%, rgba(255, 255, 255, 0.62) 100%);
-  box-shadow: inset 0 1px 0 #ffffff, 0 18px 36px -30px rgba(16, 43, 117, 0.45);
-  transition: transform 700ms var(--ease-out-expo);
+.site-header-bar > * {
+  position: relative;
+  z-index: 1;
 }
-.product-arch::after {
-  /* Hover fill rises from the base of the arch like liquid, instead of a flat fade. */
+.site-header-bar::before {
   content: "";
   position: absolute;
-  inset: 0;
-  background: radial-gradient(120% 95% at 50% 0%, #5b95ff 0%, #176bff 48%, #3346d8 100%);
-  clip-path: circle(0% at 50% 100%);
-  transition: clip-path 900ms cubic-bezier(0.22, 1, 0.36, 1);
+  inset: 6px 0;
+  z-index: 0;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  background-color: rgba(255, 255, 255, 0.58);
+  box-shadow: 0 18px 40px -24px rgba(16, 43, 117, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  backdrop-filter: blur(18px) saturate(160%);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 220ms ease;
 }
-.product-arch--dark {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.04));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
+@media (min-width: 1280px) {
+  #site-header[data-docked="true"] .site-header-bar::before {
+    opacity: 1;
+    transition: opacity 420ms ease 280ms;
+  }
 }
-.product-arch--dark::after {
-  background: radial-gradient(120% 95% at 50% 0%, rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0.1));
-}
-.product-floor {
-  position: absolute;
-  left: 24%;
-  right: 24%;
-  bottom: 2%;
-  height: 9%;
-  z-index: -1;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(16, 43, 117, 0.28), transparent);
-  filter: blur(3px);
-  transition: transform 700ms var(--ease-out-expo), opacity 700ms ease;
-}
-.group:hover .product-arch::after,
-.group:focus-within .product-arch::after {
-  clip-path: circle(150% at 50% 100%);
-}
-.group:hover .product-floor {
-  transform: scaleX(0.82);
-  opacity: 0.7;
+@media (prefers-reduced-motion: reduce) {
+  .site-header-bar,
+  .site-header-bar::before {
+    transition: none;
+  }
 }
 
-/* Product art lifts out of the arch on hover (CSS only; Motion owns card layout). */
+/* ── Compact product tile (catalogue, homepage explorer, related rail).
+      Motion owns the tile's transform, so hover feedback lives on the children. ── */
 .product-art-img {
-  transition: transform 700ms var(--ease-out-expo), filter 700ms ease;
+  transition: transform 600ms var(--ease-out-expo), filter 600ms ease;
 }
 .group:hover .product-art-img,
 .group:focus-within .product-art-img {
-  transform: translateY(-10px) scale(1.07);
-  filter: drop-shadow(0 26px 22px rgba(10, 30, 90, 0.32));
+  transform: translateY(-3px) scale(1.06);
+  filter: drop-shadow(0 16px 14px rgba(10, 30, 90, 0.28));
+}
+.product-tile-arrow {
+  background: #ffffff;
+  color: var(--brand-ink);
+  box-shadow: 0 6px 14px -6px rgba(16, 43, 117, 0.35), inset 0 0 0 1px rgba(16, 43, 117, 0.07);
+  transition: background-color 400ms ease, color 400ms ease, transform 500ms var(--ease-out-expo);
+}
+.product-tile:hover .product-tile-arrow,
+.product-tile:focus-within .product-tile-arrow {
+  background: var(--primary);
+  color: #ffffff;
+  transform: translateX(3px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .product-art-img,
+  .product-tile-arrow {
+    transition: none;
+  }
+  .group:hover .product-art-img,
+  .group:focus-within .product-art-img,
+  .product-tile:hover .product-tile-arrow {
+    transform: none;
+  }
 }
 
 /* ── WhatsApp quick action ── */

@@ -3,8 +3,10 @@ import Link from "next/link"
 import { Container } from "@/components/layout/container"
 import { Button } from "@/components/ui/button"
 import { MapPin, Phone, Clock, ArrowRight } from "lucide-react"
+import { COMPANY_CONTACT_DETAILS } from "@/content/footer"
 
-export function AboutFacility() {
+/** `phone` comes from Company Settings; the verified default is the primary support line. */
+export function AboutFacility({ phone = COMPANY_CONTACT_DETAILS.phones[0] }: { phone?: string } = {}) {
   return (
     <section className="py-16 sm:py-20 bg-background">
       <Container>
@@ -50,7 +52,7 @@ export function AboutFacility() {
                     <Phone className="size-4 text-primary shrink-0" />
                     <div>
                       <span className="font-bold text-ink block text-[11px]">Direct Escalation</span>
-                      <span className="text-[11px] text-muted-foreground">+91-701-462-1884</span>
+                      <span className="text-[11px] text-muted-foreground">{phone}</span>
                     </div>
                   </div>
                 </div>

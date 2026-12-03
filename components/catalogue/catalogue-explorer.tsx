@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import { AnimatePresence, LayoutGroup, motion } from "motion/react"
-import { useRouter, useSearchParams, usePathname } from "next/navigation"
+import { useSearchParams, usePathname } from "next/navigation"
 import { ChevronLeft, ChevronRight, RotateCcw, Search, Server, SlidersHorizontal, X } from "lucide-react"
 import { Container } from "@/components/layout/container"
 import { Button } from "@/components/ui/button"
@@ -71,7 +71,6 @@ export function CatalogueExplorer({
   title = "Find the right SAP system for your business",
   subtitle = "Explore SAP platforms, infrastructure environments, enterprise applications and specialised modules.",
 }: CatalogueExplorerProps) {
-  const router = useRouter()
   const pathname = usePathname()
   const searchParams = useSearchParams()
   const onAdd = useQuickAdd()
@@ -130,9 +129,11 @@ export function CatalogueExplorer({
       if (nextPage > 1) params.set("page", String(nextPage))
 
       const qs = params.toString()
-      router.push(qs ? `${pathname}?${qs}` : pathname, { scroll: false })
+      // Native history update: Next keeps useSearchParams in sync, but no route render,
+      // Suspense fallback or transition runs — so the reader keeps their scroll position.
+      window.history.pushState(null, "", qs ? `${pathname}?${qs}` : pathname)
     },
-    [searchQuery, families, deployments, featuredOnly, sortOrder, pathname, router]
+    [searchQuery, families, deployments, featuredOnly, sortOrder, pathname]
   )
 
   const queryResult = React.useMemo(
@@ -154,7 +155,7 @@ export function CatalogueExplorer({
 
   const resetFilters = () => {
     setSearchQuery("")
-    router.push(pathname, { scroll: false })
+    window.history.pushState(null, "", pathname)
   }
 
   const goToPage = (page: number) => {
@@ -285,7 +286,8 @@ export function CatalogueExplorer({
 
       <Container className="pt-10">
         <div className="grid items-start gap-8 lg:grid-cols-[17rem_minmax(0,1fr)] xl:grid-cols-[18rem_minmax(0,1fr)] xl:gap-10">
-          <aside className="sticky top-24 hidden self-start lg:block" aria-label="Catalogue filters">
+          {/* Capped to the viewport so every filter stays reachable while browsing results. */}
+          <aside className="sticky top-24 hidden self-start lg:block max-h-[calc(100svh-7.5rem)] overflow-y-auto overscroll-contain rounded-[1.5rem] [scrollbar-width:thin] [scrollbar-color:rgba(16,43,117,0.18)_transparent]" aria-label="Catalogue filters">
             <FilterPanel
               idPrefix="catalogue-desktop"
               groups={groups}
@@ -370,7 +372,7 @@ export function CatalogueExplorer({
             )}
 
             <LayoutGroup id="catalogue-products">
-              <div className="mt-5 grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
+              <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
                 <AnimatePresence initial={false} mode="popLayout">
                   {queryResult.products.length > 0 ? (
                     queryResult.products.map((product, index) => (
@@ -384,7 +386,7 @@ export function CatalogueExplorer({
                         data-product-card={product.id}
                         className={productCardClassName}
                       >
-                        <ProductCardBody product={product} onAdd={onAdd} index={firstShown - 1 + index} />
+                        <ProductCardBody product={product} onAdd={onAdd} />
                       </motion.article>
                     ))
                   ) : (

@@ -1,15 +1,13 @@
-import { COMPANY_CONTACT_DETAILS } from "@/content/footer"
-
-const PRIMARY_PHONE = COMPANY_CONTACT_DETAILS.phones[0].replace(/[^\d]/g, "")
-const WHATSAPP_LINK = `https://wa.me/${PRIMARY_PHONE}?text=${encodeURIComponent(
-  "Hello Saraswati Technologies, I would like to enquire about SAP hosting."
-)}`
-
-/** Floating quick action to start a WhatsApp chat with the support line. */
-export function WhatsAppFab() {
+/**
+ * Floating quick action to start a WhatsApp chat with the support line.
+ * The link comes from Company Settings and is omitted when no verified
+ * WhatsApp number is configured.
+ */
+export function WhatsAppFab({ href }: { href: string | null }) {
+  if (!href) return null
   return (
     <a
-      href={WHATSAPP_LINK}
+      href={href}
       target="_blank"
       rel="noopener noreferrer"
       aria-label="Chat with Saraswati Technologies on WhatsApp (opens in a new tab)"

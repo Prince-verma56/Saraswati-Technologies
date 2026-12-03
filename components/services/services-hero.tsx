@@ -3,6 +3,11 @@ import Link from "next/link"
 import { ArrowRight, ArrowUpRight } from "lucide-react"
 import { Container } from "@/components/layout/container"
 import { Button } from "@/components/ui/button"
+import { defaultPageContent, type PageContent } from "@/lib/cms/define"
+import { servicesPage } from "@/lib/cms/pages/site-pages"
+
+type ServicesHeroContent = PageContent<typeof servicesPage>["sections"]["hero"]["data"]
+const DEFAULTS = defaultPageContent(servicesPage).sections.hero.data
 
 /** Facts stated on the company's own site (brain/01-source-audit). No SLAs or response-time claims. */
 const FACTS = [
@@ -12,7 +17,8 @@ const FACTS = [
   { value: "Basis scope", label: "Technical, not functional, support" },
 ]
 
-export function ServicesHero() {
+/** Masthead copy from Page Content › Services › Masthead. */
+export function ServicesHero({ content = DEFAULTS }: { content?: ServicesHeroContent } = {}) {
   return (
     <section className="relative overflow-hidden border-b border-border/70 bg-gradient-to-b from-brand-mist/80 to-background pb-14 pt-14 sm:pt-16 lg:pb-16 lg:pt-20">
       <div aria-hidden="true" className="nf-grid absolute inset-0 opacity-60" />
@@ -20,21 +26,21 @@ export function ServicesHero() {
         <div className="grid items-center gap-10 lg:grid-cols-12 lg:gap-14">
           <div className="lg:col-span-7">
             <p className="text-eyebrow mb-5 flex items-center gap-2.5 text-primary">
-              Technical Basis services
+              {content.eyebrow}
             </p>
             <h1 data-motion="lines" className="text-masthead max-w-[17ch] text-ink">
-              SAP managed services and 24×7 Basis administration
+              {content.heading}
             </h1>
             <p data-motion="softReveal" className="text-lead mt-6 max-w-xl text-body">
-              Monitoring, Basis administration, kernel and support-package maintenance, HANA administration, migrations and backups for the SAP systems we host — handled by one technical team.
+              {content.description}
             </p>
             <div data-motion="softReveal" className="mt-8 flex flex-col gap-3 sm:flex-row">
               <Button
                 size="lg"
                 className="group h-12 gap-2 rounded-full bg-ink px-7 text-sm font-bold text-white hover:bg-primary"
-                render={<Link href="/contact" />}
+                render={<Link href={content.ctaHref} />}
               >
-                Request a consultation
+                {content.ctaLabel}
                 <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
               </Button>
               <Button

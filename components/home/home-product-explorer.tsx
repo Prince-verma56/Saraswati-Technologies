@@ -51,7 +51,7 @@ function toggle<T>(list: T[], value: T) {
   return list.includes(value) ? list.filter((item) => item !== value) : [...list, value]
 }
 
-export function HomeProductExplorer() {
+export function HomeProductExplorer({ eyebrow = "Our Products", heading = "Explore our SAP products" }: { eyebrow?: string; heading?: string } = {}) {
   const onAdd = useQuickAdd()
   const prefersReducedMotion = useReducedMotion()
   const [searchQuery, setSearchQuery] = React.useState("")
@@ -126,9 +126,9 @@ export function HomeProductExplorer() {
     <section id="products" className="section-y w-full bg-gradient-to-b from-brand-mist/70 via-brand-mist/40 to-background" aria-labelledby="home-products-heading">
       <Container>
         <SectionHeading
-          eyebrow="Our Products"
+          eyebrow={eyebrow}
           id="home-products-heading"
-          title="Explore our SAP products"
+          title={heading}
           description={`${ALL_CATALOGUE_PRODUCTS.length} verified SAP platforms, modules and managed server environments.`}
           actions={
             <label htmlFor="home-product-search" className="relative block w-full md:w-[22rem]">
@@ -158,7 +158,7 @@ export function HomeProductExplorer() {
 
         <div className="mt-10 grid items-start gap-8 lg:grid-cols-[17rem_minmax(0,1fr)] xl:grid-cols-[18rem_minmax(0,1fr)] xl:gap-10">
           {/* Desktop sidebar */}
-          <aside data-motion="slideIn" data-motion-from="left" className="sticky top-32 hidden self-start lg:block" aria-label="Product filters">
+          <aside data-motion="slideIn" data-motion-from="left" className="sticky top-32 hidden self-start lg:block max-h-[calc(100svh-9.5rem)] overflow-y-auto overscroll-contain rounded-[1.5rem] [scrollbar-width:thin] [scrollbar-color:rgba(16,43,117,0.18)_transparent]" aria-label="Product filters">
             <FilterPanel idPrefix="home-desktop" groups={groups} activeCount={activeCount} onClear={resetFilters} />
           </aside>
 
@@ -233,7 +233,7 @@ export function HomeProductExplorer() {
 
             {products.length > 0 ? (
               <LayoutGroup id="home-catalogue-products">
-                <div data-motion="staggerReveal" data-motion-children="cardWipe" className="no-scrollbar -mx-4 mt-5 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-4 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 sm:pb-0 xl:grid-cols-3 xl:gap-5">
+                <div data-motion="staggerReveal" data-motion-children="cardWipe" className="no-scrollbar -mx-4 mt-5 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-4 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 sm:pb-0 xl:grid-cols-3 2xl:grid-cols-4">
                   <AnimatePresence initial={false} mode="popLayout">
                     {products.map((product, index) => (
                       <motion.article
@@ -244,9 +244,9 @@ export function HomeProductExplorer() {
                         exit={prefersReducedMotion ? undefined : { opacity: 0, scale: 0.94, transition: { duration: 0.22 } }}
                         transition={transition}
                         data-product-card={product.id}
-                        className={cn(productCardClassName, "w-[78vw] max-w-[300px] shrink-0 snap-start sm:w-auto sm:max-w-none")}
+                        className={cn(productCardClassName, "w-[80vw] max-w-[320px] shrink-0 snap-start sm:w-auto sm:max-w-none")}
                       >
-                        <ProductCardBody product={product} onAdd={onAdd} index={index} />
+                        <ProductCardBody product={product} onAdd={onAdd} />
                       </motion.article>
                     ))}
                   </AnimatePresence>

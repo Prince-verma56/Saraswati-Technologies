@@ -1,0 +1,83 @@
+# Saraswati Technologies — local infrastructure (PostgreSQL + Redis).
+#
+# The Next.js app runs on the host (npm run dev) and reaches these services on
+# 127.0.0.1 through the published ports below. A container on the same Compose
+# network would use the service names instead: postgres:5432 and redis:6379.
+#
+# Credentials come from the git-ignored `.env` file next to this compose file
+# (copy `.env.docker.example`). See brain/07-admin/DOCKER_LOCAL_SETUP.md.
+#
+# Never run `docker compose down -v`: it deletes the database volume.
+name: saraswati
+
+services:
+  postgres:
+    image: postgres:18.7-alpine3.24
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-saraswati}
+      POSTGRES_USER: ${POSTGRES_USER:-saraswati}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env (see .env.docker.example)}
+      POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256 --auth-local=scram-sha-256"
+    ports:
+      # Loopback only: never reachable from other machines.
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-5440}:5432"
+    volumes:
+      # PostgreSQL 18 images keep data under /var/lib/postgresql/<major>/docker.
+      - pgdata:/var/lib/postgresql
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\" -h 127.0.0.1"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    shm_size: 256mb
+    stop_grace_period: 30s
+    networks:
+      - backend
+
+  redis:
+    image: redis:8.8.4-alpine3.23
+    restart: unless-stopped
+    # Cache-only instance: no persistence, bounded memory, LRU eviction.
+    command:
+      - redis-server
+      - --requirepass
+      - ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env (see .env.docker.example)}
+      - --maxmemory
+      - 128mb
+      - --maxmemory-policy
+      - allkeys-lru
+      - --save
+      - ""
+      - --appendonly
+      - "no"
+      - --protected-mode
+      - "yes"
+    environment:
+      # Lets the health check authenticate without putting the password on the command line.
+      REDISCLI_AUTH: ${REDIS_PASSWORD}
+    ports:
+      - "127.0.0.1:${REDIS_HOST_PORT:-6390}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 5s
+    deploy:
+      resources:
+        limits:
+          memory: 192m
+    networks:
+      - backend
+
+volumes:
+  pgdata:
+    name: saraswati_pgdata
+
+networks:
+  backend:
+    name: saraswati_backend
+    driver: bridge

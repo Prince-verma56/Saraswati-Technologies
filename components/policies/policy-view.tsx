@@ -1,6 +1,7 @@
 import * as React from "react"
 import Link from "next/link"
 import { PolicyDoc, POLICIES } from "./policy-data"
+import { COMPANY_CONTACT_DETAILS } from "@/content/footer"
 import { Container } from "@/components/layout/container"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -14,9 +15,11 @@ import {
 
 interface PolicyViewProps {
   policy: PolicyDoc
+  /** Support e-mail from Company Settings. */
+  supportEmail?: string
 }
 
-export function PolicyView({ policy }: PolicyViewProps) {
+export function PolicyView({ policy, supportEmail = COMPANY_CONTACT_DETAILS.email }: PolicyViewProps) {
   const policyList = Object.values(POLICIES)
 
   return (
@@ -66,11 +69,11 @@ export function PolicyView({ policy }: PolicyViewProps) {
                 Our administrative desk can clarify technical terms, NCL licensing, or GST documentation.
               </p>
               <a
-                href="mailto:support@saraswatitechnologies.in"
+                href={`mailto:${supportEmail}`}
                 className="text-primary font-bold hover:underline inline-flex items-center gap-1 text-[11px]"
               >
                 <Mail className="size-3" />
-                <span>support@saraswatitechnologies.in</span>
+                <span>{supportEmail}</span>
               </a>
             </div>
           </aside>

@@ -1,5 +1,5 @@
 import type { Metadata } from "next"
-import { Geist_Mono, Manrope } from "next/font/google"
+import { Geist_Mono, Inter, Plus_Jakarta_Sans } from "next/font/google"
 import "./globals.css"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { Toaster } from "@/components/ui/sonner"
@@ -7,8 +7,15 @@ import { SmoothScrollProvider } from "@/components/providers/smooth-scroll-provi
 import { CommerceProvider } from "@/components/providers/commerce-provider"
 import { SiteIntro, siteIntroGateScript } from "@/components/site/site-intro"
 
-const manrope = Manrope({
-  variable: "--font-manrope",
+/** Body and UI text: highly legible, neutral, excellent at small sizes. */
+const inter = Inter({
+  variable: "--font-inter",
+  subsets: ["latin"],
+})
+
+/** Headings: crisp geometric display face that matches the approved concept. */
+const plusJakartaSans = Plus_Jakarta_Sans({
+  variable: "--font-jakarta",
   subsets: ["latin"],
 })
 
@@ -59,7 +66,7 @@ export default function RootLayout({
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${manrope.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${inter.variable} ${plusJakartaSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <head>
         {/* Decides before first paint whether the first-visit brand entrance shows. */}

@@ -4,7 +4,8 @@ import { ArrowRight, Mail, Phone } from "lucide-react"
 import { Container } from "@/components/layout/container"
 import { Button } from "@/components/ui/button"
 import { LineLink } from "@/components/ui/skiper-ui/skiper40"
-import { COMPANY_CONTACT_DETAILS } from "@/content/footer"
+import { getCompanySettings } from "@/lib/content/site"
+import { phoneHref } from "@/lib/content/contact-links"
 
 /**
  * Closing conversion panel. The mountain horizon is an oversized layer scrubbed
@@ -19,14 +20,15 @@ interface ContactCtaProps {
   ctaHref?: string
 }
 
-export function ContactCta({
+export async function ContactCta({
   eyebrow = "Start your SAP project",
   title = "Ready to transform your SAP journey?",
   description = "Tell us about your landscape. We'll recommend a secure, scalable SAP environment and the support around it.",
   ctaLabel = "Get a quote",
   ctaHref = "/contact",
 }: ContactCtaProps = {}) {
-  const primaryPhone = COMPANY_CONTACT_DETAILS.phones[0]
+  const settings = await getCompanySettings()
+  const primaryPhone = settings.primaryPhone
 
   return (
     <section className="w-full pb-[clamp(4rem,2.75rem+4.2vw,7rem)]" aria-labelledby="cta-heading">
@@ -71,7 +73,7 @@ export function ContactCta({
                 size="lg"
                 variant="outline"
                 className="h-13 gap-2.5 rounded-full border-white/25 bg-white/10 px-7 text-[15px] font-semibold text-white backdrop-blur-md hover:border-white/60 hover:bg-white/15 hover:text-white"
-                render={<a href={`tel:${primaryPhone.replace(/[^+\d]/g, "")}`} />}
+                render={<a href={phoneHref(primaryPhone)} />}
               >
                 <Phone className="size-4" />
                 {primaryPhone}
@@ -85,8 +87,8 @@ export function ContactCta({
               </span>
               <span className="inline-flex items-center gap-2">
                 <Mail aria-hidden="true" className="size-3.5" />
-                <LineLink href={`mailto:${COMPANY_CONTACT_DETAILS.email}`} className="transition-colors hover:text-white">
-                  {COMPANY_CONTACT_DETAILS.email}
+                <LineLink href={`mailto:${settings.supportEmail}`} className="transition-colors hover:text-white">
+                  {settings.supportEmail}
                 </LineLink>
               </span>
             </p>
