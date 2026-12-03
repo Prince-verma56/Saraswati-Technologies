@@ -79,7 +79,16 @@ export function SmoothScrollProvider({
       if (document.visibilityState === "visible") syncPreloaderScrollState()
     }
     window.addEventListener("pageshow", recoverScrollState)
+    window.addEventListener("focus", recoverScrollState)
     document.addEventListener("visibilitychange", recoverScrollState)
+
+    // Self-healing watchdog: whatever path might ever leave Lenis stopped with
+    // no curtain and no open dialog (a missed mutation, an interrupted close
+    // animation, an extension poking the DOM), this puts scrolling back within
+    // 1.5 s. It reads two attributes on a timer — effectively free.
+    const watchdog = window.setInterval(() => {
+      if (stopped) syncPreloaderScrollState()
+    }, 1500)
 
     const tickerCallback = (time: number) => lenis.raf(time * 1000)
     gsap.ticker.add(tickerCallback)
@@ -87,7 +96,9 @@ export function SmoothScrollProvider({
     return () => {
       preloaderObserver.disconnect()
       modalObserver.disconnect()
+      window.clearInterval(watchdog)
       window.removeEventListener("pageshow", recoverScrollState)
+      window.removeEventListener("focus", recoverScrollState)
       document.removeEventListener("visibilitychange", recoverScrollState)
       gsap.ticker.remove(tickerCallback)
       lenis.off("scroll", ScrollTrigger.update)

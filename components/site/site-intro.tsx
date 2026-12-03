@@ -56,11 +56,16 @@ const STAGES: IntroStage[] = [
 
 /**
  * Inline <head> script. Runs before first paint, so the curtain is either shown
- * from the very first frame or never at all: every full page load of the public
- * site (not internal client navigations, not admin/showcase prototypes, never with
- * reduced motion). Its own timer releases the page even if the bundle never runs.
+ * from the very first frame or never at all — and only on the FIRST full page
+ * load of a browser session (never on later reloads or other pages in the same
+ * tab, never on admin/showcase prototypes, never with reduced motion). Because
+ * the curtain locks scrolling while it is up, every later load must start fully
+ * scrollable. Three independent releases guarantee the page can never stay
+ * locked: this script's own hard timer, a bfcache `pageshow` restore, and the
+ * component's watchdogs — none of them depend on requestAnimationFrame, which
+ * browsers pause in background tabs.
  */
-export const siteIntroGateScript = `(function(){try{var d=document.documentElement,p=location.pathname;if(p.indexOf("/admin")===0||p.indexOf("/showcase")===0||window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;d.setAttribute("data-intro","pending");d.setAttribute("data-site-preloader-active","true");setTimeout(function(){d.removeAttribute("data-site-preloader-active");if(d.getAttribute("data-intro")==="pending"){d.setAttribute("data-intro","done");d.setAttribute("data-intro-revealed","1");window.dispatchEvent(new Event("${SITE_INTRO_REVEAL_EVENT}"))}},${MAX_WAIT_MS + 2000})}catch(e){}})();`
+export const siteIntroGateScript = `(function(){try{var d=document.documentElement,p=location.pathname;if(p.indexOf("/admin")===0||p.indexOf("/showcase")===0||window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;var seen=null;try{seen=sessionStorage.getItem("st-intro-shown")}catch(e){}if(seen==="1")return;try{sessionStorage.setItem("st-intro-shown","1")}catch(e){}d.setAttribute("data-intro","pending");d.setAttribute("data-site-preloader-active","true");var release=function(){d.removeAttribute("data-site-preloader-active");if(d.getAttribute("data-intro")==="pending"){d.setAttribute("data-intro","done");d.setAttribute("data-intro-revealed","1");window.dispatchEvent(new Event("${SITE_INTRO_REVEAL_EVENT}"))}};setTimeout(release,${MAX_WAIT_MS + 2000});window.addEventListener("pageshow",function(ev){if(ev.persisted)release()})}catch(e){try{document.documentElement.removeAttribute("data-site-preloader-active")}catch(_){}}})();`
 
 /**
  * - "none": no curtain this load; the page shows as painted.
@@ -240,9 +245,39 @@ export function SiteIntro() {
       html.removeAttribute("data-site-preloader-active")
     }
 
+    /** Idempotent scroll release — the part that must NEVER fail to happen. */
+    const unlock = () => {
+      if (html.dataset.introRevealed === "1") return
+      html.removeAttribute("data-site-preloader-active")
+      html.dataset.introRevealed = "1"
+      window.dispatchEvent(new Event(SITE_INTRO_REVEAL_EVENT))
+    }
+
+    /**
+     * Hard watchdog: plain timers keep running where requestAnimationFrame does
+     * not (background tabs, stalled tweens). If the choreographed lift has not
+     * released the page in time, drop the curtain instantly and move on — a
+     * missing exit animation is fine; a page that cannot scroll is not.
+     */
+    const forceReveal = () => {
+      if (html.dataset.intro !== "pending") {
+        html.removeAttribute("data-site-preloader-active")
+        return
+      }
+      // The lift is underway and the page already scrolls: let it finish cleanly.
+      if (lifting && html.dataset.introRevealed === "1") return
+      lifting = true
+      unlock()
+      finish() // `data-intro="done"` also hides the curtain via CSS immediately.
+    }
+    const watchdog = window.setTimeout(forceReveal, MAX_WAIT_MS + 1200)
+    let liftFallback = 0
+
     const lift = () => {
       if (cancelled || lifting || html.dataset.intro !== "pending") return
       lifting = true
+      // Even if the lift timeline below is killed or starved, the page unlocks.
+      liftFallback = window.setTimeout(unlock, 1200)
       const panel = root.querySelector<HTMLElement>("[data-intro-panel]")
       const edge = root.querySelector<SVGPathElement>("[data-intro-edge]")
       const main = document.querySelector<HTMLElement>("main")
@@ -260,9 +295,7 @@ export function SiteIntro() {
         tl.to(scene, { scale: 1.06, y: -30, autoAlpha: 0, duration: 0.6, ease: "power2.in" }, 0.3)
         tl.call(() => {
           // The page is revealed: scrolling is released now, not after the sheet finishes.
-          html.removeAttribute("data-site-preloader-active")
-          html.dataset.introRevealed = "1"
-          window.dispatchEvent(new Event(SITE_INTRO_REVEAL_EVENT))
+          unlock()
           if (main) {
             gsap.fromTo(main, { filter: "blur(12px)" }, { filter: "blur(0px)", duration: 0.95, ease: "power2.out", clearProps: "filter" })
           }
@@ -304,6 +337,8 @@ export function SiteIntro() {
       cancelled = true
       // Never leave the page scroll-locked once it has been revealed.
       if (html.dataset.introRevealed === "1") html.removeAttribute("data-site-preloader-active")
+      window.clearTimeout(watchdog)
+      window.clearTimeout(liftFallback)
       cancelAnimationFrame(boot)
       cancelAnimationFrame(frame)
       detachPointer()
