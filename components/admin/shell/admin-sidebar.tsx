@@ -38,7 +38,7 @@ export function SidebarNav({ allowed, badges, onNavigate }: SidebarProps) {
                     aria-current={isActive ? "page" : undefined}
                     className={cn(
                       "group relative flex h-9 items-center gap-3 rounded-lg px-3 text-[13.5px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-primary",
-                      isActive ? "bg-[#edf3ff] text-[#0f4fd1]" : "text-[#3d4763] hover:bg-[#f3f6fb] hover:text-ink"
+                      isActive ? "bg-[linear-gradient(90deg,#eaf2ff_0%,#f2eeff_100%)] text-[#0f4fd1] shadow-[inset_0_0_0_1px_#dde8ff]" : "text-[#3d4763] hover:bg-[#f3f6fb] hover:text-ink"
                     )}
                   >
                     {isActive && <span aria-hidden="true" className="absolute inset-y-1.5 left-0 w-[3px] rounded-r-full bg-gradient-to-b from-primary to-brand-violet" />}
@@ -67,7 +67,10 @@ export function SidebarBrand() {
         {/* Crops the artwork's transparent padding so the wordmark fills the width. */}
         <Image src="/logos/SaraswatiTechLogo.png" alt="Saraswati Technologies" width={2172} height={724} sizes="224px" className="h-7 w-[224px] object-cover object-center" priority />
       </Link>
-      <span className="pl-0.5 text-[10px] font-bold uppercase tracking-[0.16em] text-[#5b56d6]">Admin Control Center</span>
+      <span className="flex items-center gap-1.5 pl-0.5 text-[10px] font-bold uppercase tracking-[0.16em] text-[#5b56d6]">
+        <span aria-hidden="true" className="size-1.5 rounded-full bg-gradient-to-br from-primary to-brand-violet" />
+        Admin Control Center
+      </span>
     </div>
   )
 }
@@ -79,10 +82,15 @@ export function SidebarFooter() {
         href="/"
         target="_blank"
         rel="noopener noreferrer"
-        className="flex h-9 items-center gap-2.5 rounded-lg px-3 text-[13px] font-medium text-[#5d6883] transition-colors hover:bg-[#f3f6fb] hover:text-ink"
+        className="group flex items-center gap-2.5 rounded-xl border border-[#e7ecf4] bg-[#f8fafd] px-3 py-2.5 transition-colors hover:border-primary/30 hover:bg-[#f3f7ff]"
       >
-        <ExternalLink aria-hidden="true" className="size-4" />
-        View public website
+        <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-white text-primary shadow-[0_1px_2px_rgba(17,26,58,0.08)] ring-1 ring-inset ring-[#e3e8f2]">
+          <ExternalLink aria-hidden="true" className="size-3.5" />
+        </span>
+        <span className="min-w-0">
+          <span className="block text-[12.5px] font-semibold text-ink">View public website</span>
+          <span className="block text-[11px] text-muted-foreground">Opens in a new tab</span>
+        </span>
       </a>
     </div>
   )

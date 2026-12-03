@@ -16,7 +16,7 @@ const SAP_MARK = { src: "/images/partners/sap.svg", width: 92, height: 45 }
  * grid, so hover feedback here never uses `transform` (Motion owns it).
  */
 export const productCardClassName =
-  "product-tile group relative flex h-full flex-col rounded-[1.25rem] border border-[#dfe7f6] bg-white/90 p-4 shadow-[0_1px_2px_rgba(16,43,117,0.05),0_14px_30px_-24px_rgba(16,43,117,0.4)] transition-[box-shadow,border-color,background-color] duration-500 hover:border-primary/30 hover:bg-white hover:shadow-[0_2px_4px_rgba(16,43,117,0.05),0_24px_44px_-26px_rgba(16,43,117,0.5)]"
+  "product-tile group relative flex h-full flex-col rounded-[1.25rem] border border-[#c9d8f2]/60 bg-[linear-gradient(145deg,rgba(255,255,255,0.92),rgba(240,245,255,0.78))] p-4 shadow-[0_8px_30px_rgba(60,95,160,0.07),0_1px_2px_rgba(16,43,117,0.04),inset_0_1px_0_rgba(255,255,255,0.85)] transition-[box-shadow,border-color,background-color] duration-500 hover:border-primary/35 hover:bg-[linear-gradient(145deg,rgba(255,255,255,0.98),rgba(240,245,255,0.92))] hover:shadow-[0_14px_40px_rgba(60,95,160,0.13),0_2px_4px_rgba(16,43,117,0.05),inset_0_1px_0_rgba(255,255,255,0.95)]"
 
 interface ProductCardBodyProps {
   product: CatalogueProduct
@@ -52,7 +52,7 @@ export function ProductCardBody({ product, onAdd, imageSizes = "128px" }: Produc
             {product.deployment}
           </span>
         </div>
-        <div data-product-image={product.id} className="relative -mr-1 -mt-1 h-[4.5rem] w-[6.25rem] shrink-0">
+        <div data-product-image={product.id} className="product-tile-media relative -mr-1 -mt-1 h-[5rem] w-[7rem] shrink-0">
           <ProductImage
             slug={product.slug}
             src={product.image || product.visualUrl}

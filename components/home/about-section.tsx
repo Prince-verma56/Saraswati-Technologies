@@ -16,7 +16,7 @@ const DEFAULTS = defaultPageContent(homePage).sections.about.data
 export function AboutSection({ content = DEFAULTS, image }: { content?: AboutContent; image?: ResolvedImage } = {}) {
   const visual = image ?? { src: "/images/company/about-office.png", alt: "Illustrative render of a modern glass office building at dusk", unoptimized: false }
   return (
-    <section id="about" className="section-y relative w-full overflow-hidden bg-gradient-to-b from-background via-brand-mist/50 to-background" aria-labelledby="home-about-heading">
+    <section id="about" className="section-y relative w-full overflow-hidden atmo-about" aria-labelledby="home-about-heading">
       <Container>
         <div className="grid gap-12 lg:grid-cols-12 lg:gap-14">
           {/* Story */}

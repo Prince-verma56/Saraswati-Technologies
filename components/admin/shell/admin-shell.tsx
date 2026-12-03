@@ -37,7 +37,7 @@ export async function AdminShell({ admin, children }: { admin: AdminContext; chi
   ]
 
   return (
-    <div className="admin-root min-h-dvh bg-[#f4f6fb] text-ink">
+    <div className="admin-root min-h-dvh text-ink">
       <a href="#admin-main" className="sr-only z-50 rounded-lg bg-white px-4 py-2 font-semibold text-primary focus:not-sr-only focus:fixed focus:left-4 focus:top-4">
         Skip to content
       </a>

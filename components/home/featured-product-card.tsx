@@ -28,7 +28,7 @@ export function FeaturedProductCard({ product, description, image, highlighted =
       aria-labelledby={titleId}
       aria-describedby={descriptionId}
       className={cn(
-        "featured-card relative flex h-full flex-col overflow-hidden rounded-[1.25rem] px-4 pb-4 pt-3 outline-none lg:px-3.5 lg:pb-3.5 2xl:px-4 2xl:pb-4",
+        "featured-card group relative flex h-full flex-col overflow-hidden rounded-[1.25rem] px-4 pb-4 pt-3 outline-none lg:px-3.5 lg:pb-3.5 2xl:px-4 2xl:pb-4",
         "focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background",
         highlighted ? "featured-card--highlight text-white" : "text-ink",
         className
@@ -46,7 +46,14 @@ export function FeaturedProductCard({ product, description, image, highlighted =
         )}
       </div>
 
-      <h3 id={titleId} className="mt-2 text-[15.5px] font-bold leading-tight tracking-[-0.02em] 2xl:text-[16.5px]">
+      <h3
+        id={titleId}
+        className={cn(
+          "mt-2 text-[15.5px] font-bold leading-tight tracking-[-0.02em] 2xl:text-[16.5px]",
+          // On hover every card adopts the highlighted card's white-on-blue text.
+          !highlighted && "transition-colors duration-300 group-hover:text-white group-focus-visible:text-white"
+        )}
+      >
         {product.title}
       </h3>
       <div className="mt-1 flex flex-1 items-center gap-2.5 2xl:gap-3">
@@ -54,7 +61,7 @@ export function FeaturedProductCard({ product, description, image, highlighted =
           id={descriptionId}
           className={cn(
             "line-clamp-3 min-w-0 flex-1 text-[12.75px] leading-[1.45] lg:text-[12.5px] 2xl:text-[13px]",
-            highlighted ? "text-white/85" : "text-body/85"
+            highlighted ? "text-white/85" : "text-body/85 transition-colors duration-300 group-hover:text-white/85 group-focus-visible:text-white/85"
           )}
         >
           {description}

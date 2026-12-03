@@ -25,6 +25,7 @@ export function TestimonialsSection({ content = DEFAULTS }: { content?: Testimon
     <section className="section-y w-full overflow-hidden" aria-labelledby="testimonials-heading">
       <Container>
         <SectionHeading
+          align="center"
           eyebrow={content.eyebrow}
           id="testimonials-heading"
           title={content.heading}
