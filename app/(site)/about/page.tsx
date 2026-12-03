@@ -1,23 +1,46 @@
 import type { Metadata } from "next"
+import { Fragment, type ReactNode } from "react"
 import { AboutHero } from "@/components/about/about-hero"
 import { AboutStory } from "@/components/about/about-story"
 import { AboutTimeline } from "@/components/about/about-timeline"
 import { AboutFacility } from "@/components/about/about-facility"
 import { PageFeedback } from "@/components/content/page-feedback"
+import { StructuredData } from "@/components/content/structured-data"
+import { defaultPageContent } from "@/lib/cms/define"
+import { aboutPage } from "@/lib/cms/pages/site-pages"
+import { getCompanySettings, getPageContent } from "@/lib/content/site"
+import { buildMetadata } from "@/lib/content/seo"
 
-export const metadata: Metadata = {
-  title: "About Us | SAP Hosting & Basis Managed Services Since 2015",
-  description:
-    "Learn about Saraswati Technologies: founded in 2015 in Sri Ganganagar, Rajasthan, an authorized SAP PE Service Partner hosting 500+ systems with 24x7 NOC operations.",
+export function generateMetadata(): Promise<Metadata> {
+  return buildMetadata("page", "about", {
+    title: "About Us | SAP Hosting & Basis Managed Services Since 2015",
+    description:
+      "Learn about Saraswati Technologies: founded in 2015 in Sri Ganganagar, Rajasthan, an authorized SAP PE Service Partner hosting 500+ systems with 24x7 NOC operations.",
+    path: "/about",
+  })
 }
 
-export default function AboutPage() {
+export default async function AboutPage() {
+  const [page, settings] = await Promise.all([getPageContent(aboutPage), getCompanySettings()])
+  const content = page?.content ?? defaultPageContent(aboutPage)
+  const { sections } = content
+
+  // The introduction is locked first; story, timeline and facility follow the managed order.
+  const flowing: Record<string, () => ReactNode> = {
+    story: () => <AboutStory />,
+    timeline: () => <AboutTimeline />,
+    facility: () => <AboutFacility phone={settings.primaryPhone} />,
+  }
+
   return (
     <div className="w-full">
-      <AboutHero />
-      <AboutStory />
-      <AboutTimeline />
-      <AboutFacility />
+      <StructuredData type="page" targetKey="about" />
+      <AboutHero content={sections.hero.data} />
+      {content.order
+        .filter((key) => key in flowing && sections[key].visible)
+        .map((key) => (
+          <Fragment key={key}>{flowing[key]()}</Fragment>
+        ))}
       <PageFeedback question="Did this page answer your questions about Saraswati Technologies?" />
     </div>
   )

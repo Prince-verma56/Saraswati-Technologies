@@ -1,45 +1,79 @@
 import type { Metadata } from "next"
+import { Fragment, type ReactNode } from "react"
 import { HomeHero } from "@/components/home/home-hero"
-import { TrustStrip } from "@/components/home/trust-strip"
 import { FeaturedSolutions } from "@/components/home/featured-solutions"
 import { HomeProductExplorer } from "@/components/home/home-product-explorer"
 import { HostingServicesSection } from "@/components/home/hosting-services-section"
 import { AboutSection } from "@/components/home/about-section"
 import { TestimonialsSection } from "@/components/home/testimonials-section"
 import { ContactCta } from "@/components/home/contact-cta"
+import { StructuredData } from "@/components/content/structured-data"
+import { defaultPageContent } from "@/lib/cms/define"
+import { homePage } from "@/lib/cms/pages/home"
+import { getPageContent, pickImage } from "@/lib/content/site"
+import { buildMetadata } from "@/lib/content/seo"
 
-export const metadata: Metadata = {
-  title: "Saraswati Technologies | Enterprise SAP Hosting & Cloud Managed Services",
-  description:
-    "Enterprise-grade SAP hosting, remote server access, implementation, upgrades, and 24x7 managed technical Basis support services.",
+export function generateMetadata(): Promise<Metadata> {
+  return buildMetadata("page", "home", {
+    title: "Saraswati Technologies | Enterprise SAP Hosting & Cloud Managed Services",
+    description:
+      "Enterprise-grade SAP hosting, remote server access, implementation, upgrades, and 24x7 managed technical Basis support services.",
+    path: "/",
+  })
 }
 
-export default function HomePage() {
+export default async function HomePage() {
+  const page = await getPageContent(homePage)
+  const content = page?.content ?? defaultPageContent(homePage)
+  const images = page?.images ?? {}
+  const { sections } = content
+
+  // Hero and featured products share the first frame and are locked in place;
+  // the remaining sections follow the published order and visibility.
+  const flowing: Record<string, () => ReactNode> = {
+    explorer: () => <HomeProductExplorer eyebrow={sections.explorer.data.eyebrow} heading={sections.explorer.data.heading} />,
+    services: () => (
+      <HostingServicesSection
+        content={sections.services.data}
+        image={pickImage(images, sections.services.data.image, "/images/services/services-sap-glass.png", "Layered glass SAP environment illustrating managed hosting")}
+      />
+    ),
+    about: () => (
+      <AboutSection
+        content={sections.about.data}
+        image={pickImage(images, sections.about.data.image, "/images/company/about-office.png", "Illustrative render of a modern glass office building at dusk")}
+      />
+    ),
+    testimonials: () => <TestimonialsSection content={sections.testimonials.data} />,
+    cta: () => (
+      <ContactCta
+        eyebrow={sections.cta.data.eyebrow}
+        title={sections.cta.data.title}
+        description={sections.cta.data.description}
+        ctaLabel={sections.cta.data.ctaLabel}
+        ctaHref={sections.cta.data.ctaHref}
+      />
+    ),
+  }
+
   return (
     <div className="flex w-full flex-col overflow-x-clip">
-      {/* 1. Immersive Architectural Hero */}
-      <HomeHero />
+      <StructuredData type="page" targetKey="home" />
+      {/* First frame: on desktop the hero and the featured showcase share one viewport. */}
+      <div className="flex flex-col lg:min-h-[100svh]">
+        {/* 1. Immersive Architectural Hero (single permanent render) */}
+        <HomeHero content={sections.hero.data} />
 
-      {/* 2. Trusted Technology Partners */}
-      <TrustStrip />
+        {/* 2. Featured SAP Products — overlaps the hero's lower edge; the platforms dock floats on that boundary */}
+        <FeaturedSolutions content={sections.featured.data} />
+      </div>
 
-      {/* 3. Featured SAP Solutions Ecosystem */}
-      <FeaturedSolutions />
-
-      {/* 4. Complete Interactive SAP Product Explorer */}
-      <HomeProductExplorer />
-
-      {/* 5. Reliable Managed Hosting & Infrastructure Showcase */}
-      <HostingServicesSection />
-
-      {/* 6. About Saraswati Technologies & Verified Capabilities */}
-      <AboutSection />
-
-      {/* 7. Verified Client Testimonials */}
-      <TestimonialsSection />
-
-      {/* 8. Conversion CTA Banner */}
-      <ContactCta />
+      {/* 3+. Product explorer, services, about, testimonials and CTA in their managed order. */}
+      {content.order
+        .filter((key) => key in flowing && sections[key].visible)
+        .map((key) => (
+          <Fragment key={key}>{flowing[key]()}</Fragment>
+        ))}
     </div>
   )
 }

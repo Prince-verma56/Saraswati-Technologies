@@ -3,463 +3,539 @@
 import * as React from "react"
 import Image from "next/image"
 import Link from "next/link"
-import { Container } from "@/components/layout/container"
+import {
+  ArrowUpRight,
+  Cloud,
+  DatabaseBackup,
+  MonitorSmartphone,
+  Play,
+  ShieldCheck,
+  type LucideIcon,
+} from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { ArrowUpRight, Play, ShieldCheck, Zap, Layers, Users, Server, KeyRound, LockKeyhole, Headphones } from "lucide-react"
 import { useReducedMotion } from "@/hooks/use-reduced-motion"
-import { gsap, useGSAP } from "@/lib/animation/gsap"
+import { gsap, ScrollTrigger, SplitText, useGSAP } from "@/lib/animation/gsap"
 import { announceHeroReady, getSiteIntroState, SITE_INTRO_REVEAL_EVENT } from "@/components/site/site-intro"
+import { HERO_DOCK_EVENT, HOME_FRAME_CLASS } from "@/components/home/home-frame"
 import { cn } from "@/lib/utils"
 
-const heroStates = [
-  {
-    image: "/images/PNGS/01-sap-server-infrastructure.png",
-    alt: "SAP server infrastructure",
-    headline: "Enterprise-Grade SAP Infrastructure",
-    accent: ["SAP"],
-    description: "Reliable infrastructure and optimized environments to power your enterprise SAP operations.",
-  },
-  {
-    image: "/images/PNGS/02-sap-cloud-infrastructure.png",
-    alt: "SAP cloud infrastructure",
-    headline: "SAP Hosting Without Boundaries",
-    accent: ["SAP"],
-    description: "Secure, scalable and high-performance managed SAP hosting for your business.",
-  },
-  {
-    image: "/images/PNGS/03-sap-global-infinity-platform.png",
-    alt: "Connected global enterprise platform",
-    headline: "Connected Business. Greater Possibilities.",
-    accent: ["Greater"],
-    description: "Enterprise technology and SAP solutions designed to support business growth and connectivity.",
-  },
-  {
-    image: "/images/PNGS/04-sap-digital-dashboard.png",
-    alt: "SAP digital operations dashboard",
-    headline: "Smarter SAP Operations",
-    accent: ["Smarter"],
-    description: "Streamlined SAP environments with expert management, operational visibility and ongoing support.",
-  },
+/** The single, permanent hero render (1752 × 897). It never changes after load. */
+const HERO_IMAGE_SRC = "/images/hero/HeroFinalImg.png"
+
+/** Explicit lines: the copy column is narrow, so breaks are designed, not left to chance. */
+const HEADLINE_LINES = [
+  { text: "Run Your", accent: false },
+  { text: "SAP Business", accent: false },
+  { text: "Smarter, Faster,", accent: true },
+  { text: "Anywhere.", accent: false },
 ] as const
 
-const serviceCards = [
-  { title: "Managed SAP Hosting", description: "High-performance managed SAP infrastructure.", href: "/services", icon: Server },
-  { title: "Remote Access", description: "Secure enterprise access from anywhere.", href: "/solutions", icon: KeyRound },
-  { title: "Enterprise Security", description: "Reliable protection for enterprise environments.", href: "/services", icon: LockKeyhole },
-  { title: "24/7 Expert Support", description: "Dedicated technical assistance around the clock.", href: "/contact", icon: Headphones },
-] as const
+interface ServiceCallout {
+  title: string
+  lines: readonly [string, string]
+  href: string
+  icon: LucideIcon
+  /**
+   * Anchor inside the artwork, in percent of the render. The art board always keeps
+   * the render's native aspect ratio, so these stay locked to the architecture:
+   * left of the glass tower, above the low wing, above the roof and beside its tip —
+   * never across the SAP mark (≈55–65 % x, 55–66 % y of the render).
+   */
+  placement: string
+  /** Entrance offset (px): each label settles in from its own side of the building. */
+  from: { x: number; y: number }
+}
 
-const metrics = [
-  { value: "99.9%", label: "Uptime SLA", icon: Zap },
-  { value: "50+", label: "SAP Solutions", icon: Layers },
-  { value: "1000+", label: "Happy Clients", icon: Users },
-] as const
+const SERVICE_CALLOUTS: readonly ServiceCallout[] = [
+  {
+    title: "Remote Access",
+    lines: ["Remote", "Access"],
+    href: "/solutions#remote-server-access",
+    icon: MonitorSmartphone,
+    // Beside the top-left corner of the glass tower (tower top ≈ 33 %, left edge ≈ 50 %).
+    placement: "left-[37%] top-[29%]",
+    from: { x: -20, y: -28 },
+  },
+  {
+    title: "Managed SAP Hosting",
+    lines: ["Managed", "SAP Hosting"],
+    href: "/solutions#cloud-hosting",
+    icon: Cloud,
+    // Above the roof, right of the tower top, under the light arc.
+    placement: "left-[72%] top-[23%]",
+    from: { x: 18, y: -32 },
+  },
+  {
+    title: "Enterprise Security",
+    lines: ["Enterprise", "Security"],
+    href: "/solutions#security-compliance",
+    icon: ShieldCheck,
+    // Left of the tower, above the low wing and its trees.
+    placement: "left-[31%] top-[45%]",
+    from: { x: -32, y: 12 },
+  },
+  {
+    title: "Backup & Recovery",
+    lines: ["Backup &", "Recovery"],
+    href: "/solutions#backup-dr",
+    icon: DatabaseBackup,
+    // Beyond the roof tip, above the right-hand tree.
+    placement: "left-[82%] top-[37%]",
+    from: { x: 30, y: 14 },
+  },
+]
 
-/** Seconds each hero state is held, including its transition. */
-const STATE_DURATION = 4.2
+const ICON_GRADIENT_ID = "hero-callout-icon-gradient"
 
-/**
- * Desktop orbit: compact chips float around the render's silhouette (outer
- * shoulders and base), never across the SAP mark in its centre.
- */
-const orbitPositions = [
-  "left-[0%] top-[9%]",
-  "right-[1%] top-[22%]",
-  "left-[3%] bottom-[16%]",
-  "right-[4%] bottom-[7%]",
-] as const
-
-function GlassServiceChip({
-  service,
-  index,
-  className,
-  compact = false,
-}: {
-  service: (typeof serviceCards)[number]
-  index: number
-  className?: string
-  compact?: boolean
-}) {
-  const Icon = service.icon
+/** One shared blue→cyan stroke gradient for the callout icons. */
+function CalloutIconGradient() {
   return (
-    // Outer element is owned by the state loop (highlight/float); the link is the hit area.
-    <div data-service-index={index} className={className}>
-      <Link
-        href={service.href}
-        title={service.description}
+    <svg aria-hidden="true" focusable="false" width="0" height="0" className="pointer-events-none absolute">
+      <defs>
+        {/* userSpaceOnUse: straight icon strokes have zero-width bounding boxes. */}
+        <linearGradient id={ICON_GRADIENT_ID} x1="3" y1="3" x2="21" y2="21" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stopColor="#1857f0" />
+          <stop offset="1" stopColor="#15ade3" />
+        </linearGradient>
+      </defs>
+    </svg>
+  )
+}
+
+function CalloutLabel({ callout, compact = false }: { callout: ServiceCallout; compact?: boolean }) {
+  const Icon = callout.icon
+  return (
+    <Link
+      href={callout.href}
+      aria-label={callout.title}
+      data-callout-card
+      className={cn(
+        "hero-callout group/callout pointer-events-auto flex items-center rounded-2xl outline-none",
+        "focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-white",
+        compact ? "gap-2.5 px-3 py-2.5" : "gap-2.5 py-2.5 pl-3 pr-4 xl:gap-3 xl:py-3 xl:pl-3.5 xl:pr-5 2xl:pl-4 2xl:pr-6"
+      )}
+    >
+      <Icon
+        aria-hidden="true"
+        color={`url(#${ICON_GRADIENT_ID})`}
+        strokeWidth={1.75}
+        className={cn("hero-callout-icon shrink-0", compact ? "size-[22px]" : "size-6 xl:size-7 2xl:size-8")}
+      />
+      <span
+        aria-hidden="true"
         className={cn(
-          "hero-glass group/chip pointer-events-auto flex items-center rounded-full outline-none transition-transform duration-300 hover:-translate-y-0.5",
-          "focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2",
-          compact ? "gap-2 py-1.5 pl-1.5 pr-3" : "gap-2.5 py-2 pl-2 pr-4"
+          "font-semibold leading-[1.22] tracking-[-0.01em] text-ink",
+          compact ? "text-[12.5px]" : "text-[12px] xl:text-[13.5px] 2xl:text-[14.5px]"
         )}
       >
-        <span
-          className={cn(
-            "flex shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary to-brand-violet text-white shadow-[0_6px_14px_-6px_rgba(23,107,255,0.8)]",
-            compact ? "size-7" : "size-8"
-          )}
-        >
-          <Icon className="size-3.5" strokeWidth={2.2} />
-        </span>
-        <span className={cn("whitespace-nowrap font-bold tracking-[-0.01em] text-ink", compact ? "text-[12px]" : "text-[13px]")}>
-          {service.title}
-        </span>
-        {!compact && (
-          <ArrowUpRight className="size-3.5 shrink-0 text-ink/35 transition-[color,transform] duration-300 group-hover/chip:-translate-y-0.5 group-hover/chip:translate-x-0.5 group-hover/chip:text-primary" />
-        )}
-      </Link>
-    </div>
+        {callout.lines[0]}
+        <br />
+        {callout.lines[1]}
+      </span>
+    </Link>
   )
 }
 
-function HeadlineWords({ text, accent }: { text: string; accent: readonly string[] }) {
-  return (
-    <>
-      {text.split(" ").map((word, index) => (
-        <span className="hero-word-mask" key={`${word}-${index}`}>
-          <span className={cn("hero-word", accent.some((term) => word.startsWith(term)) && "text-primary")}>{word}</span>
-        </span>
-      ))}
-    </>
-  )
+/**
+ * Homepage hero: one architectural render as a permanent, full-width backdrop.
+ *
+ * Composition: on lg+ the art board is anchored bottom-right and feathered into a
+ * matching sky on its left/top edges, which moves the building right of centre
+ * and leaves the left third for the copy. Below lg the copy stacks first and the
+ * render follows, enlarged and centred on the building. Service labels float
+ * around the architecture (md+) or form a 2×2 group over the water (mobile).
+ *
+ * Motion (only under the first-load curtain, never with reduced motion): soft
+ * radial mask bloom from the building + scale settle, badge wipe, headline
+ * lines, gradient sheen, paragraph, CTAs, the four labels, and — as the closing
+ * chapter — the featured showcase below: curved panel, platforms dock (cued via
+ * HERO_DOCK_EVENT), eyebrow, heading lines, description, cards. When the showcase
+ * starts below the fold (mobile/tablet) that chapter plays on scroll instead.
+ * Afterwards the labels float very gently while the hero is on screen. Server HTML
+ * is the complete final state, so a failed or skipped animation still shows all.
+ */
+/** Managed hero copy (Page Content › Home › Hero). Omitted fields use the built-in copy. */
+export interface HomeHeroContent {
+  badge: string
+  headline: readonly { text: string; accent: boolean }[]
+  description: string
+  primaryCtaLabel: string
+  primaryCtaHref: string
+  secondaryCtaLabel: string
+  secondaryCtaHref: string
 }
 
-export function HomeHero() {
+export function HomeHero({ content }: { content?: HomeHeroContent } = {}) {
+  const headlineLines = content?.headline?.length ? content.headline : HEADLINE_LINES
   const containerRef = React.useRef<HTMLElement>(null)
   const prefersReducedMotion = useReducedMotion()
-
-  // Warm the decode cache for the rotating renders before their first transition.
-  React.useEffect(() => {
-    heroStates.slice(1).forEach(({ image }) => {
-      const preload = new window.Image()
-      preload.src = image
-    })
-  }, [])
 
   useGSAP(
     () => {
       const section = containerRef.current
       if (!section) return
 
-      const visualGroups = heroStates.map((_, index) =>
-        gsap.utils.toArray<HTMLElement>(`[data-hero-visual="${index}"]`, section)
-      )
-      const copyStates = gsap.utils.toArray<HTMLElement>("[data-hero-copy]", section)
-      const serviceGroups = serviceCards.map((_, index) =>
-        gsap.utils.toArray<HTMLElement>(`[data-service-index="${index}"]`, section)
-      )
-      const glassGroups = serviceGroups.map((group) =>
-        group.map((shell) => shell.querySelector<HTMLElement>(".hero-glass")).filter((el): el is HTMLElement => el !== null)
-      )
-      const words = (state: number) => copyStates[state]?.querySelectorAll<HTMLElement>(".hero-word") ?? []
-      const description = (state: number) => copyStates[state]?.querySelector<HTMLElement>(".hero-description")
-
       if (prefersReducedMotion) {
-        gsap.set([...visualGroups.flat(), ...copyStates], { clearProps: "all" })
-        gsap.set(visualGroups.slice(1).flat(), { autoAlpha: 0 })
-        gsap.set(copyStates.slice(1), { autoAlpha: 0 })
         announceHeroReady()
         return
       }
 
-      // With the first-visit curtain up, the hero performs its entrance beneath it.
-      // Otherwise the painted first state stays as-is (no hide-then-show flash).
-      const introState = getSiteIntroState()
-      const introPending = introState !== "none"
-
-      gsap.set(visualGroups.slice(1).flat(), { autoAlpha: 0 })
-      gsap.set(copyStates.slice(1), { autoAlpha: 0 })
-      copyStates.slice(1).forEach((_, offset) => gsap.set(words(offset + 1), { yPercent: 115 }))
-      // Elements choreographed by the post-preloader entrance.
+      const q = <T extends Element = HTMLElement>(selector: string) => Array.from(section.querySelectorAll<T>(selector))
+      const reveal = section.querySelector<HTMLElement>("[data-hero-reveal]")
       const background = section.querySelector<HTMLElement>("[data-hero-bg]")
-      const halo = section.querySelector<HTMLElement>("[data-hero-halo]")
-      const badge = section.querySelector<HTMLElement>("[data-hero-badge]")
-      const ctas = gsap.utils.toArray<HTMLElement>("[data-hero-ctas] > *", section)
-      const metricsBar = section.querySelector<HTMLElement>("[data-hero-metrics]")
-      const counters = gsap.utils.toArray<HTMLElement>("[data-count]", section)
-      const header = Array.from(document.querySelectorAll<HTMLElement>("#site-header > div > div"))
-      const visibleChips = serviceGroups.flat().filter((chip) => chip.offsetParent !== null)
       const depth = section.querySelector<HTMLElement>("[data-hero-depth]")
+      const badge = section.querySelector<HTMLElement>("[data-hero-badge]")
+      const lines = q("[data-hero-line]")
+      const accentLine = section.querySelector<HTMLElement>("[data-hero-accent]")
+      const paragraph = section.querySelector<HTMLElement>("[data-hero-paragraph]")
+      const ctas = q("[data-hero-cta]")
+      const calloutShells = q("[data-callout]")
+      const calloutFloats = q("[data-callout-float]")
+      const callouts = q("[data-callout] [data-callout-card]")
+      const chips = q("[data-hero-chip]")
+      const header = Array.from(document.querySelectorAll<HTMLElement>("#site-header > div > div"))
 
-      if (introPending) {
-        gsap.set(background, { scale: 1.12 })
-        gsap.set(halo, { autoAlpha: 0, scale: 0.55 })
-        gsap.set(words(0), { yPercent: 115, rotateX: -55, transformPerspective: 700, transformOrigin: "50% 100%" })
-        gsap.set(description(0) ?? [], { autoAlpha: 0, y: 18, filter: "blur(6px)" })
-        gsap.set(badge, { clipPath: "inset(0% 100% 0% 0% round 999px)" })
-        gsap.set(ctas, { autoAlpha: 0, y: 26, scale: 0.92 })
-        gsap.set(metricsBar, { clipPath: "inset(0% 100% 0% 0% round 16px)" })
-        gsap.set(serviceGroups.flat(), { autoAlpha: 0, scale: 0.35 })
-        gsap.set(visualGroups[0], { autoAlpha: 0, y: 90, scale: 0.84, rotateY: -18, rotateX: 10, transformPerspective: 1200 })
-        gsap.set(header, { autoAlpha: 0, y: -18 })
+      // Featured showcase (sibling section) — the closing chapter of the entrance.
+      const showcase = document.querySelector<HTMLElement>("[data-showcase]")
+      const inShowcase = (selector: string) => (showcase ? Array.from(showcase.querySelectorAll<HTMLElement>(selector)) : [])
+      const showcaseCurve = inShowcase("[data-showcase-curve]")
+      const showcaseHeading = showcase?.querySelector<HTMLElement>("[data-showcase-heading]") ?? null
+      const showcaseText = inShowcase("[data-showcase-text]")
+      const showcaseCards = inShowcase("[data-showcase-card]")
+      let headingSplit: ReturnType<typeof SplitText.create> | undefined
+      let showcaseTrigger: ScrollTrigger | undefined
+
+      const prepareShowcase = () => {
+        if (!showcase) return false
+        headingSplit = showcaseHeading
+          ? SplitText.create(showcaseHeading, { type: "lines", mask: "lines", aria: "auto" })
+          : undefined
+        // The panel itself stays visible (it covers the hero's lower edge, so no empty
+        // band ever shows); it only settles up a little as its content arrives.
+        gsap.set(showcaseCurve, { y: 36 })
+        gsap.set(showcaseText, { autoAlpha: 0, y: 16 })
+        gsap.set(headingSplit?.lines ?? [], { yPercent: 115 })
+        gsap.set(showcaseCards, { autoAlpha: 0, y: 44, scale: 0.96, transformOrigin: "50% 100%" })
+        return true
       }
 
-      // One-shot cinematic entrance, separate from the loop so it never replays.
-      const intro = gsap.timeline({ paused: true, defaults: { ease: "expo.out" } })
-      if (introPending) {
-        // Chips burst out of the render's centre into their orbit positions.
-        const centre = depth && depth.offsetParent !== null ? depth.getBoundingClientRect() : null
-        visibleChips.forEach((chip) => {
-          if (!centre) return
-          const box = chip.getBoundingClientRect()
-          gsap.set(chip, {
-            x: centre.left + centre.width / 2 - (box.left + box.width / 2),
-            y: centre.top + centre.height / 2 - (box.top + box.height / 2),
+      /** Panel settles → dock cue → eyebrow → heading lines → description → cards. */
+      const buildShowcaseChapter = () => {
+        const chapter = gsap.timeline({ defaults: { ease: "expo.out" } })
+        chapter
+          .to(showcaseCurve, { y: 0, duration: 0.75, clearProps: "transform" }, 0)
+          .call(() => { window.dispatchEvent(new Event(HERO_DOCK_EVENT)) }, [], 0.2)
+          .to(showcaseText, { autoAlpha: 1, y: 0, duration: 0.8, stagger: 0.18, ease: "power3.out", clearProps: "transform,opacity,visibility" }, 0.26)
+          .to(headingSplit?.lines ?? [], {
+            yPercent: 0,
+            duration: 0.95,
+            stagger: 0.08,
+            onComplete: () => {
+              headingSplit?.revert()
+              headingSplit = undefined
+            },
+          }, 0.3)
+          .to(showcaseCards, { autoAlpha: 1, y: 0, scale: 1, duration: 1, stagger: 0.08, clearProps: "transform,opacity,visibility" }, 0.38)
+        return chapter
+      }
+
+      // Only visible elements take part (labels are md+, chips are mobile).
+      const visible = (elements: HTMLElement[]) => elements.filter((element) => element.offsetParent !== null)
+
+      const introState = getSiteIntroState()
+      const playEntrance = introState !== "none"
+      let entrance: gsap.core.Timeline | undefined
+      let floats: gsap.core.Tween[] = []
+
+      const startFloats = () => {
+        // Very restrained idle drift (±4–5 px, 4–6 s) on md+ labels only.
+        floats = visible(calloutFloats).map((element, index) =>
+          gsap.to(element, {
+            y: index % 2 === 0 ? -5 : 4,
+            duration: 4.2 + index * 0.55,
+            ease: "sine.inOut",
+            yoyo: true,
+            repeat: -1,
           })
-        })
-
-        intro
-          .to(background, { scale: 1, duration: 2, ease: "power3.out" }, 0)
-          .to(halo, { autoAlpha: 1, scale: 1, duration: 1.4 }, 0.05)
-          .to(visualGroups[0], { autoAlpha: 1, y: 0, scale: 1, rotateY: 0, rotateX: 0, duration: 1.5 }, 0.1)
-          .to(header, { autoAlpha: 1, y: 0, duration: 0.8, stagger: 0.08, clearProps: "transform,opacity,visibility" }, 0.15)
-          .to(badge, { clipPath: "inset(0% 0% 0% 0% round 999px)", duration: 0.8, ease: "power4.inOut", clearProps: "clipPath" }, 0.2)
-          .to(words(0), { yPercent: 0, rotateX: 0, duration: 1.05, stagger: 0.07 }, 0.28)
-          .to(description(0) ?? [], { autoAlpha: 1, y: 0, filter: "blur(0px)", duration: 0.8, clearProps: "filter" }, 0.55)
-          .to(ctas, { autoAlpha: 1, y: 0, scale: 1, duration: 0.9, stagger: 0.09, ease: "back.out(1.7)", clearProps: "transform" }, 0.7)
-          .to(metricsBar, { clipPath: "inset(0% 0% 0% 0% round 16px)", duration: 1, ease: "power4.inOut", clearProps: "clipPath" }, 0.8)
-          .to(serviceGroups.flat(), { autoAlpha: 1, x: 0, y: 0, scale: 1, duration: 1.2, stagger: 0.09 }, 0.75)
-
-        // Metric values count up to their real figures, then the exact text is restored.
-        counters.forEach((counter, index) => {
-          const original = counter.dataset.count ?? counter.textContent ?? ""
-          const match = original.match(/^([\d.]+)(.*)$/)
-          if (!match) return
-          const target = Number(match[1])
-          const decimals = match[1].includes(".") ? 1 : 0
-          const value = { current: 0 }
-          counter.textContent = `0${match[2]}`
-          intro.to(value, {
-            current: target,
-            duration: 1.4,
-            ease: "power3.out",
-            onUpdate: () => { counter.textContent = `${value.current.toFixed(decimals)}${match[2]}` },
-            onComplete: () => { counter.textContent = original },
-          }, 1 + index * 0.08)
-        })
+        )
       }
 
-      // Seamless rotation: the outgoing headline lifts out of its masks while the
-      // incoming one rises in, so the copy column is never blank. Every fromTo uses
-      // immediateRender: false — otherwise building the loop would apply the start
-      // values of the "back to state 1" transition and hide the first state at load.
-      const loop = gsap.timeline({ paused: true, repeat: -1, defaults: { ease: "power3.out" } })
-      heroStates.forEach((_, index) => {
-        const next = (index + 1) % heroStates.length
-        const at = index * STATE_DURATION
-        const out = at + STATE_DURATION - 0.75
-
-        // The card matching the current state glows; it hands over as the copy changes.
-        loop.to(serviceGroups[index], { scale: 1.035, duration: 0.5 }, at)
-        loop.to(glassGroups[index], { "--glass-ring": 1, duration: 0.5 }, at)
-        loop.to(serviceGroups[index], { scale: 1, duration: 0.5 }, out + 0.2)
-        loop.to(glassGroups[index], { "--glass-ring": 0, duration: 0.5 }, out + 0.2)
-
-        loop.to(words(index), { yPercent: -112, duration: 0.55, stagger: 0.03, ease: "power3.in" }, out)
-        loop.to(description(index) ?? [], { autoAlpha: 0, y: -8, duration: 0.4, ease: "power2.in" }, out)
-        loop.set(copyStates[index], { autoAlpha: 0, attr: { "aria-hidden": "true" } }, out + 0.62)
-        loop.set(words(index), { yPercent: 115 }, out + 0.62)
-
-        loop.set(copyStates[next], { autoAlpha: 1, attr: { "aria-hidden": "false" } }, out + 0.3)
-        loop.fromTo(words(next), { yPercent: 115 }, { yPercent: 0, duration: 0.8, stagger: 0.05, ease: "expo.out", immediateRender: false }, out + 0.32)
-        loop.fromTo(description(next) ?? [], { autoAlpha: 0, y: 10 }, { autoAlpha: 1, y: 0, duration: 0.6, immediateRender: false }, out + 0.5)
-
-        loop.to(visualGroups[index], { autoAlpha: 0, scale: 0.94, y: -14, duration: 0.7, ease: "power2.inOut" }, out)
-        loop.fromTo(
-          visualGroups[next],
-          { autoAlpha: 0, scale: 1.06, y: 22 },
-          { autoAlpha: 1, scale: 1, y: 0, duration: 1, ease: "expo.out", immediateRender: false },
-          out + 0.28
+      const restore = () => {
+        entrance?.kill()
+        showcaseTrigger?.kill()
+        headingSplit?.revert()
+        headingSplit = undefined
+        gsap.set(
+          [reveal, background, badge, ...lines, accentLine, paragraph, ...ctas, ...callouts, ...chips, ...header, ...showcaseCurve, ...showcaseText, ...showcaseCards].filter(Boolean),
+          { clearProps: "all" }
         )
-      })
+        reveal?.removeAttribute("data-revealing")
+      }
+
+      try {
+        if (playEntrance) {
+          const visibleCallouts = visible(callouts)
+          const visibleChips = visible(chips)
+
+          // Start states — painted only beneath the preloader curtain, so no flash.
+          if (reveal) {
+            reveal.setAttribute("data-revealing", "")
+            gsap.set(reveal, { "--hero-reveal": "0%" })
+          }
+          gsap.set(background, { scale: 1.08, transformOrigin: "62% 60%" })
+          gsap.set(header, { autoAlpha: 0, y: -18 })
+          gsap.set(badge, { clipPath: "inset(0% 100% 0% 0% round 999px)" })
+          gsap.set(lines, { yPercent: 112 })
+          gsap.set(paragraph, { autoAlpha: 0, y: 18 })
+          gsap.set(ctas, { autoAlpha: 0, y: 20 })
+          visibleCallouts.forEach((card) => {
+            const index = callouts.indexOf(card)
+            const from = SERVICE_CALLOUTS[index]?.from ?? { x: 0, y: 20 }
+            gsap.set(card, { autoAlpha: 0, x: from.x, y: from.y, scale: 0.92 })
+          })
+          gsap.set(visibleChips, { autoAlpha: 0, y: 16 })
+
+          entrance = gsap.timeline({ paused: true, defaults: { ease: "expo.out" }, onComplete: startFloats })
+          entrance
+            // 1–2. The render blooms outward from the building and settles to its natural size.
+            .to(reveal, {
+              "--hero-reveal": "135%",
+              duration: 1.7,
+              ease: "power2.inOut",
+              onComplete: () => reveal?.removeAttribute("data-revealing"),
+            }, 0)
+            .to(background, { scale: 1, duration: 2.3, ease: "power3.out" }, 0)
+            .to(header, { autoAlpha: 1, y: 0, duration: 0.8, stagger: 0.08, clearProps: "transform,opacity,visibility" }, 0.1)
+            // 3. Partner badge wipes open.
+            .to(badge, { clipPath: "inset(0% 0% 0% 0% round 999px)", duration: 0.85, ease: "power4.inOut", clearProps: "clipPath" }, 0.2)
+            // 4. Headline rises line by line out of its masks.
+            .to(lines, { yPercent: 0, duration: 1.05, stagger: 0.09, clearProps: "transform" }, 0.3)
+            // 5. A single light sheen crosses the gradient phrase.
+            .to(accentLine, { "--hero-sheen": "220%", duration: 1.35, ease: "power2.inOut" }, 0.78)
+            // 6–7. Supporting paragraph, then the CTAs.
+            .to(paragraph, { autoAlpha: 1, y: 0, duration: 0.9, ease: "power3.out", clearProps: "transform" }, 0.62)
+            .to(ctas, { autoAlpha: 1, y: 0, duration: 0.85, stagger: 0.08, ease: "power3.out", clearProps: "transform" }, 0.76)
+            // 8. Service labels arrive from their own sides in a controlled stagger.
+            .to(visibleCallouts, { autoAlpha: 1, x: 0, y: 0, scale: 1, duration: 1.15, stagger: 0.12, clearProps: "transform" }, 0.95)
+            .to(visibleChips, { autoAlpha: 1, y: 0, duration: 0.8, stagger: 0.07, ease: "power3.out", clearProps: "transform" }, 0.95)
+        }
+
+        // 9. The featured showcase closes the sequence: in the same timeline when it is
+        // on screen at load, otherwise as a scroll-triggered chapter (mobile/tablet, or
+        // client navigations where it starts below the fold).
+        const showcaseOnScreen = showcase ? showcase.getBoundingClientRect().top < window.innerHeight : false
+        if (entrance && showcaseOnScreen) {
+          if (prepareShowcase()) entrance.add(buildShowcaseChapter(), 0.75)
+        } else if (!showcaseOnScreen && prepareShowcase() && showcase) {
+          showcaseTrigger = ScrollTrigger.create({
+            trigger: showcase,
+            start: "top 88%",
+            once: true,
+            onEnter: () => {
+              buildShowcaseChapter()
+            },
+          })
+        }
+      } catch {
+        restore()
+        entrance = undefined
+      }
 
       const start = () => {
-        intro.play(0)
-        loop.play(0)
+        if (entrance) entrance.play(0)
+        else startFloats()
       }
-      if (introState === "waiting") {
+      if (entrance && introState === "waiting") {
         window.addEventListener(SITE_INTRO_REVEAL_EVENT, start, { once: true })
       } else {
         start()
       }
-      // Start states are set: the curtain may now lift.
+      // Start states are in place: the curtain may now lift.
       announceHeroReady()
 
+      // Floats rest while the hero is off screen.
+      const visibility = ScrollTrigger.create({
+        trigger: section,
+        start: "top bottom",
+        end: "bottom top",
+        onToggle: (self) => floats.forEach((tween) => (self.isActive ? tween.resume() : tween.pause())),
+      })
+
+      // Subtle scroll depth on desktop: the render sinks slowly, labels lift slightly.
       const media = gsap.matchMedia()
-      media.add("(min-width: 1280px) and (pointer: fine)", () => {
-        const stage = section.querySelector<HTMLElement>("[data-hero-stage]")
-        const depth = section.querySelector<HTMLElement>("[data-hero-depth]")
-        if (!stage || !depth) return
-
-        // Scroll-away: the stage recedes as the hero leaves the viewport.
-        gsap.to(stage, {
-          yPercent: -8,
-          autoAlpha: 0.4,
-          ease: "none",
-          scrollTrigger: { trigger: section, start: "top top", end: "bottom top", scrub: 0.6 },
-        })
-
-        // Pointer depth: render and cards move on different planes.
-        const renderX = gsap.quickTo(depth, "x", { duration: 0.9, ease: "power3.out" })
-        const renderY = gsap.quickTo(depth, "y", { duration: 0.9, ease: "power3.out" })
-        const onMove = (event: PointerEvent) => {
-          const bounds = section.getBoundingClientRect()
-          const x = (event.clientX - bounds.left) / bounds.width - 0.5
-          const y = (event.clientY - bounds.top) / bounds.height - 0.5
-          renderX(x * 18)
-          renderY(y * 12)
-        }
-        const onLeave = () => {
-          renderX(0)
-          renderY(0)
-        }
-        section.addEventListener("pointermove", onMove)
-        section.addEventListener("pointerleave", onLeave)
-        return () => {
-          section.removeEventListener("pointermove", onMove)
-          section.removeEventListener("pointerleave", onLeave)
-        }
+      media.add("(min-width: 1024px)", () => {
+        const trigger = { trigger: section, start: "top top", end: "bottom top", scrub: 0.6 }
+        if (depth) gsap.to(depth, { y: 64, ease: "none", scrollTrigger: trigger })
+        gsap.to(visible(calloutShells), { y: -26, ease: "none", scrollTrigger: { ...trigger } })
       })
 
       return () => {
         window.removeEventListener(SITE_INTRO_REVEAL_EVENT, start)
+        showcaseTrigger?.kill()
+        headingSplit?.revert()
+        visibility.kill()
         media.revert()
-        intro.kill()
-        loop.kill()
+        entrance?.kill()
+        floats.forEach((tween) => tween.kill())
+        reveal?.removeAttribute("data-revealing")
       }
     },
-    { scope: containerRef, dependencies: [prefersReducedMotion] }
+    // revertOnUpdate: when reduced motion is detected after hydration, undo the first
+    // pass (floats, parallax, any start states) instead of leaving it running.
+    { scope: containerRef, dependencies: [prefersReducedMotion], revertOnUpdate: true }
   )
 
   return (
     <section
       id="hero-frame"
       ref={containerRef}
-      className="relative isolate flex min-h-[100svh] w-full flex-col overflow-hidden pb-10 pt-[7.5rem] sm:pt-[8.5rem] xl:justify-center xl:pb-12"
       aria-labelledby="hero-heading"
+      className={cn(
+        "hero-sky relative isolate flex w-full flex-col overflow-hidden",
+        // Bottom padding leaves room for the platforms dock that floats on the boundary.
+        // Mobile starts with the visual (its feathered sky sits under the header).
+        "pb-[calc(var(--featured-overlap)+3.25rem)] pt-[5.25rem] sm:pt-[6.25rem] md:pt-[8.25rem]",
+        // Desktop: fills whatever the first frame leaves after the featured showcase.
+        "lg:flex-[1_0_auto] lg:justify-center lg:pb-[calc(var(--featured-overlap)+2.75rem)] lg:pt-[7.5rem] xl:pb-[calc(var(--featured-overlap)+1rem)]"
+      )}
     >
-      <div data-hero-bg className="absolute inset-0 -z-20" aria-hidden="true">
-        <Image
-          src="/images/hero/HeroSectionImg.png"
-          alt=""
-          fill
-          loading="eager"
-          fetchPriority="high"
-          sizes="100vw"
-          className="object-cover object-[62%_center] md:object-[68%_center]"
-        />
-      </div>
-      {/* Legibility wash for the copy column; light enough to keep the scene visible. */}
-      <div className="pointer-events-none absolute inset-0 -z-10 bg-gradient-to-r from-white/75 via-white/30 to-transparent xl:from-white/60 xl:via-white/10" aria-hidden="true" />
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 -z-10 h-40 bg-gradient-to-b from-transparent to-background" aria-hidden="true" />
+      <CalloutIconGradient />
 
-      <Container fluid className="mx-auto w-full max-w-[1680px] px-5 sm:px-8 md:px-10 lg:px-14 xl:px-16 2xl:px-20">
-        <div className="grid w-full items-center gap-10 xl:grid-cols-12 xl:gap-6">
-          {/* ── Copy column ─────────────────────────────────────────────── */}
-          <div className="min-w-0 xl:col-span-6 2xl:col-span-5">
-            <div data-hero-intro data-hero-badge className="inline-flex items-center gap-2 rounded-full border border-white/80 bg-white/60 px-3.5 py-1.5 shadow-[0_8px_24px_-14px_rgba(16,43,117,0.4)] backdrop-blur-xl">
-              <ShieldCheck className="size-4 text-primary" />
-              <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-primary">SAP Silver Partner</span>
-            </div>
+      {/* Soft top haze keeps the transparent header legible over the sky. */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 z-[1] h-36 bg-gradient-to-b from-[#f4f7ff]/85 to-transparent" />
 
-            <div className="relative mt-6 grid grid-cols-1" aria-live="polite" aria-atomic="true">
-              {heroStates.map((state, index) => (
-                <div
-                  key={state.headline}
-                  data-hero-copy
-                  // Bottom-aligned: the description always sits directly above the CTAs.
-                  className="col-start-1 row-start-1 min-w-0 self-end"
-                  aria-hidden={index !== 0}
-                >
-                  <h1
-                    id={index === 0 ? "hero-heading" : undefined}
-                    className="hero-heading-shadow max-w-[21ch] text-balance text-[clamp(2.3rem,1.25rem+2.85vw,3.95rem)] font-extrabold leading-[1.04] tracking-[-0.045em] text-ink"
+      {/* ── Copy ──────────────────────────────────────────────────────────── */}
+      <div className={cn(HOME_FRAME_CLASS, "pointer-events-none relative z-10 order-3 mt-6 md:order-none md:mt-0")}>
+        <div className="pointer-events-auto w-full lg:w-fit">
+          <div
+            data-hero-badge
+            className="inline-flex items-center gap-2 rounded-full border border-white/90 bg-white/75 py-1.5 pl-2.5 pr-3.5 shadow-[0_8px_24px_-14px_rgba(16,43,117,0.4)] backdrop-blur-xl"
+          >
+            <ShieldCheck className="size-4 text-primary" aria-hidden="true" />
+            <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-primary">{content?.badge ?? "SAP Silver Partner"}</span>
+          </div>
+
+          <h1
+            id="hero-heading"
+            className={cn(
+              "hero-heading-shadow mt-5 font-extrabold leading-[1.03] tracking-[-0.045em] text-ink lg:mt-[clamp(0.625rem,1.6svh,1.5rem)]",
+              // Desktop sizing follows width *and* height so the first frame always fits.
+              "text-[clamp(2.125rem,1.2rem+3.6vw,3.5rem)] lg:text-[clamp(2.125rem,min(3.6vw,5.5svh),4.25rem)]"
+            )}
+          >
+            {headlineLines.map((line, index) => (
+              <React.Fragment key={`${index}-${line.text}`}>
+                {index > 0 && " "}
+                <span className="hero-line-mask">
+                  <span
+                    data-hero-line
+                    data-hero-accent={line.accent ? "" : undefined}
+                    className={cn("hero-line", line.accent && "hero-gradient-text")}
                   >
-                    <HeadlineWords text={state.headline} accent={state.accent} />
-                  </h1>
-                  <p className="hero-description hero-copy-shadow mt-5 max-w-[34rem] text-[clamp(1rem,0.94rem+0.3vw,1.175rem)] leading-relaxed text-body">
-                    {state.description}
-                  </p>
-                </div>
-              ))}
-            </div>
+                    {line.text}
+                  </span>
+                </span>
+              </React.Fragment>
+            ))}
+          </h1>
 
-            <div data-hero-intro data-hero-ctas className="mt-8 flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:items-center">
+          <p
+            data-hero-paragraph
+            className={cn(
+              "hero-copy-shadow mt-4 max-w-[34rem] text-[15px] leading-[1.6] text-body sm:mt-5 sm:text-[clamp(1rem,0.94rem+0.25vw,1.15rem)]",
+              "lg:mt-[clamp(0.625rem,1.4svh,1.25rem)] lg:max-w-[20rem] lg:text-[clamp(0.95rem,min(0.85rem+0.3vw,2.25svh),1.125rem)] xl:max-w-[24rem] 2xl:max-w-[26rem]"
+            )}
+          >
+            {content?.description ?? "Enterprise-grade SAP hosting, managed services and remote access — built for performance, security and scale."}
+          </p>
+
+          <div className="mt-6 grid w-full grid-cols-2 gap-2 sm:mt-7 sm:flex sm:w-auto sm:flex-row sm:items-center sm:gap-3 lg:mt-[clamp(0.875rem,2.1svh,2rem)]">
+            <div data-hero-cta className="w-full sm:w-auto">
               <Button
                 size="lg"
-                className="group/cta h-12 w-full gap-2 rounded-full bg-gradient-to-br from-primary to-[#1456dc] px-7 font-bold text-white shadow-[0_14px_30px_-12px_rgba(23,107,255,0.7)] transition-[transform,box-shadow] duration-300 hover:-translate-y-0.5 hover:shadow-[0_18px_36px_-12px_rgba(23,107,255,0.8)] sm:w-auto"
-                render={<Link href="/solutions" />}
+                className="hero-cta-primary group/cta h-12 w-full gap-2 rounded-full px-3 text-[13.5px] font-bold text-white sm:h-[3.25rem] sm:w-auto sm:gap-2.5 sm:px-7 sm:text-[15px] lg:h-12 2xl:h-[3.25rem]"
+                render={<Link href={content?.primaryCtaHref ?? "/solutions"} />}
               >
-                <span>Explore Solutions</span>
+                <span>{content?.primaryCtaLabel ?? "Explore Solutions"}</span>
                 <ArrowUpRight className="size-4 transition-transform duration-300 group-hover/cta:-translate-y-0.5 group-hover/cta:translate-x-0.5" />
               </Button>
+            </div>
+            <div data-hero-cta className="w-full sm:w-auto">
               <Button
                 variant="outline"
                 size="lg"
-                className="h-12 w-full gap-2.5 rounded-full border border-white/80 bg-white/55 px-6 font-semibold text-ink shadow-[0_10px_26px_-16px_rgba(16,43,117,0.45)] backdrop-blur-xl transition-[transform,background-color] duration-300 hover:-translate-y-0.5 hover:bg-white/85 hover:text-deep-blue sm:w-auto"
-                render={<Link href="/about" />}
+                className="hero-cta-secondary group/watch h-12 w-full gap-2 rounded-full border border-white/90 bg-white/75 pl-1.5 pr-3 text-[13.5px] font-semibold text-ink backdrop-blur-xl hover:bg-white hover:text-deep-blue sm:h-[3.25rem] sm:w-auto sm:gap-3 sm:pl-2 sm:pr-6 sm:text-[15px] lg:h-12 2xl:h-[3.25rem]"
+                render={<Link href={content?.secondaryCtaHref ?? "/about"} />}
               >
-                <span className="flex size-7 items-center justify-center rounded-full bg-primary text-white"><Play className="ml-0.5 size-3 fill-current" /></span>
-                <span>Watch Overview</span>
+                <span className="hero-play flex size-8 shrink-0 items-center justify-center rounded-full text-white sm:size-9">
+                  <Play className="ml-0.5 size-3.5 fill-current" />
+                </span>
+                <span>{content?.secondaryCtaLabel ?? "Watch Overview"}</span>
               </Button>
-            </div>
-
-            {/* Metrics docked under the CTAs as one glass bar. */}
-            <dl data-hero-intro data-hero-metrics className="hero-glass mt-8 grid w-full max-w-[34rem] grid-cols-3 divide-x divide-ink/[0.07] rounded-2xl p-1.5">
-              {metrics.map(({ value, label, icon: Icon }) => (
-                <div key={label} className="flex min-w-0 flex-col gap-1 px-3 py-2.5 sm:flex-row sm:items-center sm:gap-3 sm:px-4">
-                  <Icon className="hidden size-4 shrink-0 text-primary sm:block" />
-                  <div className="min-w-0">
-                    <dt className="sr-only">{label}</dt>
-                    <dd data-count={value} className="text-lg font-extrabold leading-none tracking-tight text-ink tabular-nums sm:text-xl">{value}</dd>
-                    <dd className="mt-1 truncate text-[11px] font-medium text-muted-foreground sm:text-xs">{label}</dd>
-                  </div>
-                </div>
-              ))}
-            </dl>
-          </div>
-
-          {/* ── Visual stage ────────────────────────────────────────────── */}
-          <div data-hero-stage className="relative min-w-0 xl:col-span-6 2xl:col-span-7">
-            {/* Desktop: render centred in its stage, cards orbiting its corners. */}
-            <div className="relative hidden h-[min(66vh,640px)] min-h-[520px] xl:block">
-              {/* Render sits left of centre so it lands inside the background's arch glow. */}
-              <div data-hero-depth className="absolute inset-[7%_17%_7%_3%] [perspective:1200px]" aria-hidden="true">
-                <div data-hero-halo className="absolute inset-[12%] rounded-full bg-[radial-gradient(closest-side,rgba(23,107,255,0.22),rgba(115,86,245,0.08)_55%,transparent)] blur-2xl" />
-                {heroStates.map((state, index) => (
-                  <div key={state.image} data-hero-visual={index} className="absolute inset-0 transform-gpu">
-                    <Image src={state.image} alt="" fill loading={index === 0 ? "eager" : "lazy"} fetchPriority={index === 0 ? "high" : "auto"} sizes="(max-width: 1536px) 40vw, 600px" className="object-contain drop-shadow-[0_40px_50px_rgba(16,43,117,0.28)]" />
-                  </div>
-                ))}
-              </div>
-              {serviceCards.map((service, index) => (
-                <GlassServiceChip
-                  key={service.title}
-                  service={service}
-                  index={index}
-                  className={cn("absolute z-20", orbitPositions[index])}
-                />
-              ))}
-            </div>
-
-            {/* Mobile / tablet: render, then a compact 2×2 glass grid tucked under it. */}
-            <div className="xl:hidden">
-              <div className="relative mx-auto aspect-[4/3] w-full max-w-[560px]" aria-hidden="true">
-                {heroStates.map((state, index) => (
-                  <div key={state.image} data-hero-visual={index} className="absolute inset-0 transform-gpu">
-                    <Image src={state.image} alt="" fill loading={index === 0 ? "eager" : "lazy"} fetchPriority={index === 0 ? "high" : "auto"} sizes="(max-width: 768px) 100vw, 560px" className="object-contain drop-shadow-[0_28px_36px_rgba(16,43,117,0.25)]" />
-                  </div>
-                ))}
-              </div>
-              <div className="relative z-10 mx-auto -mt-4 flex max-w-[560px] flex-wrap justify-center gap-2">
-                {serviceCards.map((service, index) => (
-                  <GlassServiceChip key={service.title} service={service} index={index} compact />
-                ))}
-              </div>
             </div>
           </div>
         </div>
-      </Container>
+      </div>
+
+      {/* ── Architectural render + floating service labels ─────────────── */}
+      <div
+        data-hero-art
+        className={cn(
+          "pointer-events-none relative z-0 order-1 aspect-[1752/640] shrink-0 md:order-none md:aspect-[1752/897]",
+          // Mobile: first in the flow, enlarged, centred on the building (≈63 % of the
+          // render) and cropped to a wider strip so the copy and products follow sooner.
+          "-left-[63%] mt-0 w-[180%]",
+          // Tablet portrait: less zoom, labels float around the architecture.
+          "md:-left-[25%] md:-mt-10 md:w-[125%]",
+          // Desktop: backdrop anchored right. Its bottom edge sits just above the featured
+          // curve and the box is shifted down by the water band (23 %), so the building's
+          // base rests on the curve. Width is capped by viewport height so the upper
+          // labels always clear the header on short screens.
+          "lg:absolute lg:bottom-[calc(var(--featured-overlap)+2.25rem)] lg:left-auto lg:right-0 lg:mt-0 lg:translate-y-[23%]",
+          "lg:w-[min(86%,calc((100svh-25rem)*3.55))] xl:w-[min(90%,calc(50%+840px),calc((100svh-25rem)*3.55))]"
+        )}
+      >
+        {/* GSAP owns this layer's transform (scroll depth); the board's CSS offset stays intact. */}
+        <div data-hero-depth className="absolute inset-0">
+          <div data-hero-reveal className="hero-reveal absolute inset-0">
+            <div data-hero-bg className="hero-art-feather absolute inset-0">
+              <Image
+                src={HERO_IMAGE_SRC}
+                alt="Glass architectural building carrying the SAP logo, set on a reflective lake"
+                fill
+                loading="eager"
+                fetchPriority="high"
+                sizes="(min-width: 1280px) 90vw, (min-width: 1024px) 86vw, (min-width: 768px) 125vw, 180vw"
+                className="object-cover object-[50%_54%] md:object-center"
+              />
+              {/* Readability wash under the copy column only (desktop). */}
+              <div aria-hidden="true" className="hero-art-wash absolute inset-0 hidden lg:block" />
+            </div>
+          </div>
+
+          <ul aria-label="Core services" className="absolute inset-0 hidden md:block">
+            {SERVICE_CALLOUTS.map((callout) => (
+              <li key={callout.title} data-callout className={cn("absolute z-10", callout.placement)}>
+                <div data-callout-float>
+                  <CalloutLabel callout={callout} />
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+
+      {/* Mobile: one swipeable row of service chips resting on the water line. */}
+      <ul
+        aria-label="Core services"
+        className="relative z-10 order-2 -mt-7 flex snap-x snap-mandatory scroll-px-5 gap-2 overflow-x-auto px-5 pb-1 pt-1 [scrollbar-width:none] sm:scroll-px-8 sm:px-8 md:hidden [&::-webkit-scrollbar]:hidden"
+      >
+        {SERVICE_CALLOUTS.map((callout) => (
+          <li key={callout.title} data-hero-chip className="shrink-0 snap-start">
+            <CalloutLabel callout={callout} compact />
+          </li>
+        ))}
+      </ul>
     </section>
   )
 }

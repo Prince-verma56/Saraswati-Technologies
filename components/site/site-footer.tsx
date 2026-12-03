@@ -11,9 +11,11 @@ import {
   Mail,
   ArrowUp,
   ExternalLink,
+  Globe,
 } from "lucide-react"
 import { useReducedMotion } from "@/hooks/use-reduced-motion"
-import { COMPANY_CONTACT_DETAILS } from "@/content/footer"
+import { useSiteSettings } from "@/components/site/site-settings-provider"
+import { phoneHref, phoneList, whatsappLink, type SiteSettings } from "@/lib/content/contact-links"
 
 // ── Authentic Brand Vector SVGs ─────────────────────────────────────────────
 
@@ -91,32 +93,17 @@ const SERVICES_LINKS = [
   { title: "HANA DB Administration", href: "/services#hana-administration" },
 ]
 
-// ── Verified Social Channels ────────────────────────────────────────────────
+// ── Social channels (managed in Company Settings) ───────────────────────────
 
-const SOCIAL_CHANNELS = [
-  {
-    name: "LinkedIn",
-    href: "https://www.linkedin.com/company/saraswati-technologies",
-    Icon: LinkedInIcon,
-    ariaLabel: "Follow Saraswati Technologies on LinkedIn",
-  },
-  {
-    name: "YouTube",
-    href: "https://www.youtube.com/@saraswatitechnologies",
-    Icon: YouTubeIcon,
-    ariaLabel: "Watch Saraswati Technologies on YouTube",
-  },
-  {
-    name: "X (Twitter)",
-    href: "https://x.com/saraswatitech",
-    Icon: XTwitterIcon,
-    ariaLabel: "Follow Saraswati Technologies on X",
-  },
-]
+const SOCIAL_PLATFORMS: Record<SiteSettings["socialLinks"][number]["platform"], { name: string; Icon: (props: { className?: string }) => React.ReactNode }> = {
+  linkedin: { name: "LinkedIn", Icon: LinkedInIcon },
+  youtube: { name: "YouTube", Icon: YouTubeIcon },
+  x: { name: "X", Icon: XTwitterIcon },
+  facebook: { name: "Facebook", Icon: Globe },
+  instagram: { name: "Instagram", Icon: Globe },
+}
 
-// Primary verified engineering mobile line for WhatsApp deep-linking
-const WHATSAPP_DEEP_LINK =
-  "https://wa.me/917014621884?text=Hello%20Saraswati%20Technologies%2C%20I%20would%20like%20to%20inquire%20about%20SAP%20Hosting%20Services."
+const WHATSAPP_MESSAGE = "Hello Saraswati Technologies, I would like to inquire about SAP Hosting Services."
 
 /**
  * Premium Signature Footer for Saraswati Technologies.
@@ -130,6 +117,9 @@ const WHATSAPP_DEEP_LINK =
  */
 export function SiteFooter() {
   const prefersReducedMotion = useReducedMotion()
+  const settings = useSiteSettings()
+  const whatsappHref = whatsappLink(settings, WHATSAPP_MESSAGE)
+  const phones = phoneList(settings)
 
   const handleScrollToTop = () => {
     if (typeof window !== "undefined") {
@@ -191,17 +181,16 @@ export function SiteFooter() {
                 <SiteBrand />
 
                 {/* Short Description */}
-                <p className="text-xs text-body leading-relaxed max-w-sm">
-                  Enterprise-grade SAP hosting, remote server access, implementation, upgrades,
-                  and 24x7 managed technical Basis support services since {COMPANY_CONTACT_DETAILS.foundedYear}.
-                </p>
+                {settings.shortDescription && (
+                  <p className="text-xs text-body leading-relaxed max-w-sm">{settings.shortDescription}</p>
+                )}
 
                 {/* Verified Contact Details (High Contrast & Clear) */}
                 <div className="space-y-2 pt-1 text-xs">
                   {/* Physical Address */}
                   <div className="flex items-start gap-2.5 text-body">
                     <MapPin className="size-3.5 text-primary shrink-0 mt-0.5" />
-                    <span className="leading-snug text-muted-foreground">{COMPANY_CONTACT_DETAILS.address}</span>
+                    <span className="leading-snug text-muted-foreground">{settings.address}</span>
                   </div>
 
                   {/* Operations Timings */}
@@ -209,7 +198,7 @@ export function SiteFooter() {
                     <Clock className="size-3.5 text-primary shrink-0" />
                     <span className="inline-flex items-center gap-1.5 font-medium text-ink">
                       <span className="size-1.5 rounded-full bg-emerald-500 inline-block" />
-                      {COMPANY_CONTACT_DETAILS.timings}
+                      {settings.businessHours}
                     </span>
                   </div>
 
@@ -217,15 +206,15 @@ export function SiteFooter() {
                   <div className="flex items-center gap-2.5 text-body">
                     <Phone className="size-3.5 text-primary shrink-0" />
                     <div className="flex flex-wrap items-center gap-x-2 font-medium text-ink">
-                      {COMPANY_CONTACT_DETAILS.phones.map((phone, idx) => (
+                      {phones.map((phone, idx) => (
                         <React.Fragment key={phone}>
                           <LineLink
-                            href={`tel:${phone.replace(/[^+\d]/g, "")}`}
+                            href={phoneHref(phone)}
                             className="transition-colors hover:text-deep-blue"
                           >
                             {phone}
                           </LineLink>
-                          {idx === 0 && <span className="text-border">·</span>}
+                          {idx < phones.length - 1 && <span className="text-border">·</span>}
                         </React.Fragment>
                       ))}
                     </div>
@@ -235,10 +224,10 @@ export function SiteFooter() {
                   <div className="flex items-center gap-2.5">
                     <Mail className="size-3.5 text-primary shrink-0" />
                     <LineLink
-                      href={`mailto:${COMPANY_CONTACT_DETAILS.email}`}
+                      href={`mailto:${settings.supportEmail}`}
                       className="font-medium text-primary"
                     >
-                      {COMPANY_CONTACT_DETAILS.email}
+                      {settings.supportEmail}
                     </LineLink>
                   </div>
                 </div>
@@ -312,9 +301,10 @@ export function SiteFooter() {
                 </p>
 
                 {/* Prominent WhatsApp CTA Pill Button */}
-                <div>
+                {whatsappHref && (
+                  <div>
                   <a
-                    href={WHATSAPP_DEEP_LINK}
+                    href={whatsappHref}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="group inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-white border border-border/90 text-ink hover:text-deep-blue hover:border-primary/50 hover:bg-surface-soft shadow-xs text-xs font-semibold transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] outline-none focus-visible:ring-2 focus-visible:ring-primary"
@@ -324,22 +314,26 @@ export function SiteFooter() {
                     <span>Chat with Our Team</span>
                   </a>
                 </div>
+                )}
 
                 {/* Social Brand Icons */}
                 <div className="pt-0.5">
                   <div className="flex items-center gap-2">
-                    {SOCIAL_CHANNELS.map(({ name, href, Icon, ariaLabel }) => (
+                    {settings.socialLinks.map(({ platform, url }) => {
+                      const { name, Icon } = SOCIAL_PLATFORMS[platform]
+                      return (
                       <a
-                        key={name}
-                        href={href}
+                        key={url}
+                        href={url}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="size-8 rounded-full border border-border/80 bg-white hover:bg-surface-soft hover:border-primary/40 text-muted-foreground hover:text-deep-blue flex items-center justify-center transition-all duration-200 hover:scale-105 shadow-2xs outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                        aria-label={ariaLabel}
+                        aria-label={`Saraswati Technologies on ${name} (opens in a new tab)`}
                       >
                         <Icon className="size-3.5" />
                       </a>
-                    ))}
+                      )
+                    })}
                   </div>
                 </div>
               </div>
@@ -387,7 +381,7 @@ export function SiteFooter() {
             <div className="flex flex-col items-center justify-between gap-3 pb-24 pt-4 text-xs text-muted-foreground sm:gap-4 md:flex-row md:pb-4 md:pr-20">
               {/* Left: Copyright */}
               <div className="flex items-center gap-2 order-2 md:order-1 text-center md:text-left">
-                <span>© 2026 Saraswati Technologies. All rights reserved.</span>
+                <span>{settings.footerCopyright}</span>
               </div>
 
               {/* Middle: Compliance & Legal Policies */}
@@ -395,26 +389,16 @@ export function SiteFooter() {
                 className="flex flex-wrap items-center justify-center gap-3 sm:gap-4 text-xs order-1 md:order-2"
                 aria-label="Legal links"
               >
-                <LineLink
-                  href="/policies/privacy-policy"
-                  className="transition-colors duration-200 hover:text-ink"
-                >
-                  Privacy Policy
-                </LineLink>
-                <span className="text-border" aria-hidden="true">·</span>
-                <LineLink
-                  href="/policies/terms-and-conditions"
-                  className="transition-colors duration-200 hover:text-ink"
-                >
-                  Terms &amp; Conditions
-                </LineLink>
-                <span className="text-border" aria-hidden="true">·</span>
-                <LineLink
-                  href="/policies/disclaimer"
-                  className="transition-colors duration-200 hover:text-ink"
-                >
-                  Legal Disclaimer
-                </LineLink>
+                {settings.legalLinks.map((link, index) => (
+                  <React.Fragment key={link.href}>
+                    {index > 0 && (
+                      <span className="text-border" aria-hidden="true">·</span>
+                    )}
+                    <LineLink href={link.href} className="transition-colors duration-200 hover:text-ink">
+                      {link.label}
+                    </LineLink>
+                  </React.Fragment>
+                ))}
               </nav>
 
               {/* Right: Agency Credit & Back to Top Button */}

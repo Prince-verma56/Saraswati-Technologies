@@ -6,7 +6,8 @@ import { usePathname } from "next/navigation"
 import { Dialog } from "@base-ui/react/dialog"
 import { ArrowUpRight, ChevronDown, Mail, Phone, Search, ShoppingBag, User, X } from "lucide-react"
 import { MAIN_NAVIGATION, HEADER_ACTIONS } from "@/content/navigation"
-import { COMPANY_CONTACT_DETAILS } from "@/content/footer"
+import { useSiteSettings } from "@/components/site/site-settings-provider"
+import { phoneHref } from "@/lib/content/contact-links"
 import { SiteBrand } from "@/components/site/site-brand"
 import { LineLink } from "@/components/ui/skiper-ui/skiper40"
 import { openSearch } from "@/components/search/search-store"
@@ -32,6 +33,7 @@ export function MobileNavigation() {
   const [expanded, setExpanded] = React.useState<string | null>(null)
   const pathname = usePathname()
   const { cartCount, openCartDrawer } = useCommerce()
+  const settings = useSiteSettings()
 
   const close = () => setOpen(false)
   const afterClose = (action: () => void) => {
@@ -179,14 +181,14 @@ export function MobileNavigation() {
             <div className="mt-3 flex flex-wrap items-center justify-center gap-x-5 gap-y-1 text-xs text-body/80">
               <span className="inline-flex items-center gap-1.5">
                 <Phone aria-hidden="true" className="size-3.5 text-primary" />
-                <LineLink href={`tel:${COMPANY_CONTACT_DETAILS.phones[0].replace(/[^+\d]/g, "")}`} className="transition-colors hover:text-primary">
-                  {COMPANY_CONTACT_DETAILS.phones[0]}
+                <LineLink href={phoneHref(settings.primaryPhone)} className="transition-colors hover:text-primary">
+                  {settings.primaryPhone}
                 </LineLink>
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <Mail aria-hidden="true" className="size-3.5 text-primary" />
-                <LineLink href={`mailto:${COMPANY_CONTACT_DETAILS.email}`} className="transition-colors hover:text-primary">
-                  {COMPANY_CONTACT_DETAILS.email}
+                <LineLink href={`mailto:${settings.supportEmail}`} className="transition-colors hover:text-primary">
+                  {settings.supportEmail}
                 </LineLink>
               </span>
             </div>

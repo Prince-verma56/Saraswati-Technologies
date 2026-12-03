@@ -13,6 +13,14 @@ interface ProductPageProps {
   params: Promise<{ slug: string }>
 }
 
+/**
+ * The site layout's navigation reads the pathname outside a Suspense boundary.
+ * Known slugs are still prerendered at build time; this lets Next.js regenerate
+ * them on the server after a CMS publish or cache revalidation instead of
+ * failing the static-shell check (which returned HTTP 500 in production).
+ */
+export const instant = false
+
 export function generateStaticParams() {
   return ALL_CATALOGUE_PRODUCTS.map((product: CatalogueProduct) => ({
     slug: product.slug,

@@ -3,31 +3,17 @@ import Link from "next/link"
 import { ArrowRight, ArrowUpRight } from "lucide-react"
 import { Container } from "@/components/layout/container"
 import { Button } from "@/components/ui/button"
+import { defaultPageContent, type PageContent } from "@/lib/cms/define"
+import { homePage } from "@/lib/cms/pages/home"
+import type { ResolvedImage } from "@/lib/content/media"
 
-const CAPABILITIES = [
-  {
-    title: "Cloud & on-premises hosting",
-    description: "SAP landscapes provisioned on cloud infrastructure or dedicated on-premises servers, sized to the workload.",
-    href: "/solutions",
-  },
-  {
-    title: "Secure remote access",
-    description: "SSL-secured access to SAP GUI and Fiori environments for your consultants and project teams.",
-    href: "/solutions#remote-server-access",
-  },
-  {
-    title: "24×7 Basis support",
-    description: "Round-the-clock technical Basis administration, monitoring and maintenance of the hosted systems.",
-    href: "/services",
-  },
-  {
-    title: "Backup & recovery",
-    description: "Scheduled backups and restoration procedures to keep project data recoverable.",
-    href: "/services#backup-dr",
-  },
-]
+type ServicesContent = PageContent<typeof homePage>["sections"]["services"]["data"]
 
-export function HostingServicesSection() {
+const DEFAULTS = defaultPageContent(homePage).sections.services.data
+
+/** Copy, image and capability index come from Page Content › Home › Services. */
+export function HostingServicesSection({ content = DEFAULTS, image }: { content?: ServicesContent; image?: ResolvedImage } = {}) {
+  const visual = image ?? { src: "/images/services/services-sap-glass.png", alt: "Layered glass SAP environment illustrating managed hosting", unoptimized: false }
   return (
     <section id="services" className="section-y relative w-full overflow-hidden" aria-labelledby="home-services-heading">
       <div aria-hidden="true" className="pointer-events-none absolute -left-40 top-1/3 size-[36rem] rounded-full bg-[radial-gradient(closest-side,rgba(23,107,255,0.1),transparent)]" />
@@ -37,8 +23,9 @@ export function HostingServicesSection() {
           <div className="relative lg:col-span-6">
             <div data-motion="clipReveal" className="relative aspect-[4/3] overflow-hidden rounded-[2rem] bg-brand-mist shadow-float lg:aspect-[5/5.2]">
               <Image
-                src="/images/services/services-sap-glass.png"
-                alt="Layered glass SAP environment illustrating managed hosting"
+                src={visual.src}
+                alt={visual.alt}
+                unoptimized={visual.unoptimized}
                 fill
                 sizes="(max-width: 1024px) 100vw, 46vw"
                 className="object-cover object-center"
@@ -51,8 +38,8 @@ export function HostingServicesSection() {
                 24×7
               </span>
               <span>
-                <span className="block text-sm font-bold text-ink">Support, 365 days a year</span>
-                <span className="block text-xs text-body/80">Technical Basis team on call around the clock.</span>
+                <span className="block text-sm font-bold text-ink">{content.badgeTitle}</span>
+                <span className="block text-xs text-body/80">{content.badgeText}</span>
               </span>
             </div>
           </div>
@@ -60,18 +47,18 @@ export function HostingServicesSection() {
           {/* Copy + capability index */}
           <div className="lg:col-span-6">
             <p className="text-eyebrow mb-4 flex items-center gap-3 text-primary">
-              <span data-motion="softReveal" data-motion-delay="0.2">Our Services</span>
+              <span data-motion="softReveal" data-motion-delay="0.2">{content.eyebrow}</span>
             </p>
             <h2 id="home-services-heading" data-motion="lines" data-motion-delay="0.25" className="text-section text-ink">
-              Reliable SAP hosting &amp; managed services
+              {content.heading}
             </h2>
             <p data-motion="softReveal" data-motion-delay="0.35" className="text-lead mt-4 max-w-xl text-body">
-              Infrastructure, access and Basis administration handled by one team — so your consultants and business users can focus on SAP itself.
+              {content.description}
             </p>
 
             <ol data-motion="staggerReveal" data-motion-children="slideIn" className="mt-9 border-t border-ink/10">
-              {CAPABILITIES.map((capability, index) => (
-                <li key={capability.title} className="border-b border-ink/10">
+              {content.capabilities.map((capability, index) => (
+                <li key={`${index}-${capability.title}`} className="border-b border-ink/10">
                   <Link
                     href={capability.href}
                     className="group grid grid-cols-[2.75rem_minmax(0,1fr)_auto] items-start gap-x-4 py-5 outline-none focus-visible:bg-brand-mist/60"
@@ -97,9 +84,9 @@ export function HostingServicesSection() {
               <Button
                 variant="outline"
                 className="h-11 gap-2 rounded-full border-border bg-white px-6 text-sm font-semibold hover:border-primary/40 hover:text-deep-blue"
-                render={<Link href="/services" />}
+                render={<Link href={content.ctaHref} />}
               >
-                Explore all services
+                {content.ctaLabel}
                 <ArrowUpRight className="size-4" />
               </Button>
             </div>

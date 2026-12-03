@@ -1,0 +1,35 @@
+import {
+  BriefcaseBusiness,
+  Building2,
+  FileText,
+  Images,
+  Inbox,
+  LayoutDashboard,
+  Layers,
+  type LucideIcon,
+  Phone,
+  ScrollText,
+  SearchCheck,
+  Settings2,
+  ShieldCheck,
+  Trophy,
+  Users,
+} from "lucide-react"
+import type { AdminIconName } from "@/lib/admin/navigation"
+
+export const NAV_ICONS: Record<AdminIconName, LucideIcon> = {
+  dashboard: LayoutDashboard,
+  pages: FileText,
+  services: Layers,
+  caseStudies: Trophy,
+  careers: BriefcaseBusiness,
+  media: Images,
+  seo: SearchCheck,
+  enquiries: Inbox,
+  users: Users,
+  roles: ShieldCheck,
+  audit: ScrollText,
+  company: Building2,
+  contact: Phone,
+  system: Settings2,
+}

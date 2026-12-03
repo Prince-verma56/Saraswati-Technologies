@@ -8,7 +8,7 @@ export const SITE_INTRO_REVEAL_EVENT = "saraswati:intro-reveal"
 export const HERO_READY_EVENT = "saraswati:hero-ready"
 
 /** Minimum time on screen (so all four stages can be read) and the hard cap. */
-const MIN_VISIBLE_MS = 2200
+const MIN_VISIBLE_MS = 1900
 const MAX_WAIT_MS = 5000
 
 interface IntroStage {
@@ -60,7 +60,7 @@ const STAGES: IntroStage[] = [
  * site (not internal client navigations, not admin/showcase prototypes, never with
  * reduced motion). Its own timer releases the page even if the bundle never runs.
  */
-export const siteIntroGateScript = `(function(){try{var d=document.documentElement,p=location.pathname;if(p.indexOf("/admin")===0||p.indexOf("/showcase")===0||window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;d.setAttribute("data-intro","pending");d.setAttribute("data-site-preloader-active","true");setTimeout(function(){if(d.getAttribute("data-intro")==="pending"){d.setAttribute("data-intro","done");d.setAttribute("data-intro-revealed","1");d.removeAttribute("data-site-preloader-active");window.dispatchEvent(new Event("${SITE_INTRO_REVEAL_EVENT}"))}},${MAX_WAIT_MS + 2000})}catch(e){}})();`
+export const siteIntroGateScript = `(function(){try{var d=document.documentElement,p=location.pathname;if(p.indexOf("/admin")===0||p.indexOf("/showcase")===0||window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;d.setAttribute("data-intro","pending");d.setAttribute("data-site-preloader-active","true");setTimeout(function(){d.removeAttribute("data-site-preloader-active");if(d.getAttribute("data-intro")==="pending"){d.setAttribute("data-intro","done");d.setAttribute("data-intro-revealed","1");window.dispatchEvent(new Event("${SITE_INTRO_REVEAL_EVENT}"))}},${MAX_WAIT_MS + 2000})}catch(e){}})();`
 
 /**
  * - "none": no curtain this load; the page shows as painted.
@@ -128,8 +128,16 @@ export function SiteIntro() {
     let stage = 0
     let stageChangedAt = performance.now()
     let lifting = false
+    /**
+     * The curtain is painted by the gate script from the very first frame, so time
+     * already spent waiting for JavaScript counts: when the bundle boots late (slow
+     * network, cold dev compile), the minimum window and stage holds shrink instead of
+     * stacking a full extra 2.2 s on top of the wait.
+     */
+    const bootedLate = performance.now() > 1500
     /** Each stage holds at least this long so the sequence reads one by one. */
-    const STAGE_HOLD_MS = 650
+    const STAGE_HOLD_MS = bootedLate ? 420 : 560
+    const minVisibleMs = bootedLate ? 1400 : MIN_VISIBLE_MS
     const isCompact = window.matchMedia("(max-width: 767px)").matches
     document.fonts?.ready.then(() => { fontsReady = true })
 
@@ -138,33 +146,41 @@ export function SiteIntro() {
     const labels = q<HTMLElement>("[data-intro-label]")
     const tilesFor = (index: number) => q<HTMLElement>(`[data-intro-tile="${index}"]`)
 
+    // Static start states are applied synchronously (no flash of every stage at once).
+    // Stage 1 is NOT reset here: it already rises via CSS from the first paint
+    // (`.intro-object[data-intro-object="0"]`), so JS never replays it.
     const ctx = gsap.context(() => {
-      // Independent idle float per element (different amplitude/duration each).
-      q<HTMLElement>("[data-intro-float]").forEach((element, index) => {
-        const amplitude = isCompact ? 5 : 7 + (index % 3) * 3
-        gsap.to(element, {
-          y: `+=${amplitude}`,
-          rotation: index % 2 ? 1.6 : -1.6,
-          duration: 2.4 + (index % 4) * 0.45,
-          ease: "sine.inOut",
-          yoyo: true,
-          repeat: -1,
-          delay: (index % 5) * 0.2,
-        })
-      })
-
       gsap.set(objects.slice(1), { autoAlpha: 0 })
       gsap.set(labels.slice(1), { autoAlpha: 0, yPercent: 100 })
       STAGES.forEach((_, index) => gsap.set(tilesFor(index), { autoAlpha: 0, scale: 0.6 }))
-
-      // Stage 1: the first render rises from the platform; its tiles follow.
-      gsap.fromTo(
-        objects[0],
-        { y: 70, scale: 0.82, rotateX: 18, autoAlpha: 0, filter: "blur(8px)" },
-        { y: 0, scale: 1, rotateX: 0, autoAlpha: 1, filter: "blur(0px)", duration: 1.15, ease: "expo.out" }
-      )
-      enterTiles(0, 0.35)
     }, root)
+
+    // Motion starts on the next frame. React StrictMode (development) mounts, unmounts
+    // and remounts effects synchronously; the discarded run's frame is cancelled
+    // before it fires, so nothing starts twice.
+    const boot = requestAnimationFrame(() => {
+      if (cancelled) return
+      stageChangedAt = performance.now()
+      ctx.add(() => {
+        // Independent idle float per element (different amplitude/duration each).
+        q<HTMLElement>("[data-intro-float]").forEach((element, index) => {
+          const amplitude = isCompact ? 5 : 7 + (index % 3) * 3
+          gsap.to(element, {
+            y: `+=${amplitude}`,
+            rotation: index % 2 ? 1.6 : -1.6,
+            duration: 2.4 + (index % 4) * 0.45,
+            ease: "sine.inOut",
+            yoyo: true,
+            repeat: -1,
+            delay: (index % 5) * 0.2,
+          })
+        })
+
+        // Stage 1's render is already rising (CSS); its tiles follow it in.
+        enterTiles(0, 0.2)
+      })
+      frame = requestAnimationFrame(tick)
+    })
 
     function enterTiles(index: number, delay = 0) {
       if (index !== stage) return
@@ -183,6 +199,8 @@ export function SiteIntro() {
       const previous = stage
       stage = next
       stageChangedAt = performance.now()
+      // Release any CSS entrance on the outgoing render so GSAP's inline styles apply.
+      if (objects[previous]) objects[previous].style.animation = "none"
       ctx.add(() => {
         // Anything still entering from the previous stage is stopped where it is.
         gsap.killTweensOf([...tilesFor(previous), objects[previous], labels[previous]])
@@ -241,6 +259,8 @@ export function SiteIntro() {
         tl.to(q("[data-intro-hud]"), { autoAlpha: 0, y: -12, duration: 0.35, ease: "power2.in" }, 0.25)
         tl.to(scene, { scale: 1.06, y: -30, autoAlpha: 0, duration: 0.6, ease: "power2.in" }, 0.3)
         tl.call(() => {
+          // The page is revealed: scrolling is released now, not after the sheet finishes.
+          html.removeAttribute("data-site-preloader-active")
           html.dataset.introRevealed = "1"
           window.dispatchEvent(new Event(SITE_INTRO_REVEAL_EVENT))
           if (main) {
@@ -253,13 +273,13 @@ export function SiteIntro() {
     }
 
     // Progress: eases toward min(measured, elapsed / minimum). Never 100 % before ready.
-    const start = performance.now()
     const tick = () => {
       if (cancelled) return
-      const elapsed = performance.now() - start
-      const timeCap = Math.min(1, elapsed / MIN_VISIBLE_MS)
+      // Measured from navigation start: the curtain has been visible since the first paint.
+      const elapsed = performance.now()
+      const timeCap = Math.min(1, elapsed / minVisibleMs)
       const target = ready ? timeCap : Math.min(timeCap, measureProgress(fontsReady), 0.97)
-      shown += (target - shown) * 0.12
+      shown += (target - shown) * 0.16
       if (Math.abs(target - shown) < 0.003) shown = target
       const percent = Math.round(shown * 100)
       if (counterRef.current) counterRef.current.textContent = String(percent)
@@ -267,13 +287,12 @@ export function SiteIntro() {
       const stageForProgress = Math.min(STAGES.length - 1, Math.floor(shown * STAGES.length + 0.0001))
       const now = performance.now()
       if (stageForProgress > stage && now - stageChangedAt > STAGE_HOLD_MS) goToStage(stage + 1)
-      if (ready && shown >= 1 && stage === STAGES.length - 1 && now - stageChangedAt > STAGE_HOLD_MS + 250) {
+      if (ready && shown >= 1 && stage === STAGES.length - 1 && now - stageChangedAt > STAGE_HOLD_MS + 180) {
         lift()
         return
       }
       frame = requestAnimationFrame(tick)
     }
-    frame = requestAnimationFrame(tick)
 
     const cap = new Promise<void>((resolve) => window.setTimeout(resolve, MAX_WAIT_MS))
     Promise.race([waitForPageReady(), cap]).then(() => {
@@ -283,6 +302,9 @@ export function SiteIntro() {
     return () => {
       // Development StrictMode re-runs this effect; only cancel, never release early.
       cancelled = true
+      // Never leave the page scroll-locked once it has been revealed.
+      if (html.dataset.introRevealed === "1") html.removeAttribute("data-site-preloader-active")
+      cancelAnimationFrame(boot)
       cancelAnimationFrame(frame)
       detachPointer()
       ctx.revert()

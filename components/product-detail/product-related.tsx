@@ -40,10 +40,10 @@ export function ProductRelated({ products }: ProductRelatedProps) {
         <EditorialCarousel
           label="Related SAP environments"
           revealSlides="cardRise"
-          slideClassName="basis-[80%] sm:basis-[46%] lg:basis-[31%] xl:basis-[25%]"
+          slideClassName="basis-[82%] sm:basis-[46%] lg:basis-[31%] xl:basis-[24%]"
         >
-          {products.map((product, index) => (
-            <ProductCard key={product.slug} product={product} onAdd={onAdd} index={index} />
+          {products.map((product) => (
+            <ProductCard key={product.slug} product={product} onAdd={onAdd} />
           ))}
         </EditorialCarousel>
       </div>
