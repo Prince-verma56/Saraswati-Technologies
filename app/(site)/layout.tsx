@@ -10,7 +10,7 @@ import { SearchOverlay } from "@/components/search/search-overlay"
 import { SiteSettingsProvider } from "@/components/site/site-settings-provider"
 import { PricingProvider } from "@/components/providers/pricing-provider"
 import { PreviewBanner } from "@/components/site/preview-banner"
-import { getCompanySettings } from "@/lib/content/site"
+import { getBusinessIdentity, getCompanySettings } from "@/lib/content/site"
 import { getProductPricingMap } from "@/lib/content/pricing"
 import { whatsappLink } from "@/lib/content/contact-links"
 
@@ -24,7 +24,7 @@ export default async function SiteLayout({
 }: {
   children: React.ReactNode
 }) {
-  const [{ logoImage: _logoImage, ...settings }, pricing] = await Promise.all([getCompanySettings(), getProductPricingMap()])
+  const [{ logoImage: _logoImage, ...settings }, pricing, identity] = await Promise.all([getCompanySettings(), getProductPricingMap(), getBusinessIdentity()])
   void _logoImage
   return (
     <SiteSettingsProvider value={settings}>
@@ -35,7 +35,7 @@ export default async function SiteLayout({
           <RouteScrollManager />
           <MotionSurface>
             <main className="flex-1 flex flex-col">{children}</main>
-            <SiteFooter />
+            <SiteFooter identity={identity} />
           </MotionSurface>
           <CartDrawer />
           <WhatsAppFab href={whatsappLink(settings, "Hello Saraswati Technologies, I would like to enquire about SAP hosting.")} />

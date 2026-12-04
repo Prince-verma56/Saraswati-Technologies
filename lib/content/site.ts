@@ -2,11 +2,12 @@ import "server-only"
 import { cacheLife, cacheTag } from "next/cache"
 import { defaultPageContent, type PageContent, type PageDefinition } from "@/lib/cms/define"
 import { collectImageRefs } from "@/lib/cms/fields"
+import { DEFAULT_BUSINESS_IDENTITY, publicBusinessIdentity, type PublicBusinessIdentity } from "@/lib/admin/validation/business-identity"
 import { DEFAULT_COMPANY_SETTINGS, DEFAULT_SYSTEM_SETTINGS, type CompanySettings, type SystemSettings } from "@/lib/admin/validation/settings"
 import { CACHE_TAGS, CACHE_TTL } from "@/lib/server/cache"
 import { nextTag } from "@/lib/server/public-cache"
 import { readPageSections } from "@/lib/server/services/page-service"
-import { readCompanySettings, readSystemSettings } from "@/lib/server/services/settings-service"
+import { readBusinessIdentity, readCompanySettings, readSystemSettings } from "@/lib/server/services/settings-service"
 import { resolveImages, type ResolvedImage } from "./media"
 import { CMS_CACHE_LIFE, isPreview, readWithFallback } from "./read"
 
@@ -30,6 +31,32 @@ export async function getCompanySettings(): Promise<PublicCompanySettings> {
   )
   const images = await resolveImages([settings.logo])
   return { ...settings, logoImage: settings.logo ? images[settings.logo] ?? null : null }
+}
+
+/**
+ * Registration identifiers the business has approved for publication.
+ *
+ * The gate lives in `publicBusinessIdentity`, which only returns an identifier
+ * once the record is marked verified internally AND that identifier's
+ * visibility switch is on. The internal review note never passes through here.
+ */
+export async function getBusinessIdentity(): Promise<PublicBusinessIdentity> {
+  "use cache"
+  cacheTag(nextTag(CACHE_TAGS.settings))
+  cacheLife(CMS_CACHE_LIFE)
+  const identity = await readWithFallback(
+    "business identity",
+    { key: "settings:business", ttlSeconds: CACHE_TTL.settings, tags: [CACHE_TAGS.settings], preview: false },
+    async () => {
+      const { version: _version, updatedAt: _updatedAt, updatedById: _updatedById, ...rest } = await readBusinessIdentity()
+      void _version
+      void _updatedAt
+      void _updatedById
+      return rest
+    },
+    () => DEFAULT_BUSINESS_IDENTITY
+  )
+  return publicBusinessIdentity(identity)
 }
 
 export async function getSystemSettings(): Promise<SystemSettings> {

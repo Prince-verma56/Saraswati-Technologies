@@ -67,6 +67,12 @@ export const PERMISSION_RESOURCES = {
     description: "Company information and contact details used site-wide.",
     actions: ["view", "edit"],
   },
+  business_identity: {
+    label: "Business Registration",
+    description: "Statutory registration identifiers, their internal review state and their public visibility.",
+    actions: ["view", "edit", "manage"],
+    sensitive: true,
+  },
   users: {
     label: "Administrators",
     description: "Administrator accounts, invitations, suspension and sessions.",

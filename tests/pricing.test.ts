@@ -53,10 +53,25 @@ describe("verified pricing source", () => {
     )
   })
 
-  it("carries tax wording only where the source page shows it", () => {
-    const taxed = Object.values(VERIFIED_PRODUCT_PRICING).filter((pricing) => pricing.taxDisplayText !== "")
-    assert.deepEqual(taxed.map((pricing) => pricing.slug), ["sap-business-one-2608"])
-    assert.equal(taxed[0].taxDisplayText, "Price incl. GST (18%) ₹630.00")
+  it("carries tax wording only where the source page shows it, verbatim", () => {
+    const taxed = Object.fromEntries(
+      Object.values(VERIFIED_PRODUCT_PRICING)
+        .filter((pricing) => pricing.taxDisplayText !== "")
+        .map((pricing) => [pricing.slug, pricing.taxDisplayText])
+    )
+    // Only the two product pages that were opened state a tax line. The amounts
+    // are copied, never derived: ₹630 is not 18% of ₹4,130.
+    assert.deepEqual(taxed, {
+      "sap-business-one-2608": "Price incl. GST (18%) ₹630.00",
+      "sap-learning-hub-partner-edition": "Price incl. GST (18%) ₹16,200.00",
+    })
+  })
+
+  it("publishes no duration for SAP Learning Hub until the entitlement is confirmed", () => {
+    const pricing = VERIFIED_PRODUCT_PRICING["sap-learning-hub-partner-edition"]
+    assert.equal(pricing.billingPeriod, "")
+    assert.equal(productPriceDisplay(pricing).period, null)
+    assert.equal(pricing.amount, 106_200)
   })
 
   it("leaves unlisted and zero-priced products on quote", () => {

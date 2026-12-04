@@ -1,7 +1,10 @@
 import * as React from "react"
 import { MapPin, Phone, Mail, Clock, AlertCircle } from "lucide-react"
+import { BusinessRegistration } from "@/components/site/business-registration"
+import { PostalAddress } from "@/components/site/postal-address"
 import { contactPage } from "@/lib/cms/pages/site-pages"
 import type { PageContent } from "@/lib/cms/define"
+import type { PublicBusinessIdentity } from "@/lib/admin/validation/business-identity"
 import { phoneHref, phoneList, type SiteSettings } from "@/lib/content/contact-links"
 
 type ContactContent = PageContent<typeof contactPage>["sections"]
@@ -17,10 +20,12 @@ export function ContactDetails({
   settings,
   intro,
   escalation,
+  identity,
 }: {
   settings: Pick<SiteSettings, "primaryPhone" | "secondaryPhone" | "supportEmail" | "address" | "businessHours">
   intro: ContactContent["intro"]["data"]
   escalation: ContactContent["escalation"] | null
+  identity?: PublicBusinessIdentity
 }) {
   const phones = phoneList(settings)
   return (
@@ -74,8 +79,15 @@ export function ContactDetails({
             <MapPin className="size-4 text-primary" />
             <span>Headquarters & NOC Facility</span>
           </div>
-          <p className="text-xs text-muted-foreground leading-relaxed pl-6">{settings.address}</p>
+          <PostalAddress value={settings.address} className="block text-xs text-muted-foreground leading-relaxed pl-6" />
         </div>
+
+        {/* Business registration — rendered only once approved for publication. */}
+        {identity?.hasPublishedIdentifiers && (
+          <div className="p-4 rounded-2xl bg-white border border-border/80 shadow-2xs">
+            <BusinessRegistration identity={identity} />
+          </div>
+        )}
 
         {/* Timings */}
         <div className="p-4 rounded-2xl bg-white border border-border/80 shadow-2xs flex items-center gap-3">

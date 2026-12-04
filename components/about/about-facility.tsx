@@ -4,6 +4,9 @@ import Link from "next/link"
 import { ArrowRight, Clock, MapPin, Phone, ShieldCheck } from "lucide-react"
 import { Container } from "@/components/layout/container"
 import { Button } from "@/components/ui/button"
+import { BusinessRegistration, SapPartnerProfileLink } from "@/components/site/business-registration"
+import { PostalAddress } from "@/components/site/postal-address"
+import type { PublicBusinessIdentity } from "@/lib/admin/validation/business-identity"
 import { COMPANY_CONTACT_DETAILS } from "@/content/footer"
 
 /**
@@ -19,9 +22,9 @@ import { COMPANY_CONTACT_DETAILS } from "@/content/footer"
  *
  * `phone` comes from Company Settings; the verified default is the primary support line.
  */
-export function AboutFacility({ phone = COMPANY_CONTACT_DETAILS.phones[0] }: { phone?: string } = {}) {
+export function AboutFacility({ phone = COMPANY_CONTACT_DETAILS.phones[0], identity }: { phone?: string; identity?: PublicBusinessIdentity } = {}) {
   const facts = [
-    { icon: MapPin, label: "Physical facility", value: "RV-2, Ridhi Sidhi Enclave, Phase 1, Behind Ridhi Sidhi Mall, Sri Ganganagar, Rajasthan 335001, India." },
+    { icon: MapPin, label: "Physical facility", value: <PostalAddress value={COMPANY_CONTACT_DETAILS.address} /> },
     { icon: Clock, label: "Operating hours", value: "24×7×365, continuous." },
     { icon: Phone, label: "Direct escalation", value: phone },
     { icon: ShieldCheck, label: "SAP relationship", value: "SAP PartnerEdge Service Partner since 2021." },
@@ -67,6 +70,19 @@ export function AboutFacility({ phone = COMPANY_CONTACT_DETAILS.phones[0] }: { p
                   </div>
                 ))}
               </dl>
+
+              {/* Corporate identity: the SAP partner profile link, and the
+                  statutory identifiers once they are approved for publication.
+                  Compact on purpose — this is a company page, not a form. */}
+              {(identity?.hasPublishedIdentifiers || identity?.sapPartnerProfileUrl) && (
+                <div data-motion="softReveal" className="mt-8 border-t border-ink/8 pt-6">
+                  <BusinessRegistration identity={identity} />
+                  <SapPartnerProfileLink
+                    href={identity.sapPartnerProfileUrl}
+                    className={identity.hasPublishedIdentifiers ? "mt-4" : undefined}
+                  />
+                </div>
+              )}
 
               <div className="mt-8 flex flex-wrap items-center gap-3">
                 <Button className="h-11 gap-2 rounded-full bg-ink px-6 text-sm font-semibold text-white hover:bg-primary" render={<Link href="/contact" />}>

@@ -12,7 +12,7 @@ import { PageFeedback } from "@/components/content/page-feedback"
 import { StructuredData } from "@/components/content/structured-data"
 import { defaultPageContent } from "@/lib/cms/define"
 import { aboutPage } from "@/lib/cms/pages/site-pages"
-import { getCompanySettings, getPageContent } from "@/lib/content/site"
+import { getBusinessIdentity, getCompanySettings, getPageContent } from "@/lib/content/site"
 import { buildMetadata } from "@/lib/content/seo"
 
 export function generateMetadata(): Promise<Metadata> {
@@ -25,7 +25,7 @@ export function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function AboutPage() {
-  const [page, settings] = await Promise.all([getPageContent(aboutPage), getCompanySettings()])
+  const [page, settings, identity] = await Promise.all([getPageContent(aboutPage), getCompanySettings(), getBusinessIdentity()])
   const content = page?.content ?? defaultPageContent(aboutPage)
   const { sections } = content
 
@@ -36,7 +36,7 @@ export default async function AboutPage() {
     timeline: () => <AboutTimeline />,
     approach: () => <AboutApproach />,
     trust: () => <AboutTrust />,
-    facility: () => <AboutFacility phone={settings.primaryPhone} />,
+    facility: () => <AboutFacility phone={settings.primaryPhone} identity={identity} />,
     cta: () => <AboutCta phone={settings.primaryPhone} />,
   }
 

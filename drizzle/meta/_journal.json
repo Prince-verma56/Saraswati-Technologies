@@ -43,6 +43,27 @@
       "when": 1796361010272,
       "tag": "0005_about_page_sections",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796406783117,
+      "tag": "0006_services_learning_hub_section",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796406852711,
+      "tag": "0007_learning_hub_tax_line",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796407184520,
+      "tag": "0008_business_identity_settings",
+      "breakpoints": true
     }
   ]
 }

@@ -10,6 +10,7 @@ import {
   Phone,
   IndianRupee,
   ScrollText,
+  BadgeCheck,
   SearchCheck,
   Settings2,
   ShieldCheck,
@@ -33,5 +34,6 @@ export const NAV_ICONS: Record<AdminIconName, LucideIcon> = {
   audit: ScrollText,
   company: Building2,
   contact: Phone,
+  registration: BadgeCheck,
   system: Settings2,
 }

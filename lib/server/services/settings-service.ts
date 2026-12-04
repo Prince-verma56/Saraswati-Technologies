@@ -1,6 +1,11 @@
 import "server-only"
 import { eq, sql } from "drizzle-orm"
 import {
+  businessIdentitySchema,
+  DEFAULT_BUSINESS_IDENTITY,
+  type BusinessIdentity,
+} from "@/lib/admin/validation/business-identity"
+import {
   companySettingsSchema,
   DEFAULT_COMPANY_SETTINGS,
   DEFAULT_SYSTEM_SETTINGS,
@@ -17,7 +22,7 @@ import { invalidatePublicContent } from "../public-cache"
 import type { AdminContext } from "../auth/guards"
 import { syncMediaUsages } from "./media-service"
 
-type SettingsKey = "company" | "system"
+type SettingsKey = "company" | "system" | "business"
 
 async function readDocument(key: SettingsKey) {
   const [row] = await getDb().select().from(siteSettings).where(eq(siteSettings.key, key))
@@ -30,6 +35,49 @@ export async function readCompanySettings(): Promise<CompanySettings & { version
   const parsed = companySettingsSchema.safeParse({ ...DEFAULT_COMPANY_SETTINGS, ...(row?.data ?? {}) })
   if (row && !parsed.success) console.warn("[settings] stored company settings are invalid; using defaults")
   return { ...(parsed.success ? parsed.data : DEFAULT_COMPANY_SETTINGS), version: row?.version ?? 0, updatedAt: row?.updatedAt.toISOString() ?? null }
+}
+
+/**
+ * Registration identifiers and their review state. Stored as its own settings
+ * document rather than inside the company record, so it can carry its own
+ * permission and its own audit action.
+ */
+export async function readBusinessIdentity(): Promise<BusinessIdentity & { version: number; updatedAt: string | null; updatedById: string | null }> {
+  const row = await readDocument("business")
+  const parsed = businessIdentitySchema.safeParse({ ...DEFAULT_BUSINESS_IDENTITY, ...(row?.data ?? {}) })
+  if (row && !parsed.success) console.warn("[settings] stored business identity is invalid; using defaults")
+  return {
+    ...(parsed.success ? parsed.data : DEFAULT_BUSINESS_IDENTITY),
+    version: row?.version ?? 0,
+    updatedAt: row?.updatedAt.toISOString() ?? null,
+    updatedById: row?.updatedById ?? null,
+  }
+}
+
+/**
+ * Saves the identifiers. The audit entry names the fields that changed and
+ * records the verification state and public visibility on both sides of the
+ * change, so a later reader can see who published an identifier and when. The
+ * internal note is deliberately not copied into the trail.
+ */
+export async function updateBusinessIdentity(admin: AdminContext, input: BusinessIdentity, expectedVersion: number): Promise<void> {
+  const data = businessIdentitySchema.parse(input)
+  const before = await readBusinessIdentity()
+  await writeDocument(admin, "business", data, expectedVersion, "business registration & legal identity", {
+    previous: {
+      verificationStatus: before.verificationStatus,
+      gstinPublic: before.gstinPublic,
+      udyamPublic: before.udyamPublic,
+      lastVerifiedAt: before.lastVerifiedAt,
+    },
+    next: {
+      verificationStatus: data.verificationStatus,
+      gstinPublic: data.gstinPublic,
+      udyamPublic: data.udyamPublic,
+      lastVerifiedAt: data.lastVerifiedAt,
+    },
+  })
+  await invalidatePublicContent([CACHE_TAGS.settings])
 }
 
 export async function readSystemSettings(): Promise<SystemSettings> {
@@ -45,12 +93,20 @@ export async function ensureSettingsRows(executor: Executor, mapImage: (value: s
   }
   await executor.insert(siteSettings).values({ key: "company", data: company }).onConflictDoNothing()
   await executor.insert(siteSettings).values({ key: "system", data: DEFAULT_SYSTEM_SETTINGS }).onConflictDoNothing()
+  await executor.insert(siteSettings).values({ key: "business", data: DEFAULT_BUSINESS_IDENTITY }).onConflictDoNothing()
   await syncMediaUsages(executor, "settings", "company", [
     ...(company.logo ? [{ value: company.logo, field: "logo", label: "Company settings › Logo" }] : []),
   ])
 }
 
-async function writeDocument(admin: AdminContext, key: SettingsKey, data: Record<string, unknown>, expectedVersion: number, label: string): Promise<void> {
+async function writeDocument(
+  admin: AdminContext,
+  key: SettingsKey,
+  data: Record<string, unknown>,
+  expectedVersion: number,
+  label: string,
+  extraMetadata: Record<string, unknown> = {}
+): Promise<void> {
   await getDb().transaction(async (tx) => {
     const [existing] = await tx.select().from(siteSettings).where(eq(siteSettings.key, key)).for("update")
     if (existing && existing.version !== expectedVersion) {
@@ -69,7 +125,7 @@ async function writeDocument(admin: AdminContext, key: SettingsKey, data: Record
       entityType: "settings",
       entityId: key,
       summary: `Updated ${label}: ${fields.join(", ") || "no changes"}`,
-      metadata: { fields },
+      metadata: { fields, ...extraMetadata },
     })
   })
 }

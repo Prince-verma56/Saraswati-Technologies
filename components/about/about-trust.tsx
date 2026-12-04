@@ -1,8 +1,9 @@
 import * as React from "react"
 import Image from "next/image"
 import Link from "next/link"
-import { ArrowUpRight, Quote } from "lucide-react"
+import { ArrowUpRight } from "lucide-react"
 import { Container } from "@/components/layout/container"
+import { ReviewCard } from "@/components/reviews/review-card"
 import { TRUSTED_PARTNERS, VERIFIED_TESTIMONIALS } from "@/data/mock/homepage-data"
 
 /** Optical height per mark, so wide and square logos read at the same weight. */
@@ -14,14 +15,14 @@ const LOGO_HEIGHT: Record<string, string> = {
   "Red Hat": "h-6 sm:h-7",
 }
 
-/** Two named clients whose words are already published on the company's own site. */
+/** Two of the reviews the company already publishes, shown with the client's own logo. */
 const FEATURED = VERIFIED_TESTIMONIALS.slice(0, 2)
 
 /**
  * Trust section: the technology platforms the company hosts and supports, and
- * two client statements it already publishes under their own names. No partner
- * badge, certification or affiliation is shown that the business has not
- * published itself, and no client logo is invented.
+ * two of the reviews it already publishes — reproduced verbatim, each beside
+ * the client's own logo. No partner badge, certification or affiliation is
+ * shown that the business has not published itself, and no logo is invented.
  */
 export function AboutTrust() {
   return (
@@ -68,20 +69,10 @@ export function AboutTrust() {
               ))}
             </ul>
 
-            {/* Published client statements */}
+            {/* Published client reviews, verbatim, each with the client's own logo */}
             <div data-motion="staggerReveal" className="mt-4 grid gap-4 sm:grid-cols-2">
               {FEATURED.map((testimonial) => (
-                <figure key={testimonial.id} className="surface-card flex h-full flex-col rounded-2xl p-5">
-                  <Quote aria-hidden="true" className="size-5 text-primary/45" />
-                  <blockquote className="mt-3 flex-1 text-[14px] leading-relaxed text-body">“{testimonial.quote}”</blockquote>
-                  <figcaption className="mt-4 border-t border-ink/8 pt-3">
-                    <span className="block text-[13.5px] font-bold text-ink">{testimonial.name}</span>
-                    <span className="block text-[12px] text-body/75">
-                      {testimonial.role}, {testimonial.company}
-                    </span>
-                    <span className="block text-[11.5px] text-body/60">{testimonial.location}</span>
-                  </figcaption>
-                </figure>
+                <ReviewCard key={testimonial.id} item={testimonial} className="rounded-2xl p-5 sm:p-5" />
               ))}
             </div>
           </div>

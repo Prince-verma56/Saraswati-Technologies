@@ -20,7 +20,7 @@ export function ReviewsHero() {
           </h1>
 
           <p className="text-sm sm:text-base text-muted-foreground leading-relaxed max-w-2xl">
-            Real feedback from enterprise directors, consulting founders, and SAP practice heads who rely on Saraswati Technologies for high-uptime server access, 24x7 Basis administration, and disaster recovery.
+            Published feedback from the SAP practice heads, directors and founders who run their systems with Saraswati Technologies. Every review below is reproduced as the client wrote it.
           </p>
 
           <div className="pt-4 flex flex-wrap items-center gap-3">

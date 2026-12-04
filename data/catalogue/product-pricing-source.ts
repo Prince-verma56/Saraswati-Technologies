@@ -85,7 +85,16 @@ const SOURCE: SourceEntry[] = [
   { slug: "sap-is-insurance-re-insurance-pscd-with-s-4hana-2023", sourceTitle: "SAP IS-Insurance, Re-insurance. PSCD With S/4HANA 2023", amount: 8_260 },
   { slug: "sap-is-retail-fashion-with-s-4hana-2025", sourceTitle: "SAP IS-Retail, Fashion with S/4HANA 2025", amount: 8_260 },
   { slug: "sap-joule-with-ai", sourceTitle: "SAP Joule With AI", amount: 23_600 },
-  { slug: "sap-learning-hub-partner-edition", sourceTitle: "SAP Learning Hub - Partner Edition", amount: 106_200 },
+  {
+    slug: "sap-learning-hub-partner-edition",
+    sourceTitle: "SAP Learning Hub - Partner Edition",
+    amount: 106_200,
+    taxDisplayText: "Price incl. GST (18%) ₹16,200.00",
+    // The listing's own page title says "Access For 1 Year" and its single
+    // configuration option reads "12 Months With 4 Certification Attempts",
+    // but the duration is deliberately NOT published here: the entitlement is
+    // for the owner to confirm with SAP first. See pricingSourceNote below.
+  },
   { slug: "sap-mii-15-5-with-s-4hana", sourceTitle: "SAP MII 15.5 With & S/4HANA", amount: 8_260 },
   { slug: "sap-papm-3-0", sourceTitle: "SAP PAPM 3.0", amount: 8_260 },
   { slug: "sap-pi-po7-5-with-ecc", sourceTitle: "SAP PI/PO7.5 With ECC", amount: 5_900 },
@@ -144,6 +153,11 @@ export function pricingSourceNote(slug: string): string {
   if (!entry) return ""
   if (entry.unlisted) return `${entry.unlisted} Re-check ${PRICING_SOURCE_URL} before publishing a figure.`
   const parts = [`Read from ${PRICING_SOURCE_URL} on ${PRICING_VERIFIED_AT} as “${entry.sourceTitle}”.`]
+  if (entry.slug === "sap-learning-hub-partner-edition") {
+    parts.push(
+      "The product page is titled “SAP Learning Hub Access For 1 Year - Partner Edition” and its only configuration option reads “12 Months With 4 Certification Attempts (+₹106,200.00)”. The option amount equals the headline amount, so the page does not make clear whether the total is ₹106,200 or ₹212,400. No duration and no territory are published from here: confirm the entitlement, the duration and the worldwide-access terms with SAP, then set the billing period and any variants in this editor."
+    )
+  }
   if (entry.variants?.length) {
     parts.push(
       "The product page lists these configurations in its “Months” selector; the amounts are the option amounts shown there. Confirm with the business owner whether an option replaces or adds to the base amount before treating any total as final."

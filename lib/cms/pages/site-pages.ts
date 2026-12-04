@@ -60,7 +60,7 @@ export const servicesPage = definePage({
   title: "Services",
   route: "/services",
   group: "Main pages",
-  description: "Services masthead. Service chapters come from the Services module.",
+  description: "Services masthead, the SAP Learning Hub offering and the closing CTA. Service chapters come from the Services module.",
   kind: "structured",
   liveWithoutPublish: true,
   sections: [
@@ -86,6 +86,87 @@ export const servicesPage = definePage({
       },
     }),
     defineSection({ key: "chapters", label: "Service chapters", description: "Rendered from published entries in the Services module.", locked: true, fields: {}, defaults: {} }),
+    defineSection({
+      key: "learningHub",
+      label: "SAP Learning Hub & certification access",
+      description:
+        "Flagship offering block. Commercial detail lives on the linked catalogue product — this section carries the editorial copy only, and deliberately shows no price.",
+      fields: {
+        eyebrow: field.text("Eyebrow", { max: 50, required: true }),
+        heading: field.text("Heading", { max: 90, required: true }),
+        description: field.textarea("Description", { max: 400, rows: 3, required: true }),
+        image: field.image("Visual", { required: true, help: "The SAP Learning Hub product render. Never a screenshot of the SAP platform." }),
+        benefits: field.list(
+          "Benefits",
+          "Benefit",
+          { title: field.text("Title", { max: 60, required: true }), description: field.textarea("Description", { max: 220, rows: 2, required: true }) },
+          { required: true, minItems: 1, maxItems: 4, help: "Four reads best. Only state what SAP lists for the Partner Edition." }
+        ),
+        features: field.stringList("Platform features", "Feature", {
+          max: 220,
+          maxItems: 8,
+          help: "Copied from SAP's own description of the Partner Edition. These are SAP's features, not services Saraswati delivers.",
+        }),
+        featuresAttribution: field.text("Features attribution", {
+          max: 160,
+          required: true,
+          help: "Names SAP as the provider of the features above. Do not remove it.",
+        }),
+        validityNote: field.text("Subscription validity", {
+          max: 160,
+          help: "Leave empty until a Super Admin has confirmed the exact duration and territory with SAP. The catalogue listing shows a 12-month option, but publishing that as a promise is an owner decision.",
+        }),
+        scopeNote: field.textarea("Scope and legal note", {
+          max: 400,
+          required: true,
+          rows: 3,
+          help: "Must keep the approved disclaimer's meaning: Saraswati provides access to an SAP subscription and does not itself deliver SAP training.",
+        }),
+        ctaLabel: field.text("Primary button label", { max: 40, required: true }),
+        ctaHref: field.link("Primary button destination", { required: true, help: "The existing catalogue product. Never a second, duplicate product page." }),
+        secondaryLabel: field.text("Secondary link label", { max: 40, required: true }),
+        secondaryHref: field.link("Secondary link destination", { required: true }),
+      },
+      defaults: {
+        eyebrow: "SAP learning & certification",
+        heading: "Learn, practice and advance your SAP journey.",
+        description:
+          "Access SAP Learning Hub Partner Edition through Saraswati Technologies — SAP's own learning resources, guided sessions and hands-on practice environments, provided as a subscription.",
+        image: "/images/generated/products/sap-learning-hub-partner-edition.png",
+        benefits: [
+          {
+            title: "Subscription access",
+            description: "Provided as an SAP Learning Hub Partner Edition subscription. Duration and territory are confirmed in writing before activation.",
+          },
+          {
+            title: "SAP learning resources",
+            description: "The learning content SAP makes available to Partner Edition subscribers, reached through SAP's own platform.",
+          },
+          {
+            title: "Certification opportunities",
+            description: "Four SAP certification exam attempts per year, as SAP lists for the Partner Edition. Certification outcomes are not guaranteed.",
+          },
+          {
+            title: "Practical learning",
+            description: "Hands-on practice systems and sandboxed SAP environments, prefilled with data and exercises.",
+          },
+        ],
+        features: [
+          "Expert-led live sessions covering deep dives and preparation to stay certified",
+          "Hands-on practice systems and sandboxed SAP environments, prefilled with data and exercises",
+          "Four SAP certification exam attempts per year, and unlimited assessments to stay certified",
+          "Learning analytics to support individual and team management",
+        ],
+        featuresAttribution: "Features listed by SAP for SAP Learning Hub, Partner Edition.",
+        validityNote: "",
+        scopeNote:
+          "Saraswati Technologies provides access to the SAP Learning Hub Partner Edition subscription. The learning content, live sessions, practice systems and certification exams are provided by SAP. We do not deliver SAP training ourselves, and we do not issue SAP certifications.",
+        ctaLabel: "Explore learning access",
+        ctaHref: "/products/sap-learning-hub-partner-edition",
+        secondaryLabel: "Request subscription details",
+        secondaryHref: "/contact?product=sap-learning-hub-partner-edition",
+      },
+    }),
     defineSection({ key: "scope", label: "Scope callout", description: "Layout section; its copy is maintained in code.", fields: {}, defaults: {} }),
     defineSection({ key: "feedback", label: "Page feedback", description: "Helpfulness rating prompt.", fields: {}, defaults: {} }),
     defineSection({

@@ -301,59 +301,105 @@ export const COMPANY_METRICS: CompanyMetric[] = [
   },
 ]
 
+/**
+ * A client review exactly as Saraswati Technologies publishes it on its own
+ * site. The quote is verbatim — paragraphs are kept as written — and the logo
+ * is the company's own mark, taken from the same published review block. No
+ * quote, author, role, rating or location on this list is written by us.
+ */
 export interface VerifiedTestimonial {
   id: string
-  name: string
-  role: string
+  /** Absent where the published review is attributed to the company only. */
+  name?: string
+  role?: string
   company: string
-  location: string
-  quote: string
+  /** Only where the published review states one. */
+  location?: string
+  /** Verbatim. Each entry is one paragraph, in the published order. */
+  quote: string[]
+  rating: 5
+  logo: {
+    src: string
+    alt: string
+    width: number
+    height: number
+  }
 }
 
+/**
+ * The reviews published at https://saraswatitechnologies.in/ (read 2026-12-04),
+ * with the company logos published beside them. This is the only list of client
+ * feedback on the site: the homepage carousel, /reviews and the About page all
+ * read from it, so a review can never drift between pages.
+ */
 export const VERIFIED_TESTIMONIALS: VerifiedTestimonial[] = [
-  {
-    id: "sun-metallics",
-    name: "Ajay Lalgarhia",
-    role: "Director",
-    company: "Sun Metallics & Alloys Pvt. Ltd.",
-    location: "Mumbai, India",
-    quote:
-      "Excellent SAP remote server access with prompt technical support whenever required. The team consistently ensures our SAP environment runs without disruption.",
-  },
-  {
-    id: "enfogen",
-    name: "Faraz Moshin",
-    role: "CEO",
-    company: "Enfogen Consulting",
-    location: "London, UK",
-    quote:
-      "Reliable SAP hosting infrastructure that enables our international consulting team to operate smoothly. Highly dependable 24x7 technical Basis support.",
-  },
   {
     id: "noblq",
     name: "Gireesh Tophakhane",
     role: "Vice President",
     company: "NoblQ",
-    location: "Global Operations",
-    quote:
-      "High uptime and dedicated Basis support for complex enterprise environments. Saraswati Technologies provides the stability our clients depend upon.",
+    rating: 5,
+    quote: [
+      "We have been using Saraswati Technologies ECC & S/4HANA dedicated server access services for the last five years. Throughout this time, your services have consistently been fast, secure, and safe.",
+      "Thank you for your continued support.",
+    ],
+    logo: { src: "/images/clients/noblq.jpg", alt: "NoblQ logo", width: 218, height: 101 },
   },
   {
     id: "logigogo",
     name: "Oritra Banerjee",
     role: "SAP Head",
     company: "Logigogo Consulting",
-    location: "Enterprise Practice",
-    quote:
-      "Seamless server provisioning and robust connectivity across our team. Their Basis expertise makes complex configuration requests straightforward.",
+    rating: 5,
+    quote: [
+      "We are currently utilizing Saraswati Technologies' dedicated SAP server hosting services for our supply chain and development operations.",
+      "By leveraging their ready-to-use systems pre-loaded with master data, we have significantly streamlined our Proof of Concept (POC) workflows. Furthermore, the competitive pricing of these hosting plans has allowed us to substantially reduce our overall POC costs.",
+    ],
+    logo: { src: "/images/clients/logigogo-consulting.jpg", alt: "Logigogo Consulting logo", width: 241, height: 200 },
   },
   {
     id: "sapocom",
     name: "Anurag Goel",
     role: "CEO",
     company: "SAPOCOM Technologies",
-    location: "Consulting Practice",
-    quote:
-      "Consistent performance and 24x7 technical availability for our implementation projects. The turnaround time for support requests is commendable.",
+    rating: 5,
+    quote: [
+      "We are currently utilizing Saraswati Technologies' dedicated SAP server hosting, which includes SSL-enabled functionality for cloud connections. We have found the service to be simple, fast, and secure.",
+    ],
+    logo: { src: "/images/clients/sapocom-technologies.jpg", alt: "SAPOCOM Technologies logo", width: 139, height: 97 },
+  },
+  {
+    id: "pax-identity",
+    name: "Manoj Kumar",
+    role: "Director",
+    company: "Pax Identity Limited",
+    rating: 5,
+    quote: [
+      "We are currently utilizing Saraswati Technologies' dedicated SAP server hosting for our SAP SuccessFactors integration. We are pleased to announce that, with the assistance of the ST team, we have successfully completed this integration in a cost-effective and efficient manner.",
+    ],
+    logo: { src: "/images/clients/pax-identity.png", alt: "Pax Identity logo", width: 243, height: 81 },
+  },
+  {
+    id: "tcube-ai",
+    name: "Rajesh Gupta",
+    role: "CEO",
+    company: "Tcube.AI",
+    rating: 5,
+    quote: [
+      "We are currently utilizing Saraswati Technologies' dedicated SAP server hosting services for our product development.",
+      "We have found the service to be highly secure, reliable, and fast. Additionally, the pricing is approximately 50% more cost-effective compared to other cloud service providers.",
+    ],
+    logo: { src: "/images/clients/tcube-ai.png", alt: "Tcube.AI logo", width: 450, height: 137 },
+  },
+  {
+    id: "in2it",
+    company: "In2IT Technologies",
+    location: "Noida, India",
+    rating: 5,
+    quote: [
+      "We are currently utilizing Saraswati Technologies' dedicated SAP hosting for our internal product development and integration services.",
+      "We would like to express our appreciation for your managed SAP S/4HANA server solutions. The services provided are cost-effective, and we are very satisfied with the level of support we have received.",
+    ],
+    logo: { src: "/images/clients/in2it-technologies.jpg", alt: "In2IT Technologies logo", width: 208, height: 161 },
   },
 ]

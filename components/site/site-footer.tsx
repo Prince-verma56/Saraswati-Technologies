@@ -3,6 +3,8 @@
 import * as React from "react"
 import { Container } from "@/components/layout/container"
 import { SiteBrand } from "@/components/site/site-brand"
+import { PostalAddress } from "@/components/site/postal-address"
+import { BusinessRegistration } from "@/components/site/business-registration"
 import { LineLink } from "@/components/ui/skiper-ui/skiper40"
 import {
   MapPin,
@@ -15,6 +17,7 @@ import {
 } from "lucide-react"
 import { useReducedMotion } from "@/hooks/use-reduced-motion"
 import { useSiteSettings } from "@/components/site/site-settings-provider"
+import type { PublicBusinessIdentity } from "@/lib/admin/validation/business-identity"
 import { phoneHref, phoneList, whatsappLink, type SiteSettings } from "@/lib/content/contact-links"
 
 // ── Authentic Brand Vector SVGs ─────────────────────────────────────────────
@@ -115,7 +118,7 @@ const WHATSAPP_MESSAGE = "Hello Saraswati Technologies, I would like to inquire 
  * - Clearly visible, non-selectable (pointer-events-none) architectural brand watermark.
  * - Compact, proportional height with full accessibility and reduced-motion compliance.
  */
-export function SiteFooter() {
+export function SiteFooter({ identity }: { identity?: PublicBusinessIdentity } = {}) {
   const prefersReducedMotion = useReducedMotion()
   const settings = useSiteSettings()
   const whatsappHref = whatsappLink(settings, WHATSAPP_MESSAGE)
@@ -190,7 +193,7 @@ export function SiteFooter() {
                   {/* Physical Address */}
                   <div className="flex items-start gap-2.5 text-body">
                     <MapPin className="size-3.5 text-primary shrink-0 mt-0.5" />
-                    <span className="leading-snug text-muted-foreground">{settings.address}</span>
+                    <PostalAddress value={settings.address} className="leading-snug text-muted-foreground" />
                   </div>
 
                   {/* Operations Timings */}
@@ -377,6 +380,12 @@ export function SiteFooter() {
         {/* ── 4. Bottom Signature Bar ────────────────────────────────────────── */}
         <div className="relative z-10 border-t border-border/80 bg-white/75 backdrop-blur-sm">
           <Container>
+            {/* Statutory identifiers, shown only once an administrator has
+                verified them internally and switched them on. */}
+            {identity?.hasPublishedIdentifiers && (
+              <BusinessRegistration identity={identity} className="border-b border-border/70 py-4" />
+            )}
+
             {/* Right padding keeps the back-to-top control clear of the WhatsApp button. */}
             <div className="flex flex-col items-center justify-between gap-3 pb-24 pt-4 text-xs text-muted-foreground sm:gap-4 md:flex-row md:pb-4 md:pr-20">
               {/* Left: Copyright */}

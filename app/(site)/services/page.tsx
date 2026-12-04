@@ -3,13 +3,14 @@ import { Fragment, type ReactNode } from "react"
 import { ServicesHero } from "@/components/services/services-hero"
 import { ServicesList } from "@/components/services/services-list"
 import { ServicesScopeCallout } from "@/components/services/services-scope-callout"
+import { LearningHubSection } from "@/components/services/learning-hub-section"
 import { PageFeedback } from "@/components/content/page-feedback"
 import { ContactCta } from "@/components/home/contact-cta"
 import { StructuredData } from "@/components/content/structured-data"
 import { defaultPageContent } from "@/lib/cms/define"
 import { servicesPage } from "@/lib/cms/pages/site-pages"
 import { getServiceChapters } from "@/lib/content/editorial"
-import { getPageContent } from "@/lib/content/site"
+import { getPageContent, pickImage } from "@/lib/content/site"
 import { buildMetadata } from "@/lib/content/seo"
 
 export function generateMetadata(): Promise<Metadata> {
@@ -24,11 +25,24 @@ export function generateMetadata(): Promise<Metadata> {
 export default async function ServicesPage() {
   const [page, chapters] = await Promise.all([getPageContent(servicesPage), getServiceChapters()])
   const content = page?.content ?? defaultPageContent(servicesPage)
+  const images = page?.images ?? {}
   const { sections } = content
   const cta = sections.cta.data
 
-  // Masthead and chapters are locked; scope, feedback and CTA follow the managed order.
+  // Masthead and chapters are locked; the Learning Hub block, scope, feedback
+  // and CTA follow the managed order and visibility.
   const flowing: Record<string, () => ReactNode> = {
+    learningHub: () => (
+      <LearningHubSection
+        content={sections.learningHub.data}
+        image={pickImage(
+          images,
+          sections.learningHub.data.image,
+          "/images/generated/products/sap-learning-hub-partner-edition.png",
+          "Illustrative glass render of an open book representing SAP Learning Hub"
+        )}
+      />
+    ),
     scope: () => <ServicesScopeCallout />,
     feedback: () => <PageFeedback question="Was this services overview useful?" />,
     cta: () => (

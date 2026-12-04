@@ -160,7 +160,13 @@ export function HomeProductExplorer({ eyebrow = "Our Products", heading = "Explo
 
         <div className="mt-10 grid items-start gap-8 lg:grid-cols-[17rem_minmax(0,1fr)] xl:grid-cols-[18rem_minmax(0,1fr)] xl:gap-10">
           {/* Desktop sidebar */}
-          <aside data-motion="slideIn" data-motion-from="left" className="sticky top-32 hidden self-start lg:block max-h-[calc(100svh-9.5rem)] overflow-y-auto overscroll-contain rounded-[1.5rem] [scrollbar-width:thin] [scrollbar-color:rgba(16,43,117,0.18)_transparent]" aria-label="Product filters">
+          {/* The filter rail scrolls on its own when it is taller than the viewport, but it
+              deliberately carries NO `overscroll-contain`: it is not a modal. With
+              containment, reaching its top or bottom with the pointer over it stopped the
+              page from scrolling at all — Lenis treats a contained scroller at its limit as
+              owning the gesture, and containment then blocks the browser from chaining to
+              the page. Chaining is exactly what this rail needs. */}
+          <aside data-motion="slideIn" data-motion-from="left" className="sticky top-32 hidden self-start lg:block max-h-[calc(100svh-9.5rem)] overflow-y-auto rounded-[1.5rem] [scrollbar-width:thin] [scrollbar-color:rgba(16,43,117,0.18)_transparent]" aria-label="Product filters">
             <FilterPanel idPrefix="home-desktop" groups={groups} activeCount={activeCount} onClear={resetFilters} />
           </aside>
 

@@ -6,7 +6,7 @@ import { ContactForm } from "@/components/contact/contact-form"
 import { Skeleton } from "@/components/ui/skeleton"
 import { contactPage } from "@/lib/cms/pages/site-pages"
 import { defaultPageContent } from "@/lib/cms/define"
-import { getCompanySettings, getPageContent } from "@/lib/content/site"
+import { getBusinessIdentity, getCompanySettings, getPageContent } from "@/lib/content/site"
 import { buildMetadata } from "@/lib/content/seo"
 
 export function generateMetadata(): Promise<Metadata> {
@@ -38,14 +38,14 @@ function ContactFallback() {
 }
 
 export default async function ContactPage() {
-  const [page, settings] = await Promise.all([getPageContent(contactPage), getCompanySettings()])
+  const [page, settings, identity] = await Promise.all([getPageContent(contactPage), getCompanySettings(), getBusinessIdentity()])
   const content = page?.content ?? defaultPageContent(contactPage)
   return (
     <div className="w-full py-12 sm:py-16 md:py-20 bg-background">
       <Container>
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
           <div className="lg:col-span-5">
-            <ContactDetails settings={settings} intro={content.sections.intro.data} escalation={content.sections.escalation} />
+            <ContactDetails settings={settings} intro={content.sections.intro.data} escalation={content.sections.escalation} identity={identity} />
           </div>
           <div className="lg:col-span-7">
             <Suspense fallback={<ContactFallback />}>
