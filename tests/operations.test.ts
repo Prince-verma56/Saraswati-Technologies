@@ -6,6 +6,7 @@ import { cacheAside, invalidateCacheTags } from "@/lib/server/cache"
 import { csvCell, toCsv } from "@/lib/server/csv"
 import { getDb } from "@/lib/server/db/client"
 import { auditLogs, enquiries, enquiryNotes } from "@/lib/server/db/schema"
+import { DEFAULT_SERVICE_PRICING_INPUT } from "@/lib/admin/validation/pricing"
 import { assertSafeSvg, processUpload, sniffMime } from "@/lib/server/media-validation"
 import { hitRateLimit, peekRateLimit } from "@/lib/server/rate-limit"
 import { withRedis } from "@/lib/server/redis"
@@ -113,6 +114,7 @@ describe("media", () => {
       shortDescription: "",
       fullDescription: "",
       coverImageId: asset.id,
+      pricing: DEFAULT_SERVICE_PRICING_INPUT,
       gallery: [],
       keyFeatures: [],
       technicalScope: [],

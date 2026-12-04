@@ -55,6 +55,19 @@ export const services = pgTable(
     technicalScope: jsonb("technical_scope").$type<ScopeItem[]>().notNull().default([]),
     /** Presentation variant used by the handcrafted /services page. */
     layout: varchar("layout", { length: 20 }).notNull().default("split"),
+    /**
+     * Commercial information. Services default to "quote": the company
+     * publishes no fixed service fee, so a figure appears only once the
+     * business verifies one and an administrator switches the mode.
+     */
+    pricingMode: varchar("pricing_mode", { length: 16 }).notNull().default("quote"),
+    priceAmount: integer("price_amount"),
+    currency: varchar("currency", { length: 3 }).notNull().default("INR"),
+    priceLabel: varchar("price_label", { length: 60 }).notNull().default(""),
+    billingPeriod: varchar("billing_period", { length: 60 }).notNull().default(""),
+    taxDisplayText: varchar("tax_display_text", { length: 160 }).notNull().default(""),
+    pricingDescription: varchar("pricing_description", { length: 240 }).notNull().default(""),
+    showPrice: boolean("show_price").notNull().default(false),
     ...editorialColumns(),
   },
   (table) => [

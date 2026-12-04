@@ -10,6 +10,7 @@
  *   - company/system settings from content/footer.ts
  *   - the seven verified services from content/services.ts (only if the
  *     services table is completely empty)
+ *   - the verified product prices read from the company's own published store
  * No administrators, enquiries, case studies or job listings are invented.
  */
 import { readFile } from "node:fs/promises"
@@ -29,6 +30,7 @@ async function main() {
   const { ensureAccessControlCatalog } = await import("@/lib/server/services/access-catalog")
   const { ensurePageRows, rebuildPageMediaUsages, recordInitialPageRevisions } = await import("@/lib/server/services/page-service")
   const { ensureSettingsRows } = await import("@/lib/server/services/settings-service")
+  const { ensureProductPricingRows } = await import("@/lib/server/services/product-pricing-service")
   const { syncMediaUsages } = await import("@/lib/server/services/media-service")
   const { createRevision } = await import("@/lib/server/services/revisions")
   const { recordAudit } = await import("@/lib/server/audit")
@@ -96,11 +98,37 @@ async function main() {
           keyFeatures: chapter.deliverables,
           technicalScope: (chapter.steps ?? []).map((step) => ({ title: step.title, description: step.text })),
           layout: chapter.layout,
+          // No fixed service fee is published, so every service starts on quote.
+          pricing: {
+            pricingMode: "quote" as const,
+            priceAmount: null,
+            currency: "INR" as const,
+            priceLabel: "",
+            billingPeriod: "",
+            taxDisplayText: "",
+            pricingDescription: "",
+            showPrice: false,
+          },
         }
         const snapshot = { ...data, redirectFrom: [] as string[] }
         const [row] = await tx
           .insert(schema.services)
-          .values({ ...data, position, status: "published", publishedSlug: data.slug, publishedData: snapshot, publishedAt: new Date() })
+          .values({
+            ...data,
+            pricingMode: data.pricing.pricingMode,
+            priceAmount: data.pricing.priceAmount,
+            currency: data.pricing.currency,
+            priceLabel: data.pricing.priceLabel,
+            billingPeriod: data.pricing.billingPeriod,
+            taxDisplayText: data.pricing.taxDisplayText,
+            pricingDescription: data.pricing.pricingDescription,
+            showPrice: data.pricing.showPrice,
+            position,
+            status: "published",
+            publishedSlug: data.slug,
+            publishedData: snapshot,
+            publishedAt: new Date(),
+          })
           .returning({ id: schema.services.id })
         await createRevision(tx, { entityType: "service", entityId: row.id, kind: "publish", summary: "Imported from the verified /services content", snapshot, actor: system })
         if (data.coverImageId) await syncMediaUsages(tx, "service", row.id, [{ value: data.coverImageId, field: "cover", label: `Service › ${data.title}` }])
@@ -108,17 +136,22 @@ async function main() {
       }
     }
 
+    // Verified commercial figures from the company's own published store.
+    const pricingCreated = await ensureProductPricingRows(tx)
+
     await recordAudit(tx, {
       actor: null,
       action: "system.seeded",
       entityType: "system",
-      summary: `Seed applied: ${registered} media, ${pagesCreated} pages, ${servicesCreated} services added`,
+      summary: `Seed applied: ${registered} media, ${pagesCreated} pages, ${servicesCreated} services, ${pricingCreated} product prices added`,
       request: cli,
     })
-    return { registered, pagesCreated, servicesCreated }
+    return { registered, pagesCreated, servicesCreated, pricingCreated }
   })
 
-  console.log(`Done. Media registered: ${summary.registered}, pages created: ${summary.pagesCreated}, services imported: ${summary.servicesCreated}.`)
+  console.log(
+    `Done. Media registered: ${summary.registered}, pages created: ${summary.pagesCreated}, services imported: ${summary.servicesCreated}, product prices written: ${summary.pricingCreated}.`
+  )
   await closeRedis()
   await closeDb()
 }

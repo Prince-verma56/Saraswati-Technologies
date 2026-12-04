@@ -6,7 +6,8 @@ import { Check } from "lucide-react"
 
 interface CartToastProps {
   title: string
-  durationMonths?: number
+  /** The published configuration chosen, when the product publishes options. */
+  configuration?: string
   quantity?: number
 }
 
@@ -14,7 +15,7 @@ interface CartToastProps {
  * Displays a refined, compact confirmation toast at the bottom-left of the viewport.
  * Avoids covering header navigation, the cart icon, or the right-side cart drawer.
  */
-export function showCartToast({ title, durationMonths, quantity }: CartToastProps) {
+export function showCartToast({ title, configuration, quantity }: CartToastProps) {
   // Clear any existing active cart toast to prevent stacking during rapid clicks
   toast.dismiss("cart-success-toast")
 
@@ -32,10 +33,10 @@ export function showCartToast({ title, durationMonths, quantity }: CartToastProp
           <p className="text-xs font-bold text-ink truncate leading-tight">
             {title} added to bag
           </p>
-          {(durationMonths || quantity) && (
+          {(configuration || quantity) && (
             <p className="text-[11px] text-muted-foreground truncate leading-tight mt-0.5">
-              {durationMonths ? `${durationMonths} Mo. term` : ""}
-              {durationMonths && quantity ? " • " : ""}
+              {configuration ?? ""}
+              {configuration && quantity ? " • " : ""}
               {quantity ? `${quantity} instance${quantity > 1 ? "s" : ""}` : ""}
             </p>
           )}

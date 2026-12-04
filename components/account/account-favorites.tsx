@@ -115,7 +115,7 @@ export function AccountFavorites() {
                     product.visualUrl
                   const targetLineId = generateLineId(
                     product.id,
-                    3,
+                    undefined,
                     product.deployment
                   )
 
@@ -125,13 +125,11 @@ export function AccountFavorites() {
                     productTitle: product.title,
                     productSlug: product.slug,
                     deploymentLabel: product.deployment,
-                    durationMonths: 3,
                     quantity: 1,
                     currency: "INR",
                     deliveryEstimate: "24-48 Business Hours",
                     image: resolvedImage || undefined,
                     category: product.category,
-                    pricingModel: "quote",
                   })
 
                   openCartDrawer()
@@ -157,7 +155,6 @@ export function AccountFavorites() {
                           setLastAddedLineId(null)
                           showCartToast({
                             title: product.title,
-                            durationMonths: 3,
                             quantity: 1,
                           })
                         },
@@ -166,7 +163,6 @@ export function AccountFavorites() {
                       setLastAddedLineId(null)
                       showCartToast({
                         title: product.title,
-                        durationMonths: 3,
                         quantity: 1,
                       })
                     }
@@ -174,7 +170,6 @@ export function AccountFavorites() {
                     setLastAddedLineId(null)
                     showCartToast({
                       title: product.title,
-                      durationMonths: 3,
                       quantity: 1,
                     })
                   }

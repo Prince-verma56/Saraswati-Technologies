@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import { describe, it } from "node:test"
 import { eq } from "drizzle-orm"
 import type { CaseStudyData, JobData, ServiceData } from "@/lib/admin/validation/editorial"
+import { DEFAULT_SERVICE_PRICING_INPUT } from "@/lib/admin/validation/pricing"
 import { getDb } from "@/lib/server/db/client"
 import { mediaAssets } from "@/lib/server/db/schema"
 import { createCaseStudy, publishCaseStudy, readPublishedCaseStudies, updateCaseStudy } from "@/lib/server/services/case-study-service"
@@ -38,6 +39,7 @@ const service = (overrides: Partial<ServiceData> = {}): ServiceData => ({
   keyFeatures: ["Scheduled database backups"],
   technicalScope: [],
   layout: "split",
+  pricing: DEFAULT_SERVICE_PRICING_INPUT,
   ...overrides,
 })
 

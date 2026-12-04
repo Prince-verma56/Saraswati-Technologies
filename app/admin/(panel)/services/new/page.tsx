@@ -1,5 +1,6 @@
 import type { Metadata } from "next"
 import { ServiceEditor } from "@/components/admin/services/service-editor"
+import { DEFAULT_SERVICE_PRICING_INPUT } from "@/lib/admin/validation/pricing"
 import { AccessDenied, PageHeader } from "@/components/admin/ui/primitives"
 import { can } from "@/lib/server/auth/guards"
 import { requireAdminPage } from "@/lib/server/auth/page-guard"
@@ -20,7 +21,7 @@ export default async function NewServicePage() {
         breadcrumbs={[{ label: "Dashboard", href: "/admin" }, { label: "Services", href: "/admin/services" }, { label: "New" }]}
       />
       <ServiceEditor
-        initial={{ title: "", slug: "", category: "", shortDescription: "", fullDescription: "", coverImageId: null, gallery: [], keyFeatures: [], technicalScope: [], layout: "split" }}
+        initial={{ title: "", slug: "", category: "", shortDescription: "", fullDescription: "", coverImageId: null, gallery: [], keyFeatures: [], technicalScope: [], layout: "split", pricing: DEFAULT_SERVICE_PRICING_INPUT }}
         meta={{ id: null, status: "draft", publishedSlug: null, publishedAt: null, updatedAt: null, updatedByName: null, hasUnpublishedChanges: false }}
         media={{}}
         revisions={[]}

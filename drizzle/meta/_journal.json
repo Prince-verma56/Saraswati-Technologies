@@ -22,6 +22,27 @@
       "when": 1796274315573,
       "tag": "0002_soft_delete_editorial",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796359750978,
+      "tag": "0003_product_and_service_pricing",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796360564335,
+      "tag": "0004_home_about_2018_milestone",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796361010272,
+      "tag": "0005_about_page_sections",
+      "breakpoints": true
     }
   ]
 }

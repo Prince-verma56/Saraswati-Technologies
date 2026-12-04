@@ -1,6 +1,7 @@
 import Image from "next/image"
 import Link from "next/link"
 import { ArrowRight } from "lucide-react"
+import { ProductPrice } from "@/components/catalogue/product-price"
 import type { CatalogueProduct } from "@/data/catalogue/products-data"
 import { cn } from "@/lib/utils"
 
@@ -56,16 +57,23 @@ export function FeaturedProductCard({ product, description, image, highlighted =
       >
         {product.title}
       </h3>
-      <div className="mt-1 flex flex-1 items-center gap-2.5 2xl:gap-3">
-        <p
-          id={descriptionId}
-          className={cn(
-            "line-clamp-3 min-w-0 flex-1 text-[12.75px] leading-[1.45] lg:text-[12.5px] 2xl:text-[13px]",
-            highlighted ? "text-white/85" : "text-body/85 transition-colors duration-300 group-hover:text-white/85 group-focus-visible:text-white/85"
-          )}
-        >
-          {description}
-        </p>
+      <p
+        id={descriptionId}
+        className={cn(
+          "mt-1 line-clamp-2 min-w-0 flex-1 text-[12.75px] leading-[1.45] lg:text-[12.5px] 2xl:text-[13px]",
+          highlighted ? "text-white/85" : "text-body/85 transition-colors duration-300 group-hover:text-white/85 group-focus-visible:text-white/85"
+        )}
+      >
+        {description}
+      </p>
+
+      {/* Price and action share the card footer, so all four cards keep one baseline. */}
+      <div className="mt-2 flex items-end justify-between gap-2.5 2xl:gap-3">
+        <ProductPrice
+          slug={product.slug}
+          onDark={highlighted}
+          className={cn(!highlighted && "transition-colors duration-300 group-hover:[&_*]:text-white group-focus-visible:[&_*]:text-white")}
+        />
         <span aria-hidden="true" className="featured-card-arrow flex size-8 shrink-0 items-center justify-center rounded-full 2xl:size-9">
           <ArrowRight className="size-3.5 2xl:size-4" strokeWidth={2.4} />
         </span>

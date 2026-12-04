@@ -1,5 +1,6 @@
 import { z } from "zod"
 import { isSafeHref, UUID_PATTERN } from "@/lib/cms/fields"
+import { DEFAULT_SERVICE_PRICING_INPUT, servicePricingSchema } from "./pricing"
 
 /** URL slugs: lowercase words separated by single hyphens. */
 export const slugSchema = z
@@ -67,6 +68,8 @@ export const serviceInputSchema = z.object({
     .max(12, "Add at most 12 scope items.")
     .transform((items) => items.filter((item) => item.title !== "" || item.description !== "")),
   layout: z.enum(SERVICE_LAYOUTS),
+  /** Commercial block. Absent from revisions taken before pricing existed. */
+  pricing: servicePricingSchema.default(DEFAULT_SERVICE_PRICING_INPUT),
 })
 export type ServiceInput = z.input<typeof serviceInputSchema>
 export type ServiceData = z.output<typeof serviceInputSchema>

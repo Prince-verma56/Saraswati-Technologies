@@ -10,6 +10,7 @@ import { PublishPanel, RevisionList, useUnsavedChangesWarning, type RevisionItem
 import { SlugField } from "../editorial/slug-field"
 import type { SeoFormValues } from "@/lib/admin/seo-values"
 import { SeoForm } from "../seo/seo-form"
+import { CommercialFields, PricePreview } from "../pricing/pricing-fields"
 import { FormError, SelectField, TextAreaField, TextField } from "../ui/fields"
 import { Repeater, StringListEditor } from "../ui/list-editors"
 import { MediaPicker } from "../ui/media-picker"
@@ -168,6 +169,31 @@ export function ServiceEditor({ initial, meta, media: initialMedia, revisions, s
                     </>
                   )}
                 />
+              </div>
+            </Panel>
+
+            <Panel
+              title="Pricing & commercial information"
+              description="Services default to “Request a quote”: the company publishes no fixed service fee. Only switch to an amount once the business has verified one."
+            >
+              <div className="grid gap-5">
+                <CommercialFields
+                  values={values.pricing}
+                  onChange={(patch) => setValues((current) => ({ ...current, pricing: { ...current.pricing, ...patch } }))}
+                  fieldErrors={Object.fromEntries(Object.entries(fieldErrors).map(([key, value]) => [key.replace(/^pricing\./, ""), value]))}
+                  amountHint="Whole rupees. Only enter a figure the business has confirmed for this service."
+                  periodHint="Leave empty unless the business has confirmed a billing period."
+                />
+                <TextAreaField
+                  label="Pricing description"
+                  value={values.pricing.pricingDescription}
+                  onValueChange={(pricingDescription) => setValues((current) => ({ ...current, pricing: { ...current.pricing, pricingDescription } }))}
+                  maxLength={240}
+                  rows={2}
+                  hint="One public sentence under the price, e.g. what the fee covers."
+                  error={fieldErrors["pricing.pricingDescription"]?.[0]}
+                />
+                <PricePreview values={values.pricing} />
               </div>
             </Panel>
 

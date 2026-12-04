@@ -27,6 +27,7 @@ export const CACHE_TAGS = {
   settings: "settings",
   page: (key: string) => `page:${key}`,
   services: "services",
+  productPricing: "product-pricing",
   caseStudies: "case-studies",
   jobs: "jobs",
   seo: "seo",

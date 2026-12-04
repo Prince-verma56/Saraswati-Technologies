@@ -1,109 +1,85 @@
 import * as React from "react"
+import Image from "next/image"
 import Link from "next/link"
+import { ArrowRight, Clock, MapPin, Phone, ShieldCheck } from "lucide-react"
 import { Container } from "@/components/layout/container"
 import { Button } from "@/components/ui/button"
-import { MapPin, Phone, Clock, ArrowRight } from "lucide-react"
 import { COMPANY_CONTACT_DETAILS } from "@/content/footer"
 
-/** `phone` comes from Company Settings; the verified default is the primary support line. */
+/**
+ * The operations centre, told with the facts the company itself publishes: the
+ * Sri Ganganagar address, 24×7×365 operation, the direct escalation numbers and
+ * the SAP PE Service Partner relationship held since 2021.
+ *
+ * Earlier drafts of this section listed hardware brands, power topology,
+ * carrier redundancy, cloud peering regions and a P1 response time. None of
+ * those are published by the business, so they are not shown here; they are
+ * recorded in brain/06-execution/ABOUT_PAGE_REDESIGN_REPORT.md for the owner to
+ * verify before anybody publishes them.
+ *
+ * `phone` comes from Company Settings; the verified default is the primary support line.
+ */
 export function AboutFacility({ phone = COMPANY_CONTACT_DETAILS.phones[0] }: { phone?: string } = {}) {
+  const facts = [
+    { icon: MapPin, label: "Physical facility", value: "RV-2, Ridhi Sidhi Enclave, Phase 1, Behind Ridhi Sidhi Mall, Sri Ganganagar, Rajasthan 335001, India." },
+    { icon: Clock, label: "Operating hours", value: "24×7×365, continuous." },
+    { icon: Phone, label: "Direct escalation", value: phone },
+    { icon: ShieldCheck, label: "SAP relationship", value: "SAP PartnerEdge Service Partner since 2021." },
+  ]
+
   return (
-    <section className="py-16 sm:py-20 bg-background">
+    <section className="section-y bg-background" aria-labelledby="about-facility-heading">
       <Container>
-        <div className="rounded-3xl border border-border/80 bg-white p-6 sm:p-10 md:p-12 shadow-xs">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-            {/* Left Info */}
-            <div className="lg:col-span-7 space-y-4 text-left">
-              <div className="inline-flex items-center gap-2">
-                <span className="text-xs font-bold tracking-widest text-primary uppercase">
-                  Operations Center
-                </span>
-              </div>
+        <div className="surface-card overflow-hidden rounded-[2rem]">
+          <div className="grid lg:grid-cols-12">
+            {/* Visual */}
+            <div className="relative order-first min-h-[16rem] lg:order-last lg:col-span-5 lg:min-h-full">
+              <Image
+                src="/images/experience/infrastructure-security.webp"
+                alt="Secured infrastructure inside an operations facility"
+                fill
+                sizes="(max-width: 1024px) 100vw, 40vw"
+                className="object-cover"
+              />
+              <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-brand-night/55 via-brand-night/10 to-transparent lg:bg-gradient-to-r" />
+            </div>
 
-              <h2 data-motion="textLineReveal" className="text-2xl sm:text-3xl font-extrabold text-ink tracking-tight">
-                Our 24x7 Network Operations Center (NOC)
+            {/* Copy */}
+            <div className="lg:col-span-7 p-6 sm:p-10 md:p-12">
+              <p data-motion="softReveal" className="text-eyebrow text-primary">
+                Operations centre
+              </p>
+              <h2 id="about-facility-heading" data-motion="lines" data-motion-delay="0.1" className="text-section mt-4 text-ink">
+                One desk, in one place, around the clock
               </h2>
-
-              <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
-                Rather than operating through faceless virtual intermediaries, our engineering desk operates directly from our physical operations center in Sri Ganganagar, Rajasthan. Our team monitors server health, investigates dumps, and assists enterprise clients around the clock.
+              <p data-motion="softReveal" data-motion-delay="0.2" className="mt-5 max-w-xl text-[15px] leading-relaxed text-body">
+                Our engineering desk works from our own operations centre in Sri Ganganagar, Rajasthan. The team watches server health, investigates dumps and answers clients directly — not through an intermediary.
               </p>
 
-              <div className="space-y-3 pt-2 text-xs">
-                <div className="flex items-start gap-3 p-3.5 rounded-2xl bg-surface border border-border/70">
-                  <MapPin className="size-4 text-primary shrink-0 mt-0.5" />
-                  <div>
-                    <span className="font-bold text-ink block">Physical Facility</span>
-                    <span className="text-muted-foreground">
-                      RV-2, Ridhi Sidhi Enclave, Phase 1, Behind Ridhi Sidhi Mall, Sri Ganganagar, Rajasthan 335001, India.
-                    </span>
+              <dl data-motion="staggerReveal" data-motion-children="slideIn" className="mt-8 grid gap-3 sm:grid-cols-2">
+                {facts.map(({ icon: Icon, label, value }) => (
+                  <div key={label} className="rounded-2xl border border-ink/8 bg-brand-mist/60 p-4">
+                    <dt className="flex items-center gap-2 text-[10.5px] font-bold uppercase tracking-[0.13em] text-body/70">
+                      <Icon aria-hidden="true" className="size-3.5 text-primary" />
+                      {label}
+                    </dt>
+                    <dd className="mt-1.5 text-[13px] font-semibold leading-relaxed text-ink">{value}</dd>
                   </div>
-                </div>
+                ))}
+              </dl>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div className="flex items-center gap-2.5 p-3 rounded-xl bg-surface border border-border/70">
-                    <Clock className="size-4 text-primary shrink-0" />
-                    <div>
-                      <span className="font-bold text-ink block text-[11px]">NOC Coverage</span>
-                      <span className="text-[11px] text-muted-foreground">24x7x365 Continuous</span>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2.5 p-3 rounded-xl bg-surface border border-border/70">
-                    <Phone className="size-4 text-primary shrink-0" />
-                    <div>
-                      <span className="font-bold text-ink block text-[11px]">Direct Escalation</span>
-                      <span className="text-[11px] text-muted-foreground">{phone}</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="pt-2 flex flex-wrap items-center gap-3">
-                <Button
-                  size="sm"
-                  className="text-xs font-bold gap-1.5"
-                  render={<Link href="/contact" />}
-                >
-                  <span>Connect With Our Team</span>
-                  <ArrowRight className="size-3.5" />
+              <div className="mt-8 flex flex-wrap items-center gap-3">
+                <Button className="h-11 gap-2 rounded-full bg-ink px-6 text-sm font-semibold text-white hover:bg-primary" render={<Link href="/contact" />}>
+                  Connect with our team
+                  <ArrowRight className="size-4" />
                 </Button>
                 <Button
                   variant="outline"
-                  size="sm"
-                  className="text-xs font-semibold"
+                  className="h-11 rounded-full border-ink/15 px-6 text-sm font-semibold text-ink hover:border-primary/40 hover:text-primary"
                   render={<Link href="/services" />}
                 >
-                  View Technical Scope
+                  View technical scope
                 </Button>
-              </div>
-            </div>
-
-            {/* Right Honest Visual Panel */}
-            <div className="lg:col-span-5 p-6 rounded-2xl bg-surface-soft/60 border border-border/80 text-left space-y-4">
-              <span className="text-xs font-bold text-ink uppercase tracking-wider block">
-                Facility Credentials
-              </span>
-              <div className="space-y-2.5 text-xs text-muted-foreground">
-                <div className="flex items-center justify-between py-2 border-b border-border/60">
-                  <span>Power Redundancy</span>
-                  <span className="font-semibold text-ink">Dual-Grid + UPS Battery Backup</span>
-                </div>
-                <div className="flex items-center justify-between py-2 border-b border-border/60">
-                  <span>Network Carrier</span>
-                  <span className="font-semibold text-ink">Multi-Tier Redundant Fiber</span>
-                </div>
-                <div className="flex items-center justify-between py-2 border-b border-border/60">
-                  <span>On-Premises Hardware</span>
-                  <span className="font-semibold text-ink">Supermicro & Dell Enterprise Racks</span>
-                </div>
-                <div className="flex items-center justify-between py-2 border-b border-border/60">
-                  <span>Cloud Peering</span>
-                  <span className="font-semibold text-ink">Direct Mumbai & Pune Regions</span>
-                </div>
-                <div className="flex items-center justify-between py-2">
-                  <span>Escalation Response</span>
-                  <span className="font-semibold text-emerald-600">Sub-30 Minute Telemetry P1</span>
-                </div>
               </div>
             </div>
           </div>

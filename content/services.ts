@@ -5,6 +5,8 @@
  */
 export type ServiceLayout = "feature" | "split" | "split-reverse" | "process" | "spec"
 
+import type { ServicePricing } from "@/lib/pricing/types"
+
 export interface ServiceChapter {
   id: string
   label: string
@@ -18,6 +20,12 @@ export interface ServiceChapter {
   steps?: { title: string; text: string }[]
   /** Public detail page, when the service is published in the admin. */
   detailHref?: string
+  /**
+   * Commercial information from the Services module. No fixed service fee is
+   * published, so the built-in chapters below carry none and every service
+   * invites an enquiry until the business verifies a figure.
+   */
+  pricing?: ServicePricing
 }
 
 export const SERVICES: ServiceChapter[] = [

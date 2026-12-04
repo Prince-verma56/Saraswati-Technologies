@@ -68,7 +68,7 @@ export function SearchView() {
 
     const resolvedImage =
       getProductImage(product.slug) || product.image || product.visualUrl
-    const targetLineId = generateLineId(product.id, 3, product.deployment)
+    const targetLineId = generateLineId(product.id, undefined, product.deployment)
 
     addToCart({
       id: targetLineId,
@@ -76,13 +76,11 @@ export function SearchView() {
       productTitle: product.title,
       productSlug: product.slug,
       deploymentLabel: product.deployment,
-      durationMonths: 3,
       quantity: 1,
       currency: "INR",
       deliveryEstimate: "24-48 Business Hours",
       image: resolvedImage || undefined,
       category: product.category,
-      pricingModel: "quote",
     })
 
     openCartDrawer()
@@ -106,7 +104,6 @@ export function SearchView() {
             setLastAddedLineId(null)
             showCartToast({
               title: product.title,
-              durationMonths: 3,
               quantity: 1,
             })
           },
@@ -115,7 +112,6 @@ export function SearchView() {
         setLastAddedLineId(null)
         showCartToast({
           title: product.title,
-          durationMonths: 3,
           quantity: 1,
         })
       }
@@ -123,7 +119,6 @@ export function SearchView() {
       setLastAddedLineId(null)
       showCartToast({
         title: product.title,
-        durationMonths: 3,
         quantity: 1,
       })
     }

@@ -48,6 +48,18 @@ export async function getServiceChapters(): Promise<ServiceChapter[]> {
       deliverables: service.keyFeatures,
       steps: service.technicalScope.map((item) => ({ title: item.title, text: item.description })),
       detailHref: `/services/${service.slug}`,
+      pricing: service.pricing
+        ? {
+            mode: service.pricing.pricingMode,
+            amount: service.pricing.priceAmount,
+            currency: "INR",
+            label: service.pricing.priceLabel,
+            billingPeriod: service.pricing.billingPeriod,
+            taxDisplayText: service.pricing.taxDisplayText,
+            pricingDescription: service.pricing.pricingDescription,
+            showPrice: service.pricing.showPrice,
+          }
+        : undefined,
     }
   })
 }

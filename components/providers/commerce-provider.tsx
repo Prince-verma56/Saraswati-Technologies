@@ -9,25 +9,23 @@ interface AddToCartInput {
   productTitle: string
   productSlug: string
   deploymentLabel: string
-  durationMonths?: number
-  unitPrice?: number
+  /** A published configuration option, or empty for the single standard one. */
+  variantLabel?: string
   currency?: string
   quantity?: number
   deliveryEstimate?: string
   image?: string
   category?: string
-  pricingModel?: "quote" | "fixed" | "subscription"
 }
 
 interface CommerceContextValue {
   cart: CartItem[]
   addToCart: (item: AddToCartInput) => void
   removeFromCart: (itemIdOrProductId: string) => void
-  updateDuration: (itemIdOrProductId: string, months: number) => void
+  updateVariant: (itemIdOrProductId: string, variantLabel: string) => void
   updateQuantity: (itemIdOrProductId: string, quantity: number) => void
   clearCart: () => void
   cartCount: number
-  cartSubtotal: number
   favorites: string[] // slugs
   toggleFavorite: (slug: string) => void
   isFavorite: (slug: string) => boolean
@@ -43,11 +41,13 @@ interface CommerceContextValue {
 
 const CommerceContext = React.createContext<CommerceContextValue | null>(null)
 
-const CART_STORAGE_KEY = "saraswati_cart_items_v2"
+const CART_STORAGE_KEY = "saraswati_cart_items_v3"
 const FAVORITES_STORAGE_KEY = "saraswati_favorites_v1"
 
-export function generateLineId(productId: string, duration: number, deployment: string): string {
-  return `${productId}-${duration}mo-${deployment.toLowerCase().replace(/\s+/g, "-")}`
+/** One line per product + configuration + deployment. */
+export function generateLineId(productId: string, variantLabel: string | undefined, deployment: string): string {
+  const configuration = (variantLabel || "standard").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "")
+  return `${productId}-${configuration}-${deployment.toLowerCase().replace(/\s+/g, "-")}`
 }
 
 export function CommerceProvider({ children }: { children: React.ReactNode }) {
@@ -79,8 +79,7 @@ export function CommerceProvider({ children }: { children: React.ReactNode }) {
           // Ensure each item has a valid stable ID
           const normalized = parsed.map((item) => ({
             ...item,
-            id: item.id || generateLineId(item.productId, item.durationMonths || 1, item.deploymentLabel || "cloud"),
-            durationMonths: item.durationMonths || 1,
+            id: item.id || generateLineId(item.productId, item.variantLabel, item.deploymentLabel || "cloud"),
             currency: item.currency || "INR",
           }))
           setCart(normalized)
@@ -119,9 +118,8 @@ export function CommerceProvider({ children }: { children: React.ReactNode }) {
   }, [favorites, isLoaded])
 
   const addToCart = React.useCallback((input: AddToCartInput) => {
-    const duration = input.durationMonths ?? 3
     const deployment = input.deploymentLabel || "Cloud"
-    const lineId = input.id || generateLineId(input.productId, duration, deployment)
+    const lineId = input.id || generateLineId(input.productId, input.variantLabel, deployment)
     const qtyToAdd = input.quantity && input.quantity > 0 ? input.quantity : 1
 
     // Mark line so its thumbnail starts hidden until the flight animation completes
@@ -146,14 +144,12 @@ export function CommerceProvider({ children }: { children: React.ReactNode }) {
         productTitle: input.productTitle,
         productSlug: input.productSlug,
         deploymentLabel: deployment,
-        durationMonths: duration,
+        variantLabel: input.variantLabel,
         quantity: qtyToAdd,
-        unitPrice: input.unitPrice,
         currency: input.currency || "INR",
         deliveryEstimate: input.deliveryEstimate || "24-48 Business Hours",
         image: input.image,
         category: input.category,
-        pricingModel: input.pricingModel || "quote",
       }
       return [...prev, newItem]
     })
@@ -165,7 +161,7 @@ export function CommerceProvider({ children }: { children: React.ReactNode }) {
     )
   }, [])
 
-  const updateDuration = React.useCallback((itemIdOrProductId: string, newMonths: number) => {
+  const updateVariant = React.useCallback((itemIdOrProductId: string, variantLabel: string) => {
     setCart((prev) => {
       const targetIdx = prev.findIndex(
         (i) => i.id === itemIdOrProductId || i.productId === itemIdOrProductId
@@ -173,7 +169,7 @@ export function CommerceProvider({ children }: { children: React.ReactNode }) {
       if (targetIdx === -1) return prev
 
       const target = prev[targetIdx]
-      const newLineId = generateLineId(target.productId, newMonths, target.deploymentLabel)
+      const newLineId = generateLineId(target.productId, variantLabel, target.deploymentLabel)
 
       // Check if a line with this new configuration already exists
       const existingIdx = prev.findIndex((i) => i.id === newLineId && i.id !== target.id)
@@ -187,12 +183,12 @@ export function CommerceProvider({ children }: { children: React.ReactNode }) {
         return updated.filter((_, idx) => idx !== targetIdx)
       }
 
-      // Otherwise simply update duration and ID of the target
+      // Otherwise simply update the configuration and ID of the target
       const updated = [...prev]
       updated[targetIdx] = {
         ...target,
         id: newLineId,
-        durationMonths: newMonths,
+        variantLabel,
       }
       return updated
     })
@@ -234,20 +230,15 @@ export function CommerceProvider({ children }: { children: React.ReactNode }) {
     return cart.reduce((sum, item) => sum + item.quantity, 0)
   }, [cart])
 
-  const cartSubtotal = React.useMemo(() => {
-    return cart.reduce((sum, item) => sum + (item.unitPrice || 0) * item.quantity, 0)
-  }, [cart])
-
   const value = React.useMemo<CommerceContextValue>(
     () => ({
       cart,
       addToCart,
       removeFromCart,
-      updateDuration,
+      updateVariant,
       updateQuantity,
       clearCart,
       cartCount,
-      cartSubtotal,
       favorites,
       toggleFavorite,
       isFavorite,
@@ -262,11 +253,10 @@ export function CommerceProvider({ children }: { children: React.ReactNode }) {
       cart,
       addToCart,
       removeFromCart,
-      updateDuration,
+      updateVariant,
       updateQuantity,
       clearCart,
       cartCount,
-      cartSubtotal,
       favorites,
       toggleFavorite,
       isFavorite,

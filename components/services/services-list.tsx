@@ -4,6 +4,7 @@ import { ArrowRight, Check } from "lucide-react"
 import { Container } from "@/components/layout/container"
 import { SectionHeading } from "@/components/layout/section-heading"
 import { ServicesIndex } from "@/components/services/services-index"
+import { servicePriceDisplay } from "@/lib/pricing/format"
 import { cn } from "@/lib/utils"
 
 import type { ServiceChapter } from "@/content/services"
@@ -33,6 +34,35 @@ function ChapterHeader({ service, index, total, dark = false }: { service: Servi
         {service.title}
       </h3>
       <p className={cn("mt-3 max-w-xl text-[15px] leading-relaxed", dark ? "text-white/70" : "text-body")}>{service.summary}</p>
+    </div>
+  )
+}
+
+/**
+ * Commercial line for a service. The company publishes no fixed service fee, so
+ * unless an administrator has verified and enabled one this reads as an invitation
+ * to enquire rather than as a number.
+ */
+function ServicePriceLine({ service, dark = false }: { service: ServiceChapter; dark?: boolean }) {
+  const display = servicePriceDisplay(service.pricing)
+  return (
+    <div className={cn("mt-6 rounded-2xl px-4 py-3", dark ? "bg-white/10" : "bg-brand-mist/80")}>
+      {display.hasAmount ? (
+        <>
+          <p className="flex flex-wrap items-baseline gap-x-2">
+            {display.prefix && <span className={cn("text-[12px] font-semibold", dark ? "text-white/70" : "text-body/70")}>{display.prefix}</span>}
+            <span className={cn("text-[1.375rem] font-bold tracking-[-0.03em] tabular-nums", dark ? "text-white" : "text-ink")}>{display.amount}</span>
+            {display.period && <span className={cn("text-[12px] font-medium", dark ? "text-white/70" : "text-body/70")}>{display.period}</span>}
+          </p>
+          {display.tax && <p className={cn("mt-0.5 text-[11.5px]", dark ? "text-white/65" : "text-body/70")}>{display.tax}</p>}
+        </>
+      ) : (
+        <p className={cn("text-[14px] font-bold", dark ? "text-white" : "text-ink")}>{display.callToAction}</p>
+      )}
+      <p className={cn("mt-1 text-[12px] leading-relaxed", dark ? "text-white/70" : "text-body/80")}>
+        {service.pricing?.pricingDescription ||
+          "Scoped to your landscape — tell us the systems you run and we will confirm the commercials."}
+      </p>
     </div>
   )
 }
@@ -76,6 +106,7 @@ function Chapter({ service, index, total }: { service: ServiceChapter; index: nu
           <ChapterHeader service={service} index={index} total={total} />
           <div className="xl:pt-8">
             <Deliverables items={service.deliverables} />
+            <ServicePriceLine service={service} />
             <EnquireLink id={service.id} detailHref={service.detailHref} />
           </div>
         </div>
@@ -85,7 +116,7 @@ function Chapter({ service, index, total }: { service: ServiceChapter; index: nu
 
   if (service.layout === "process" && service.steps) {
     return (
-      <div className="rounded-[1.75rem] border border-border/80 bg-white p-6 sm:p-8">
+      <div className="surface-card rounded-[1.75rem] p-6 sm:p-8">
         <div className="grid items-start gap-6 md:grid-cols-[minmax(0,1fr)_12rem]">
           <ChapterHeader service={service} index={index} total={total} />
           {media("hidden aspect-square md:block", "12rem")}
@@ -104,6 +135,7 @@ function Chapter({ service, index, total }: { service: ServiceChapter; index: nu
             </li>
           ))}
         </ol>
+        <ServicePriceLine service={service} />
         <EnquireLink id={service.id} detailHref={service.detailHref} />
       </div>
     )
@@ -119,6 +151,7 @@ function Chapter({ service, index, total }: { service: ServiceChapter; index: nu
             <div className="mt-8">
               <Deliverables items={service.deliverables} dark />
             </div>
+            <ServicePriceLine service={service} dark />
             <EnquireLink id={service.id} detailHref={service.detailHref} dark />
           </div>
           {media("aspect-[4/5] lg:aspect-auto lg:h-full", "(max-width: 1024px) 100vw, 14rem")}
@@ -136,6 +169,7 @@ function Chapter({ service, index, total }: { service: ServiceChapter; index: nu
         <div className="mt-6">
           <Deliverables items={service.deliverables} />
         </div>
+        <ServicePriceLine service={service} />
         <EnquireLink id={service.id} detailHref={service.detailHref} />
       </div>
     </div>

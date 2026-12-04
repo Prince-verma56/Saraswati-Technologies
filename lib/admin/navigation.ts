@@ -4,6 +4,7 @@ export type AdminIconName =
   | "dashboard"
   | "pages"
   | "services"
+  | "pricing"
   | "caseStudies"
   | "careers"
   | "media"
@@ -38,6 +39,7 @@ export const ADMIN_NAVIGATION: AdminNavGroup[] = [
     items: [
       { label: "Page Content", href: "/admin/content", icon: "pages", permissions: ["content.view"] },
       { label: "Services", href: "/admin/services", icon: "services", permissions: ["services.view"] },
+      { label: "Product Pricing", href: "/admin/pricing", icon: "pricing", permissions: ["pricing.view"] },
       { label: "Case Studies", href: "/admin/case-studies", icon: "caseStudies", permissions: ["case_studies.view"] },
       { label: "Careers", href: "/admin/careers", icon: "careers", permissions: ["careers.view"], module: "careers" },
       { label: "Media Library", href: "/admin/media", icon: "media", permissions: ["media.view"] },

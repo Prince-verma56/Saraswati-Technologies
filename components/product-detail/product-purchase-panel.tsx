@@ -2,54 +2,50 @@
 
 import * as React from "react"
 import Link from "next/link"
-import { useCommerce, generateLineId } from "@/components/providers/commerce-provider"
+import { Check, Clock, Heart, Send, ShieldCheck, ShoppingCart, Zap } from "lucide-react"
+import { generateLineId, useCommerce } from "@/components/providers/commerce-provider"
+import { useProductPricing } from "@/components/providers/pricing-provider"
+import { showCartToast } from "@/components/cart/cart-toast"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
 import { CatalogueProduct } from "@/data/catalogue/products-data"
 import { getProductImage } from "@/data/catalogue/product-images"
-import { flyToCartDrawer } from "@/lib/fly-to-cart"
-import { showCartToast } from "@/components/cart/cart-toast"
 import { useReducedMotion } from "@/hooks/use-reduced-motion"
-import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
-import {
-  Heart,
-  ShoppingCart,
-  Check,
-  ShieldCheck,
-  Clock,
-  Send,
-  Zap,
-} from "lucide-react"
+import { flyToCartDrawer } from "@/lib/fly-to-cart"
+import { formatRupees, productPriceDisplay, resolveUnitPrice } from "@/lib/pricing/format"
 import { cn } from "@/lib/utils"
 
 interface ProductPurchasePanelProps {
   product: CatalogueProduct
 }
 
-const DURATION_OPTIONS = [
-  { months: 1, label: "1 Month", popular: false },
-  { months: 3, label: "3 Months", popular: true },
-  { months: 6, label: "6 Months", popular: false },
-  { months: 12, label: "12 Months", popular: false },
-]
-
+/**
+ * Commercial panel for one product.
+ *
+ * Everything it shows comes from the published pricing record: the amount, the
+ * configuration options and the tax wording. No duration is offered unless the
+ * business actually publishes one, and a product with no published figure asks
+ * for a quote instead of showing an invented number.
+ */
 export function ProductPurchasePanel({ product }: ProductPurchasePanelProps) {
   const { addToCart, isFavorite, toggleFavorite, openCartDrawer, setLastAddedLineId } = useCommerce()
   const prefersReducedMotion = useReducedMotion()
-  const [selectedDuration, setSelectedDuration] = React.useState(3)
+  const pricing = useProductPricing(product.slug)
+  const variants = pricing?.variants ?? []
+
+  const [selectedVariant, setSelectedVariant] = React.useState<string>(variants[0]?.label ?? "")
   const [quantity, setQuantity] = React.useState(1)
   const [isAdded, setIsAdded] = React.useState(false)
 
   const favorite = isFavorite(product.slug)
+  const display = productPriceDisplay(pricing)
+  const unitPrice = resolveUnitPrice(pricing, variants.length > 0 ? selectedVariant : undefined)
+  const total = unitPrice === null ? null : unitPrice * quantity
 
   const handleAddToCart = () => {
-    const resolvedImage =
-      getProductImage(product.slug) || product.image || product.visualUrl
-
-    const targetLineId = generateLineId(
-      product.id,
-      selectedDuration,
-      product.deployment
-    )
+    const resolvedImage = getProductImage(product.slug) || product.image || product.visualUrl
+    const variantLabel = variants.length > 0 ? selectedVariant : undefined
+    const targetLineId = generateLineId(product.id, variantLabel, product.deployment)
 
     addToCart({
       id: targetLineId,
@@ -57,133 +53,124 @@ export function ProductPurchasePanel({ product }: ProductPurchasePanelProps) {
       productTitle: product.title,
       productSlug: product.slug,
       deploymentLabel: product.deployment,
-      durationMonths: selectedDuration,
+      variantLabel,
       quantity,
       currency: "INR",
       deliveryEstimate: "24-48 Business Hours",
       image: resolvedImage || undefined,
       category: product.category,
-      pricingModel: "quote",
     })
 
-    // Immediately open the right-side cart drawer as the animation destination
     openCartDrawer()
-
     setIsAdded(true)
     setTimeout(() => setIsAdded(false), 2200)
 
-    // Trigger smooth flight animation directly into the cart drawer thumbnail
-    if (!prefersReducedMotion && typeof document !== "undefined") {
-      const sourceEl = document.getElementById("product-hero-image")
+    const toast = () => showCartToast({ title: product.title, configuration: variantLabel, quantity })
+    const sourceEl = prefersReducedMotion || typeof document === "undefined" ? null : document.getElementById("product-hero-image")
 
-      if (sourceEl) {
-        flyToCartDrawer({
-          sourceElement: sourceEl,
-          targetLineId,
-          imageSrc: resolvedImage || undefined,
-          onBeforeFlight: () => {
-            setLastAddedLineId(targetLineId)
-          },
-          onLand: () => {
-            setLastAddedLineId(null)
-            showCartToast({
-              title: product.title,
-              durationMonths: selectedDuration,
-              quantity,
-            })
-          },
-        })
-      } else {
-        showCartToast({
-          title: product.title,
-          durationMonths: selectedDuration,
-          quantity,
-        })
-      }
-    } else {
-      showCartToast({
-        title: product.title,
-        durationMonths: selectedDuration,
-        quantity,
-      })
+    if (!sourceEl) {
+      setLastAddedLineId(null)
+      toast()
+      return
     }
+
+    flyToCartDrawer({
+      sourceElement: sourceEl,
+      targetLineId,
+      imageSrc: resolvedImage || undefined,
+      onBeforeFlight: () => setLastAddedLineId(targetLineId),
+      onLand: () => {
+        setLastAddedLineId(null)
+        toast()
+      },
+    })
   }
 
   return (
-    <div className="rounded-3xl border border-border/80 bg-white p-6 sm:p-7 shadow-xs space-y-6">
-      {/* Configuration Status Header */}
-      <div className="flex items-center justify-between pb-4 border-b border-border/60">
-        <div>
-          <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-            Server Provisioning
-          </span>
-          <p className="text-sm font-bold text-ink">Custom Enterprise Spec</p>
+    <div className="space-y-6 rounded-3xl border border-border/80 bg-white p-6 shadow-xs sm:p-7">
+      {/* Price */}
+      <div className="border-b border-border/60 pb-5">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              {display.hasAmount ? display.label ?? "Listed price" : "Commercial terms"}
+            </span>
+            {display.hasAmount ? (
+              <p className="mt-1 flex flex-wrap items-baseline gap-x-2">
+                {display.prefix && <span className="text-[13px] font-semibold text-muted-foreground">{display.prefix}</span>}
+                <span className="text-[2rem] font-bold leading-none tracking-[-0.035em] text-ink">{display.amount}</span>
+                {display.period && <span className="text-[13px] font-medium text-muted-foreground">{display.period}</span>}
+              </p>
+            ) : (
+              <p className="mt-1 text-[1.375rem] font-bold leading-tight tracking-[-0.025em] text-ink">{display.callToAction}</p>
+            )}
+            {display.tax && <p className="mt-1.5 text-[11.5px] text-muted-foreground">{display.tax}</p>}
+          </div>
+          <Badge variant="outline" className="shrink-0 gap-1 border-emerald-500/30 bg-emerald-50 text-xs font-medium text-emerald-700">
+            <span className="size-1.5 animate-pulse rounded-full bg-emerald-600" />
+            Available
+          </Badge>
         </div>
-        <Badge
-          variant="outline"
-          className="border-emerald-500/30 bg-emerald-50 text-emerald-700 text-xs font-medium gap-1"
-        >
-          <span className="size-1.5 rounded-full bg-emerald-600 animate-pulse" />
-          Active Provisioning
-        </Badge>
+        {!display.hasAmount && (
+          <p className="mt-2.5 text-[12px] leading-relaxed text-muted-foreground">
+            No price is published for this system. Tell us the landscape you need and we will confirm the commercials.
+          </p>
+        )}
       </div>
 
-      {/* Duration Selector */}
-      <div className="space-y-2.5">
-        <label className="text-xs font-bold text-ink uppercase tracking-wider flex items-center justify-between">
-          <span>Provisioning Duration</span>
-          <span className="text-[11px] font-normal text-muted-foreground">
-            Renewable on expiry
-          </span>
-        </label>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-          {DURATION_OPTIONS.map((opt) => {
-            const isSelected = selectedDuration === opt.months
-            return (
-              <button
-                key={opt.months}
-                type="button"
-                onClick={() => setSelectedDuration(opt.months)}
-                className={cn(
-                  "relative flex flex-col items-center justify-center py-2.5 px-2 rounded-xl border text-xs font-semibold transition-all",
-                  isSelected
-                    ? "border-primary bg-primary/5 text-primary ring-1 ring-primary"
-                    : "border-border/80 bg-surface hover:bg-surface-soft text-ink"
-                )}
-              >
-                {opt.popular && (
-                  <span className="absolute -top-2 left-1/2 -translate-x-1/2 px-1.5 py-0.2 rounded-full bg-primary text-white text-[9px] font-bold tracking-tight">
-                    Standard
-                  </span>
-                )}
-                <span>{opt.label}</span>
-              </button>
-            )
-          })}
+      {/* Verified configuration options — shown only where the business publishes them. */}
+      {variants.length > 0 ? (
+        <fieldset className="space-y-2.5">
+          <legend className="flex w-full items-center justify-between text-xs font-bold uppercase tracking-wider text-ink">
+            <span>Published configuration</span>
+            <span className="text-[11px] font-normal normal-case tracking-normal text-muted-foreground">As listed by Saraswati</span>
+          </legend>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {variants.map((variant) => {
+              const isSelected = selectedVariant === variant.label
+              return (
+                <button
+                  key={variant.label}
+                  type="button"
+                  aria-pressed={isSelected}
+                  onClick={() => setSelectedVariant(variant.label)}
+                  className={cn(
+                    "flex flex-col items-start gap-0.5 rounded-xl border px-3 py-2.5 text-left transition-colors",
+                    isSelected ? "border-primary bg-primary/5 ring-1 ring-primary" : "border-border/80 bg-surface hover:bg-surface-soft"
+                  )}
+                >
+                  <span className={cn("text-[12px] font-semibold", isSelected ? "text-primary" : "text-ink")}>{variant.label}</span>
+                  <span className="text-[12.5px] font-bold tabular-nums text-ink">{formatRupees(variant.amount)}</span>
+                  {variant.note && <span className="text-[10.5px] text-muted-foreground">{variant.note}</span>}
+                </button>
+              )
+            })}
+          </div>
+        </fieldset>
+      ) : (
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-border/70 bg-surface-soft/60 px-3.5 py-2.5">
+          <span className="text-xs font-bold uppercase tracking-wider text-ink">Configuration</span>
+          <span className="text-[12.5px] font-semibold text-ink">{product.deployment} · standard</span>
         </div>
-      </div>
+      )}
 
-      {/* Quantity Selector */}
-      <div className="flex items-center justify-between py-2 border-y border-border/60">
-        <span className="text-xs font-bold text-ink uppercase tracking-wider">
-          Instance Count
-        </span>
+      {/* Instance count */}
+      <div className="flex items-center justify-between border-y border-border/60 py-2">
+        <span className="text-xs font-bold uppercase tracking-wider text-ink">Instance count</span>
         <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-            className="size-7 rounded-lg border border-border flex items-center justify-center text-xs font-bold text-ink hover:bg-surface"
+            className="flex size-7 items-center justify-center rounded-lg border border-border text-xs font-bold text-ink hover:bg-surface"
             aria-label="Decrease quantity"
           >
             -
           </button>
-          <span className="w-8 text-center text-xs font-bold text-ink">
-            {quantity}
-          </span>
+          <span className="w-8 text-center text-xs font-bold text-ink">{quantity}</span>
           <button
             type="button"
             onClick={() => setQuantity((q) => Math.min(10, q + 1))}
-            className="size-7 rounded-lg border border-border flex items-center justify-center text-xs font-bold text-ink hover:bg-surface"
+            className="flex size-7 items-center justify-center rounded-lg border border-border text-xs font-bold text-ink hover:bg-surface"
             aria-label="Increase quantity"
           >
             +
@@ -191,39 +178,36 @@ export function ProductPurchasePanel({ product }: ProductPurchasePanelProps) {
         </div>
       </div>
 
-      {/* Pricing Policy Box */}
-      <div className="p-4 rounded-2xl bg-surface-soft/60 border border-border/70 space-y-2">
-        <div className="flex items-center justify-between text-xs">
-          <span className="text-muted-foreground font-medium">Pricing Model:</span>
-          <span className="font-bold text-ink">Quote Upon Configuration</span>
+      {/* Total, and what the charge covers (the company's own published wording). */}
+      <div className="space-y-2 rounded-2xl border border-border/70 bg-surface-soft/60 p-4">
+        <div className="flex items-center justify-between gap-3 text-sm">
+          <span className="font-medium text-muted-foreground">{total === null ? "Total" : `Total for ${quantity} instance${quantity === 1 ? "" : "s"}`}</span>
+          <span className="font-bold tabular-nums text-ink">{total === null ? "On quote" : formatRupees(total)}</span>
         </div>
-        <p className="text-[11px] text-muted-foreground leading-relaxed">
-          Covers remote server access, 24x7 Basis support, daily snapshots and OS maintenance ·{" "}
-          <strong className="text-ink font-semibold">18% GST</strong> on invoices.
+        <p className="text-[11px] leading-relaxed text-muted-foreground">
+          Saraswati Technologies charges for the support services, not for the SAP system access itself. The bag is a scoping list — the team confirms every figure before anything is invoiced.
         </p>
       </div>
 
-      {/* CTA Buttons */}
+      {/* Actions */}
       <div className="space-y-2.5 pt-1">
         <Button
           size="lg"
           onClick={handleAddToCart}
           className={cn(
-            "w-full h-12 text-sm font-bold gap-2 transition-all",
-            isAdded
-              ? "bg-emerald-600 hover:bg-emerald-700 text-white"
-              : "bg-primary hover:bg-primary/95 text-white"
+            "h-12 w-full gap-2 text-sm font-bold transition-all",
+            isAdded ? "bg-emerald-600 text-white hover:bg-emerald-700" : "bg-primary text-white hover:bg-primary/95"
           )}
         >
           {isAdded ? (
             <>
               <Check className="size-4 stroke-[3]" />
-              Added to System Bag!
+              Added to system bag
             </>
           ) : (
             <>
               <ShoppingCart className="size-4" />
-              Add to Bag ({selectedDuration} Mo.)
+              Add to bag
             </>
           )}
         </Button>
@@ -232,11 +216,11 @@ export function ProductPurchasePanel({ product }: ProductPurchasePanelProps) {
           <Button
             variant="outline"
             size="lg"
-            className="h-10 text-xs font-semibold border-border/80 hover:border-primary/40 hover:text-deep-blue gap-1.5"
+            className="h-10 gap-1.5 border-border/80 text-xs font-semibold hover:border-primary/40 hover:text-deep-blue"
             render={<Link href={`/contact?product=${encodeURIComponent(product.slug)}`} />}
           >
             <Send className="size-3.5" />
-            Request Quote
+            Request quote
           </Button>
 
           <Button
@@ -244,37 +228,33 @@ export function ProductPurchasePanel({ product }: ProductPurchasePanelProps) {
             size="lg"
             onClick={() => toggleFavorite(product.slug)}
             className={cn(
-              "h-10 text-xs font-semibold border-border/80 gap-1.5 transition-colors",
-              favorite
-                ? "border-rose-300 bg-rose-50/50 text-rose-600 hover:bg-rose-50"
-                : "hover:border-primary/40 text-ink"
+              "h-10 gap-1.5 border-border/80 text-xs font-semibold transition-colors",
+              favorite ? "border-rose-300 bg-rose-50/50 text-rose-600 hover:bg-rose-50" : "text-ink hover:border-primary/40"
             )}
           >
-            <Heart
-              className={cn("size-3.5", favorite && "fill-rose-500 text-rose-500")}
-            />
+            <Heart className={cn("size-3.5", favorite && "fill-rose-500 text-rose-500")} />
             {favorite ? "Favorited" : "Save"}
           </Button>
         </div>
       </div>
 
-      {/* Trust Badges */}
-      <div className="pt-2 border-t border-border/60 grid grid-cols-2 gap-3 text-[11px] text-muted-foreground">
+      {/* Trust badges */}
+      <div className="grid grid-cols-2 gap-3 border-t border-border/60 pt-2 text-[11px] text-muted-foreground">
         <div className="flex items-center gap-1.5">
-          <Clock className="size-3.5 text-primary shrink-0" />
-          <span>24–48h SLA Handover</span>
+          <Clock className="size-3.5 shrink-0 text-primary" />
+          <span>24–48h SLA handover</span>
         </div>
         <div className="flex items-center gap-1.5">
-          <ShieldCheck className="size-3.5 text-primary shrink-0" />
-          <span>Encrypted Remote GUI</span>
+          <ShieldCheck className="size-3.5 shrink-0 text-primary" />
+          <span>Encrypted remote GUI</span>
         </div>
         <div className="flex items-center gap-1.5">
-          <Zap className="size-3.5 text-primary shrink-0" />
-          <span>24x7 Basis Monitoring</span>
+          <Zap className="size-3.5 shrink-0 text-primary" />
+          <span>24x7 Basis monitoring</span>
         </div>
         <div className="flex items-center gap-1.5">
-          <ShieldCheck className="size-3.5 text-primary shrink-0" />
-          <span>Daily Backups Included</span>
+          <ShieldCheck className="size-3.5 shrink-0 text-primary" />
+          <span>Daily backups included</span>
         </div>
       </div>
     </div>

@@ -160,7 +160,7 @@ function FeaturedHosting() {
         const solution = byId(id)
         const visual = VISUALS[solution.visual]
         return (
-          <article key={id} id={id} className="group scroll-mt-28 overflow-hidden rounded-[2rem] border border-border/80 bg-white">
+          <article key={id} id={id} className="surface-card group scroll-mt-28 overflow-hidden rounded-[2rem]">
             <div data-motion="clipReveal" className="relative aspect-[16/9] overflow-hidden">
               <Image src={visual.src} alt={visual.alt} fill sizes="(max-width: 1024px) 100vw, 46vw" className="object-cover transition-transform duration-[1200ms] ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.04]" />
               <span className="absolute left-5 top-5 rounded-full bg-white/90 px-3 py-1.5 text-[10.5px] font-bold uppercase tracking-[0.14em] text-deep-blue backdrop-blur">
@@ -196,7 +196,7 @@ function CapabilityShowcase() {
           const solution = byId(id)
           const visual = VISUALS[solution.visual]
           return (
-            <article key={id} id={id} className="group flex h-full scroll-mt-28 flex-col overflow-hidden rounded-[1.75rem] border border-border/80 bg-white transition-shadow duration-500 hover:shadow-float">
+            <article key={id} id={id} className="surface-card group flex h-full scroll-mt-28 flex-col overflow-hidden rounded-[1.75rem]">
               <div className="relative aspect-[4/3] overflow-hidden">
                 <Image src={visual.src} alt={visual.alt} fill sizes="(max-width: 640px) 86vw, (max-width: 1024px) 60vw, 30vw" className="object-cover transition-transform duration-[1200ms] ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.06]" />
                 <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-brand-night/60 via-transparent to-transparent" />

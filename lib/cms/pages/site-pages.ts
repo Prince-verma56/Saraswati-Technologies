@@ -7,7 +7,7 @@ export const aboutPage = definePage({
   title: "About",
   route: "/about",
   group: "Main pages",
-  description: "Company introduction and key facts. Story, timeline and facility are layout sections.",
+  description: "Company introduction and key facts. Story, expertise, timeline, approach, platforms, facility and the closing CTA are layout sections.",
   kind: "structured",
   liveWithoutPublish: true,
   sections: [
@@ -46,8 +46,12 @@ export const aboutPage = definePage({
       },
     }),
     defineSection({ key: "story", label: "Company story", description: "Layout section; its copy is maintained in code.", fields: {}, defaults: {} }),
+    defineSection({ key: "expertise", label: "Our expertise", description: "Layout section; image-led capability grid, maintained in code.", fields: {}, defaults: {} }),
     defineSection({ key: "timeline", label: "Timeline", description: "Layout section; its copy is maintained in code.", fields: {}, defaults: {} }),
+    defineSection({ key: "approach", label: "Our approach", description: "Layout section; the five engagement steps, maintained in code.", fields: {}, defaults: {} }),
+    defineSection({ key: "trust", label: "Platforms & proof", description: "Layout section; technology platforms and published client statements.", fields: {}, defaults: {} }),
     defineSection({ key: "facility", label: "Facility", description: "Layout section; its copy is maintained in code.", fields: {}, defaults: {} }),
+    defineSection({ key: "cta", label: "Closing call to action", description: "Layout section; consultation banner, maintained in code.", fields: {}, defaults: {} }),
   ],
 })
 

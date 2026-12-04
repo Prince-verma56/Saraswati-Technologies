@@ -34,6 +34,16 @@ export function serviceToInput(row: ServiceRow): ServiceData {
     keyFeatures: row.keyFeatures,
     technicalScope: row.technicalScope,
     layout: row.layout as ServiceData["layout"],
+    pricing: {
+      pricingMode: row.pricingMode as ServiceData["pricing"]["pricingMode"],
+      priceAmount: row.priceAmount,
+      currency: "INR",
+      priceLabel: row.priceLabel,
+      billingPeriod: row.billingPeriod,
+      taxDisplayText: row.taxDisplayText,
+      pricingDescription: row.pricingDescription,
+      showPrice: row.showPrice,
+    },
   }
 }
 
@@ -49,6 +59,15 @@ function columns(data: ServiceData) {
     keyFeatures: data.keyFeatures,
     technicalScope: data.technicalScope,
     layout: data.layout,
+    pricingMode: data.pricing.pricingMode,
+    // A quote has no amount: clearing it keeps the column honest.
+    priceAmount: data.pricing.pricingMode === "quote" || data.pricing.pricingMode === "contact" ? null : data.pricing.priceAmount,
+    currency: "INR",
+    priceLabel: data.pricing.priceLabel,
+    billingPeriod: data.pricing.billingPeriod,
+    taxDisplayText: data.pricing.taxDisplayText,
+    pricingDescription: data.pricing.pricingDescription,
+    showPrice: data.pricing.showPrice,
   }
 }
 

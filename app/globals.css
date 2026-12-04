@@ -62,6 +62,36 @@
     --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
     --ease-in-out-quart: cubic-bezier(0.76, 0, 0.24, 1);
 
+    /* ── Card glass material ──────────────────────────────────────────────
+       One depth language for every card family. A card is a translucent
+       object: a blue-tinted gradient surface, a thin translucent edge, an
+       inner highlight along the top, and two ambient blue shadows — a close
+       contact shadow and a wide soft one — rather than a single dark drop.
+       Variants tune the radius, tint and artwork treatment, never the
+       material itself. */
+    --glass-surface: linear-gradient(152deg, rgba(255, 255, 255, 0.97) 0%, rgba(255, 255, 255, 0.92) 42%, rgba(234, 241, 255, 0.86) 100%);
+    --glass-surface-hover: linear-gradient(152deg, rgba(255, 255, 255, 1) 0%, rgba(252, 253, 255, 0.98) 42%, rgba(232, 240, 255, 0.95) 100%);
+    /* The edge has to survive a near-white page: a readable blue hairline, not a hint. */
+    --glass-edge: rgba(102, 139, 206, 0.4);
+    --glass-edge-hover: rgba(23, 107, 255, 0.55);
+    --glass-blur: blur(16px) saturate(150%);
+    /* Contact shadow, mid lift and a wide ambient pool — all blue, never black. */
+    --glass-depth:
+      0 1px 1px rgba(16, 43, 117, 0.05),
+      0 3px 6px -3px rgba(40, 70, 135, 0.12),
+      0 14px 26px -14px rgba(40, 70, 135, 0.26),
+      0 34px 56px -34px rgba(16, 43, 117, 0.4),
+      inset 0 1px 0 rgba(255, 255, 255, 0.95);
+    --glass-depth-hover:
+      0 1px 1px rgba(16, 43, 117, 0.05),
+      0 4px 8px -3px rgba(40, 70, 135, 0.16),
+      0 20px 34px -14px rgba(40, 70, 135, 0.3),
+      0 46px 72px -38px rgba(16, 43, 117, 0.48),
+      0 0 0 1px rgba(23, 107, 255, 0.12),
+      inset 0 1px 0 rgba(255, 255, 255, 1);
+    /* Lift on hover. Small on purpose: the shadow does the work, not the move. */
+    --glass-lift: -4px;
+
     /* How far the homepage featured showcase overlaps the hero's lower edge. */
     --featured-overlap: clamp(3.5rem, 6.5vw, 6.5rem);
   }
@@ -464,9 +494,11 @@ a.hero-glass:hover {
 
 /* Compact featured product card (homepage only; the catalogue keeps ProductCard). */
 .featured-card {
-  background: linear-gradient(180deg, #ffffff 0%, rgba(255, 255, 255, 0.9) 100%);
-  border: 1px solid #dfe7f6;
-  box-shadow: 0 1px 2px rgba(16, 43, 117, 0.05), 0 16px 34px -26px rgba(16, 43, 117, 0.42);
+  background: var(--glass-surface);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-edge);
+  box-shadow: var(--glass-depth);
   transition: transform 500ms var(--ease-out-expo), box-shadow 500ms ease, border-color 400ms ease;
 }
 .featured-card::before {
@@ -942,14 +974,12 @@ html[data-intro="pending"] .intro-object[data-intro-object="0"] {
 /* ── Site header: one stable width at every scroll position. At the homepage
       top a decorative translucent capsule (a separate opacity-only layer) sits
       behind the bar; on scroll it fades out while the sticky bar gains its
-      blurred background and bottom border. The bar itself never morphs. ── */
+      blurred background and bottom border. The bar itself never morphs: only
+      its height, surface and shadow change. ── */
 .site-header-bar {
-  /* A small, quick width step between the floating capsule and the full bar —
-     nothing like the old dock-to-full morph. */
+  /* The bar keeps one width at every scroll position: nothing here animates
+     max-width or padding, so the old dock-to-full morph cannot return. */
   position: relative;
-  transition:
-    max-width 400ms cubic-bezier(0.22, 1, 0.36, 1),
-    padding 400ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .site-header-bar > * {
   position: relative;
@@ -968,7 +998,7 @@ html[data-intro="pending"] .intro-object[data-intro-object="0"] {
   backdrop-filter: blur(18px) saturate(160%);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 220ms ease;
+  transition: opacity 280ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 @media (min-width: 1280px) {
   #site-header[data-floating="true"] .site-header-bar::before {
@@ -1342,13 +1372,17 @@ html[data-intro="pending"] .intro-object[data-intro-object="0"] {
    thin translucent border, inner top highlight and a soft artwork glow.
    Backdrop blur only from md (cheap on phones, where cards scroll fast). */
 .major-card {
-  background: linear-gradient(145deg, rgba(255, 255, 255, 0.88), rgba(237, 244, 255, 0.72));
-  border: 1px solid rgba(130, 165, 225, 0.22);
-  box-shadow:
-    0 8px 30px rgba(60, 95, 160, 0.07),
-    0 1px 2px rgba(16, 43, 117, 0.04),
-    inset 0 1px 0 rgba(255, 255, 255, 0.85);
-  transition: transform 450ms var(--ease-out-expo), box-shadow 450ms ease, border-color 350ms ease;
+  background: var(--glass-surface);
+  border: 1px solid var(--glass-edge);
+  box-shadow: var(--glass-depth);
+  transition: transform 450ms var(--ease-out-expo), box-shadow 450ms ease, border-color 350ms ease, background 450ms ease;
+}
+@media (min-width: 768px) {
+  /* Blur only where cards are not being flicked past on a phone. */
+  .major-card {
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+  }
 }
 .major-card::before {
   /* Faint radial glow behind the artwork area. */
@@ -1376,12 +1410,10 @@ html[data-intro="pending"] .intro-object[data-intro-object="0"] {
 }
 .major-card:hover,
 .major-card:focus-visible {
-  transform: translateY(-4px);
-  border-color: rgba(23, 107, 255, 0.4);
-  box-shadow:
-    0 14px 40px rgba(60, 95, 160, 0.14),
-    0 2px 4px rgba(16, 43, 117, 0.05),
-    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  transform: translateY(var(--glass-lift));
+  border-color: var(--glass-edge-hover);
+  background: var(--glass-surface-hover);
+  box-shadow: var(--glass-depth-hover);
 }
 .major-card:hover::after,
 .major-card:focus-visible::after {
@@ -1407,11 +1439,78 @@ html[data-intro="pending"] .intro-object[data-intro-object="0"] {
   }
 }
 
+/* Catalogue / explorer / related product tile: the same glass material as the
+   major cards at a smaller radius. Motion may own the outer transform, so the
+   tile itself never animates `transform` — depth comes from the shadow. */
+.product-tile {
+  background: var(--glass-surface);
+  border: 1px solid var(--glass-edge);
+  box-shadow: var(--glass-depth);
+  transition: box-shadow 500ms ease, border-color 400ms ease, background 500ms ease;
+}
+@media (min-width: 768px) {
+  .product-tile {
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+  }
+}
+.product-tile:hover,
+.product-tile:focus-within {
+  border-color: var(--glass-edge-hover);
+  background: var(--glass-surface-hover);
+  box-shadow: var(--glass-depth-hover);
+}
+
+/* Solution and service cards: the same material, a calmer lift. */
+.surface-card {
+  position: relative;
+  background: var(--glass-surface);
+  border: 1px solid var(--glass-edge);
+  box-shadow: var(--glass-depth);
+  transition: transform 500ms var(--ease-out-expo), box-shadow 500ms ease, border-color 400ms ease, background 500ms ease;
+}
+@media (min-width: 768px) {
+  .surface-card {
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+  }
+}
+.surface-card:hover,
+.surface-card:focus-within {
+  transform: translateY(calc(var(--glass-lift) / 2));
+  border-color: var(--glass-edge-hover);
+  background: var(--glass-surface-hover);
+  box-shadow: var(--glass-depth-hover);
+}
+@media (prefers-reduced-motion: reduce) {
+  .product-tile,
+  .surface-card {
+    transition: none;
+  }
+  .surface-card:hover,
+  .surface-card:focus-within {
+    transform: none;
+  }
+}
+
 /* Catalogue tile media region: faint icy surface behind the product render. */
 .product-tile-media {
-  border-radius: 0.875rem;
-  background:
-    radial-gradient(80% 90% at 50% 30%, rgba(214, 229, 255, 0.55), rgba(238, 244, 255, 0.2) 75%, transparent),
-    linear-gradient(160deg, rgba(246, 249, 255, 0.9), rgba(237, 243, 255, 0.45));
-  box-shadow: inset 0 0 0 1px rgba(130, 165, 225, 0.12);
+  /* A soft stage for the render, not a second card: no edge of its own now
+     that the tile around it carries a readable one. */
+  border-radius: 1rem;
+  background: radial-gradient(78% 86% at 50% 34%, rgba(205, 224, 255, 0.5), rgba(234, 242, 255, 0.28) 62%, transparent 85%);
+}
+.product-tile-media::after {
+  /* Contact shadow under the render, so the artwork sits on the stage. */
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 6%;
+  width: 54%;
+  height: 10%;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(16, 43, 117, 0.18), transparent);
+  filter: blur(4px);
+  pointer-events: none;
 }

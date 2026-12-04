@@ -20,21 +20,32 @@ const announcementItems = [
 ]
 
 /**
- * Announcement strip: permanently fixed at the very top of the homepage — it
- * never scrolls away — with the navbar always sitting directly beneath it.
+ * Announcement strip: a compact navy ticker above the navigation. It belongs to
+ * the same fixed stack as the header, so the two can never overlap; once the
+ * page is scrolled the whole stack slides up by exactly the strip's height and
+ * the strip leaves the screen while the navigation settles flush at the top.
  */
 function AnnouncementTicker() {
   return (
-    <div className="hero-announcement fixed inset-x-0 top-0 z-50 h-9 overflow-hidden bg-[#07152f] text-white sm:h-10" role="region" aria-label="Saraswati Technologies services">
-      <span className="sr-only">Trusted SAP Silver Partner. SAP Implementation. Managed SAP Hosting. SAP S/4HANA and HANA. Application Management Services. Enterprise Security. 24/7 Global Support.</span>
+    <div
+      className="hero-announcement h-7 overflow-hidden bg-[#07152f] text-white sm:h-8"
+      role="region"
+      aria-label="Saraswati Technologies services"
+    >
+      <span className="sr-only">
+        Trusted SAP Silver Partner. SAP Implementation. Managed SAP Hosting. SAP S/4HANA and HANA. Application Management Services. Enterprise Security. 24/7 Global Support.
+      </span>
       <div className="hero-announcement-track flex h-full w-max items-center" aria-hidden="true">
         {[0, 1].map((copy) => (
           <div key={copy} className="flex h-full shrink-0 items-center">
             {announcementItems.map((item, index) => (
-              <span key={`${copy}-${item}`} className="inline-flex h-full items-center gap-2 px-5 text-[10px] font-semibold tracking-wide sm:px-7 sm:text-xs">
-                <span className="size-1.5 rounded-full bg-[#4b91ff]" />
+              <span
+                key={`${copy}-${item}`}
+                className="inline-flex h-full items-center gap-2 px-4 text-[11px] font-semibold leading-none tracking-[0.01em] sm:px-6 sm:text-[12px]"
+              >
+                <span className="size-1 rounded-full bg-[#4b91ff] sm:size-1.5" />
                 {item}
-                {index < announcementItems.length - 1 && <span className="ml-4 h-4 w-px bg-white/20 sm:ml-6" />}
+                {index < announcementItems.length - 1 && <span className="ml-3.5 h-3 w-px bg-white/20 sm:ml-5" />}
               </span>
             ))}
           </div>
@@ -44,79 +55,151 @@ function AnnouncementTicker() {
   )
 }
 
+/** Below this the page counts as "at the top": the strip stays, the bar is bare. */
+const TOP_THRESHOLD = 24
+/** Scroll that must accumulate in one direction before the state flips (anti-flicker). */
+const DIRECTION_THRESHOLD = 10
+
+type HeaderState = "top" | "down" | "up"
+
 /**
- * Global responsive SiteHeader component.
- * Features brand identity, centered desktop navigation with submenus,
- * search/account/cart triggers, quote CTA, and responsive mobile Sheet drawer.
+ * Direction-aware scroll state, read from the window on an animation frame.
  *
- * Scroll behaviour: on the homepage the bar starts as a slightly narrower
- * floating capsule under the (always-visible) announcement strip, and on
- * scroll eases into the full-width flush bar with an opaque blurred surface,
- * bottom border and slightly reduced height. The width step is deliberately
- * small and quick (~400 ms), never the old dramatic dock-to-full morph.
+ * Lenis drives native scroll, so `scrollY` is the single source of truth here
+ * and no second smooth-scroll instance is involved. Small jitters are ignored:
+ * the direction only flips once the reader has actually moved
+ * `DIRECTION_THRESHOLD` pixels the other way, so the bar never flickers between
+ * states on a trackpad.
+ */
+function useHeaderState(): HeaderState {
+  const [state, setState] = React.useState<HeaderState>("top")
+
+  React.useEffect(() => {
+    let lastY = window.scrollY
+    let anchorY = window.scrollY
+    let direction: "down" | "up" = "down"
+    let frame = 0
+
+    const read = () => {
+      frame = 0
+      const y = window.scrollY
+
+      if (y <= TOP_THRESHOLD) {
+        lastY = y
+        anchorY = y
+        setState("top")
+        return
+      }
+
+      const movingDown = y > lastY
+      if (movingDown !== (direction === "down")) {
+        // Direction changed: start measuring from here.
+        anchorY = lastY
+        direction = movingDown ? "down" : "up"
+      }
+      lastY = y
+
+      if (Math.abs(y - anchorY) >= DIRECTION_THRESHOLD) {
+        setState(direction === "down" ? "down" : "up")
+      }
+    }
+
+    const onScroll = () => {
+      if (frame === 0) frame = window.requestAnimationFrame(read)
+    }
+
+    read()
+    window.addEventListener("scroll", onScroll, { passive: true })
+    return () => {
+      window.removeEventListener("scroll", onScroll)
+      if (frame !== 0) window.cancelAnimationFrame(frame)
+    }
+  }, [])
+
+  return state
+}
+
+/**
+ * Global site header.
+ *
+ * One stable geometry at every scroll position: the bar never changes width and
+ * the header is never scaled. What changes is its material — at the top it is
+ * transparent over the hero (with the decorative capsule behind the navigation
+ * on wide screens); scrolled, it gains an opaque blurred surface, a hairline
+ * border and a little shadow depth, and loses a few pixels of height.
+ *
+ * Scrolling back up restores the taller, softer, more prominent surface and
+ * settles the bar down by a couple of pixels, so the navigation reads as
+ * deliberately returning rather than snapping. Reduced motion keeps every state
+ * but removes the transitions.
  */
 export function SiteHeader() {
   const pathname = usePathname()
   const isHome = pathname === "/"
-  const [isScrolled, setIsScrolled] = React.useState(false)
-
-  React.useEffect(() => {
-    const handleScroll = () => {
-      setIsScrolled(window.scrollY > 24)
-    }
-
-    handleScroll()
-    window.addEventListener("scroll", handleScroll, { passive: true })
-    return () => window.removeEventListener("scroll", handleScroll)
-  }, [])
-
-  // Floating capsule state: homepage top, under the always-visible strip.
-  const floating = isHome && !isScrolled
+  const state = useHeaderState()
+  const atTop = state === "top"
+  const compact = state === "down"
 
   return (
     <>
-      {isHome && <AnnouncementTicker />}
-      <header
-        id="site-header"
-        data-floating={floating ? "true" : "false"}
+      {/* Ticker and bar travel together, so they can never overlap. */}
+      <div
+        data-header-stack
+        data-state={state}
         className={cn(
-          "fixed inset-x-0 z-40 w-full transition-[background-color,border-color,box-shadow] duration-300 ease-out",
-          isHome ? "top-9 sm:top-10" : "top-0",
-          floating
-            ? "border-b border-transparent bg-transparent shadow-none"
-            : "border-b border-border/70 bg-background/90 shadow-xs backdrop-blur-md"
+          "fixed inset-x-0 top-0 z-50",
+          "motion-safe:transition-transform motion-safe:duration-[320ms] motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)]",
+          // Scrolled: the strip slides out of view and the bar sits flush at the top.
+          isHome && !atTop && "-translate-y-7 sm:-translate-y-8"
         )}
       >
-        <Container
-          fluid
+        {isHome && <AnnouncementTicker />}
+
+        <header
+          id="site-header"
+          data-floating={atTop ? "true" : "false"}
+          data-state={state}
           className={cn(
-            "site-header-bar mx-auto flex max-w-[1680px] items-center justify-between px-4 sm:px-8 md:px-10 lg:px-14 xl:px-16 2xl:px-20",
-            "transition-[height] duration-300 ease-out",
-            isScrolled ? "h-14 sm:h-16" : "h-16 sm:h-18",
-            // Subtly narrower floating capsule; eases to the full bar on scroll.
-            floating && "xl:max-w-[88rem] xl:px-8 2xl:max-w-[96rem] 2xl:px-10"
+            "relative w-full",
+            "motion-safe:transition-[background-color,border-color,box-shadow,transform] motion-safe:duration-300 motion-safe:ease-out",
+            atTop
+              ? "border-b border-transparent bg-transparent shadow-none"
+              : compact
+                ? "border-b border-border/70 bg-background/92 shadow-[0_6px_24px_-18px_rgba(16,43,117,0.45)] backdrop-blur-md"
+                : // Returning upward: a more present surface and a 2px settle downward.
+                  "translate-y-0.5 border-b border-border/60 bg-background/97 shadow-[0_14px_36px_-22px_rgba(16,43,117,0.5)] backdrop-blur-xl"
           )}
         >
-          {/* Left: Brand Identity */}
-          <div className="flex items-center shrink-0">
-            <SiteBrand />
-          </div>
+          <Container
+            fluid
+            className={cn(
+              "site-header-bar mx-auto flex max-w-[1680px] items-center justify-between px-4 sm:px-8 md:px-10 lg:px-14 xl:px-16 2xl:px-20",
+              "motion-safe:transition-[height] motion-safe:duration-300 motion-safe:ease-out",
+              // Height is the only dimension that moves, and only a little.
+              compact ? "h-14 sm:h-16" : "h-16 sm:h-18"
+            )}
+          >
+            {/* Left: Brand Identity */}
+            <div className="flex shrink-0 items-center">
+              <SiteBrand />
+            </div>
 
-          {/* Center: Desktop Navigation (Lg+ only) */}
-          <div className="hidden xl:flex items-center justify-center flex-1 mx-6">
-            <DesktopNavigation />
-          </div>
+            {/* Center: Desktop Navigation (xl+ only) */}
+            <div className="mx-6 hidden flex-1 items-center justify-center xl:flex">
+              <DesktopNavigation />
+            </div>
 
-          {/* Right: Actions & Mobile Drawer Trigger */}
-          <div className="flex items-center gap-2 sm:gap-3">
-            <SiteActions />
-            <MobileNavigation />
-          </div>
-        </Container>
-      </header>
+            {/* Right: Actions & Mobile Drawer Trigger */}
+            <div className="flex items-center gap-2 sm:gap-3">
+              <SiteActions />
+              <MobileNavigation />
+            </div>
+          </Container>
+        </header>
+      </div>
 
       {/* Spacer for non-homepage routes so page content is never hidden behind the fixed header */}
-      {!isHome && <div className="h-16 sm:h-18 shrink-0 pointer-events-none" aria-hidden="true" />}
+      {!isHome && <div className="h-16 shrink-0 pointer-events-none sm:h-18" aria-hidden="true" />}
     </>
   )
 }

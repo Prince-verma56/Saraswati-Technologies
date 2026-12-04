@@ -2,7 +2,9 @@
 
 import * as React from "react"
 import Link from "next/link"
+import { quoteCartAction, type CartQuote } from "@/app/(site)/checkout/actions"
 import { useCommerce } from "@/components/providers/commerce-provider"
+import { formatRupees } from "@/lib/pricing/format"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
@@ -18,6 +20,27 @@ import {
 
 export function CheckoutView() {
   const { cart, clearCart, cartCount } = useCommerce()
+
+  /**
+   * Authoritative totals. The browser sends only product, configuration and
+   * quantity; every amount below comes back from the server's own reading of
+   * the pricing table, so a tampered or stale local figure can never be shown
+   * or carried into the requisition.
+   */
+  const [quote, setQuote] = React.useState<CartQuote | null>(null)
+  const quoteKey = JSON.stringify(cart.map((item) => [item.id, item.productSlug, item.variantLabel ?? "", item.quantity]))
+
+  React.useEffect(() => {
+    let cancelled = false
+    const lines = cart.map((item) => ({ id: item.id, productSlug: item.productSlug, variantLabel: item.variantLabel, quantity: item.quantity }))
+    void (lines.length === 0 ? Promise.resolve(null) : quoteCartAction({ lines })).then((result) => {
+      if (!cancelled) setQuote(result)
+    })
+    return () => {
+      cancelled = true
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [quoteKey])
 
   const [step, setStep] = React.useState<1 | 2 | 3 | 4>(1)
 
@@ -454,20 +477,43 @@ export function CheckoutView() {
               Configured SAP Systems ({cart.length})
             </div>
             <div className="divide-y divide-border/60">
-              {cart.map((item) => (
-                <div key={item.productId} className="p-3.5 flex items-center justify-between">
-                  <div>
-                    <span className="font-bold text-ink block">{item.productTitle}</span>
-                    <span className="text-[11px] text-muted-foreground">
-                      {item.deploymentLabel} • {item.durationMonths ?? 1} Months • {item.quantity} Instance(s)
-                    </span>
+              {cart.map((item) => {
+                const line = quote?.lines.find((entry) => entry.id === item.id)
+                return (
+                  <div key={item.id} className="p-3.5 flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <span className="font-bold text-ink block">{item.productTitle}</span>
+                      <span className="text-[11px] text-muted-foreground">
+                        {item.deploymentLabel}
+                        {item.variantLabel ? ` • ${item.variantLabel}` : ""} • {item.quantity} instance{item.quantity === 1 ? "" : "s"}
+                      </span>
+                    </div>
+                    <div className="shrink-0 text-right">
+                      <span className="block text-xs font-bold tabular-nums text-ink">
+                        {!quote ? "…" : line?.lineTotal === null || line === undefined ? "On quote" : formatRupees(line.lineTotal)}
+                      </span>
+                      <Badge variant="outline" className="mt-1 text-[10px]">
+                        24–48h Handover
+                      </Badge>
+                    </div>
                   </div>
-                  <Badge variant="outline" className="text-[10px]">
-                    24–48h Handover
-                  </Badge>
-                </div>
-              ))}
+                )
+              })}
             </div>
+            <div className="flex items-center justify-between border-t border-border/70 bg-surface p-3.5">
+              <span className="font-bold text-ink">
+                Listed total
+                <span className="ml-1.5 font-normal text-[11px] text-muted-foreground">confirmed on the server</span>
+              </span>
+              <span className="font-bold tabular-nums text-ink">
+                {!quote ? "…" : quote.total > 0 ? formatRupees(quote.total) : "On quote"}
+              </span>
+            </div>
+            {quote && quote.quoteCount > 0 && (
+              <p className="border-t border-border/70 bg-surface-soft/70 p-3 text-[11px] text-muted-foreground">
+                {quote.quoteCount} system{quote.quoteCount === 1 ? " has" : "s have"} no published price. The team will quote {quote.quoteCount === 1 ? "it" : "them"} with your requisition.
+              </p>
+            )}
           </div>
 
           {/* Organization & Sizing Recap */}
@@ -496,7 +542,7 @@ export function CheckoutView() {
                 className="mt-0.5"
               />
               <label htmlFor="check-gst" className="text-xs text-muted-foreground leading-snug cursor-pointer">
-                <strong className="text-ink">18% GST Acknowledgement:</strong> I understand that official invoices issued by Saraswati Technologies will include 18% GST in accordance with Indian statutory tax rates.
+                <strong className="text-ink">Commercial terms:</strong> I understand that the amounts above are Saraswati Technologies&rsquo; listed prices, that any applicable tax is shown on the official invoice, and that the team confirms the final figure before anything is charged.
               </label>
             </div>
 

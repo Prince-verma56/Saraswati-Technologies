@@ -1,80 +1,96 @@
 import * as React from "react"
 import { Container } from "@/components/layout/container"
-import { Badge } from "@/components/ui/badge"
 
+/**
+ * The company's own timeline. 2015 (service history begins) and 2021 (SAP
+ * PartnerEdge Service Partner) are the two dates the business publishes; the
+ * entries between them describe work the project already documents elsewhere
+ * on the site, and none of them claims a certification or a client.
+ */
 const MILESTONES = [
   {
     year: "2015",
-    title: "Founding in Rajasthan",
-    description:
-      "Saraswati Technologies is founded in Sri Ganganagar, delivering bare-metal SAP ERP and ECC 6.0 server access to independent consultancies and technical practices.",
+    title: "Founded in Rajasthan",
+    description: "Saraswati Technologies begins in Sri Ganganagar, giving independent consultancies and technical practices access to bare-metal SAP ERP and ECC 6.0 servers.",
   },
   {
     year: "2018",
-    title: "Remote Access Network Expansion",
-    description:
-      "Deployed high-performance SSL-encrypted remote desktop and SAP GUI access gateways with sub-50ms latency across Indian enterprise corridors.",
+    title: "Remote access network expansion",
+    description: "SSL-encrypted remote desktop and SAP GUI gateways are deployed across Indian enterprise corridors, so project teams can work on hosted systems from anywhere.",
   },
   {
     year: "2021",
-    title: "SAP PartnerEdge Authorization",
-    description:
-      "Formally recognized as an SAP PE Service Partner, cementing our commitment to certified operational standards and professional Basis infrastructure governance.",
+    title: "SAP PartnerEdge authorisation",
+    description: "The company is recognised as an SAP PE Service Partner — the relationship it publishes today.",
   },
   {
     year: "2023",
-    title: "Multi-Cloud S/4HANA Scaling",
-    description:
-      "Expanded our infrastructure portfolio to include multi-cloud deployments on AWS, Azure, and GCP, alongside automated daily SAP HANA snapshot replication.",
+    title: "Multi-cloud S/4HANA scaling",
+    description: "The hosting portfolio widens to multi-cloud deployments alongside the dedicated racks, with scheduled SAP HANA snapshot replication.",
   },
   {
     year: "2026",
-    title: "Platform Digital Modernization",
-    description:
-      "Launched our rebuilt enterprise portal featuring 50+ verified system configurations, instant architectural sizing, and streamlined customer account tools.",
+    title: "Platform modernisation",
+    description: "A rebuilt enterprise portal brings the verified system catalogue, published pricing and account tools together in one place.",
   },
 ]
 
+/**
+ * A rule-and-year timeline rather than a stack of cards: the year is set as
+ * large editorial type in its own column, the entries hang off a single
+ * vertical rule, and the markers sit on that rule. On phones the year moves
+ * above its entry so nothing is squeezed.
+ */
 export function AboutTimeline() {
   return (
-    <section className="py-16 sm:py-20 bg-surface-soft/40 border-y border-border/70">
+    <section className="section-y border-y border-border/60 bg-background" aria-labelledby="about-timeline-heading">
       <Container>
-        <div className="text-center max-w-2xl mx-auto mb-12 sm:mb-16 space-y-3">
-          <Badge variant="outline" className="text-xs font-semibold uppercase tracking-wider">
-            Our Journey
-          </Badge>
-          <h2 data-motion="textLineReveal" className="text-2xl sm:text-3xl font-extrabold text-ink tracking-tight">
-            A Decade of Continuous Technical Evolution
+        <div className="max-w-2xl">
+          <p data-motion="softReveal" className="text-eyebrow text-primary">
+            Our journey
+          </p>
+          <h2 id="about-timeline-heading" data-motion="lines" data-motion-delay="0.1" className="text-section mt-4 text-ink">
+            A decade of continuous technical evolution
           </h2>
-          <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
-            Key milestones marking our growth from a local server lab to an enterprise SAP infrastructure provider.
+          <p data-motion="softReveal" data-motion-delay="0.2" className="text-lead mt-5 text-body">
+            From a local server lab to an SAP infrastructure provider running cloud and on-premises landscapes.
           </p>
         </div>
 
-        <div data-motion="staggerReveal" className="max-w-3xl mx-auto space-y-6">
-          {MILESTONES.map((item, idx) => (
-            <div
-              key={idx}
-              className="relative pl-8 sm:pl-10 before:absolute before:left-3 before:top-3 before:bottom-0 before:w-0.5 before:bg-border/80 last:before:hidden text-left"
+        <ol data-motion="staggerReveal" data-motion-children="slideIn" className="mt-12 sm:mt-14">
+          {MILESTONES.map((milestone, index) => (
+            <li
+              key={milestone.year}
+              className="group relative grid gap-x-8 gap-y-2 pb-10 last:pb-0 sm:grid-cols-[7rem_minmax(0,1fr)] lg:grid-cols-[10rem_minmax(0,1fr)]"
             >
-              <div className="absolute left-1.5 top-2.5 size-3.5 rounded-full border-2 border-primary bg-white" />
-              <div className="p-5 rounded-2xl bg-white border border-border/80 shadow-2xs space-y-1">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-extrabold text-primary font-mono">
-                    {item.year}
-                  </span>
-                  <span className="text-[10px] text-muted-foreground uppercase tracking-widest font-semibold">
-                    Milestone 0{idx + 1}
-                  </span>
-                </div>
-                <h3 className="text-sm font-bold text-ink">{item.title}</h3>
-                <p className="text-xs text-muted-foreground leading-relaxed">
-                  {item.description}
-                </p>
+              {/* The rule the whole timeline hangs from. */}
+              {index < MILESTONES.length - 1 && (
+                <span
+                  aria-hidden="true"
+                  className="absolute left-0 top-10 hidden h-full w-px bg-gradient-to-b from-primary/30 to-ink/8 sm:left-[7rem] sm:block lg:left-[10rem]"
+                />
+              )}
+
+              <div className="sm:text-right">
+                <span className="font-mono text-[clamp(1.5rem,1.2rem+0.8vw,2rem)] font-bold leading-none tracking-[-0.04em] text-primary">
+                  {milestone.year}
+                </span>
+                <span className="mt-1 hidden text-[10.5px] font-bold uppercase tracking-[0.14em] text-body/55 sm:block">
+                  Milestone {String(index + 1).padStart(2, "0")}
+                </span>
               </div>
-            </div>
+
+              <div className="relative sm:pl-8 lg:pl-10">
+                <span
+                  aria-hidden="true"
+                  className="absolute -left-[0.3125rem] top-1.5 hidden size-2.5 rounded-full bg-primary ring-4 ring-background transition-transform duration-300 group-hover:scale-125 motion-reduce:transition-none sm:block"
+                />
+                <h3 className="text-subsection text-ink">{milestone.title}</h3>
+                <p className="mt-2 max-w-2xl text-[14.5px] leading-relaxed text-body/85">{milestone.description}</p>
+              </div>
+            </li>
           ))}
-        </div>
+        </ol>
       </Container>
     </section>
   )

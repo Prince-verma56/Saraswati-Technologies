@@ -171,6 +171,7 @@ export const homePage = definePage({
           "A technology company focused on SAP hosting, cloud and server access, implementation, upgrades and integration — supported by a technical team available around the clock.",
         milestones: [
           { year: "2015", text: "Began offering SAP hosting and remote server access." },
+          { year: "2018", text: "Expanded SSL-encrypted remote access across Indian enterprise corridors." },
           { year: "2021", text: "Became an SAP PE Service Partner." },
           { year: "Today", text: "Cloud and on-premises SAP hosting with 24×7 technical Basis support." },
         ],

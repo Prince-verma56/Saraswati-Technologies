@@ -8,39 +8,43 @@ import { WhatsAppFab } from "@/components/site/whatsapp-fab"
 import { RouteProgress } from "@/components/animation/route-progress"
 import { SearchOverlay } from "@/components/search/search-overlay"
 import { SiteSettingsProvider } from "@/components/site/site-settings-provider"
+import { PricingProvider } from "@/components/providers/pricing-provider"
 import { PreviewBanner } from "@/components/site/preview-banner"
 import { getCompanySettings } from "@/lib/content/site"
+import { getProductPricingMap } from "@/lib/content/pricing"
 import { whatsappLink } from "@/lib/content/contact-links"
 
 /**
- * Public site chrome. Company contact details come from the managed settings
- * (cached, invalidated on save), so the footer, navigation, WhatsApp action and
- * contact form always share one source.
+ * Public site chrome. Company contact details and published product prices come
+ * from the managed data (cached, invalidated on save), so the footer, navigation,
+ * WhatsApp action, contact form and every price on the site share one source.
  */
 export default async function SiteLayout({
   children,
 }: {
   children: React.ReactNode
 }) {
-  const { logoImage: _logoImage, ...settings } = await getCompanySettings()
+  const [{ logoImage: _logoImage, ...settings }, pricing] = await Promise.all([getCompanySettings(), getProductPricingMap()])
   void _logoImage
   return (
     <SiteSettingsProvider value={settings}>
-      <div className="flex flex-col min-h-screen bg-background text-foreground">
-        <RouteProgress />
-        <SiteHeader />
-        <RouteScrollManager />
-        <MotionSurface>
-          <main className="flex-1 flex flex-col">{children}</main>
-          <SiteFooter />
-        </MotionSurface>
-        <CartDrawer />
-        <WhatsAppFab href={whatsappLink(settings, "Hello Saraswati Technologies, I would like to enquire about SAP hosting.")} />
-        <SearchOverlay />
-        <Suspense fallback={null}>
-          <PreviewBanner />
-        </Suspense>
-      </div>
+      <PricingProvider value={pricing}>
+        <div className="flex flex-col min-h-screen bg-background text-foreground">
+          <RouteProgress />
+          <SiteHeader />
+          <RouteScrollManager />
+          <MotionSurface>
+            <main className="flex-1 flex flex-col">{children}</main>
+            <SiteFooter />
+          </MotionSurface>
+          <CartDrawer />
+          <WhatsAppFab href={whatsappLink(settings, "Hello Saraswati Technologies, I would like to enquire about SAP hosting.")} />
+          <SearchOverlay />
+          <Suspense fallback={null}>
+            <PreviewBanner />
+          </Suspense>
+        </div>
+      </PricingProvider>
     </SiteSettingsProvider>
   )
 }

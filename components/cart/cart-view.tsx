@@ -4,6 +4,9 @@ import * as React from "react"
 import { AnimatePresence, motion } from "motion/react"
 import Link from "next/link"
 import { useCommerce } from "@/components/providers/commerce-provider"
+import { usePricingMap } from "@/components/providers/pricing-provider"
+import { useCartPricing } from "@/hooks/use-cart-pricing"
+import { formatRupees } from "@/lib/pricing/format"
 import { ProductImage } from "@/components/media/product-image"
 import { CartEmpty } from "./cart-empty"
 import { Button } from "@/components/ui/button"
@@ -18,18 +21,11 @@ import {
 } from "lucide-react"
 import { useReducedMotion } from "@/hooks/use-reduced-motion"
 
-const DURATION_OPTIONS = [1, 3, 6, 12]
-
 export function CartView() {
   const prefersReducedMotion = useReducedMotion()
-  const {
-    cart,
-    removeFromCart,
-    updateDuration,
-    updateQuantity,
-    clearCart,
-    cartCount,
-  } = useCommerce()
+  const { cart, removeFromCart, updateVariant, updateQuantity, clearCart, cartCount } = useCommerce()
+  const pricingMap = usePricingMap()
+  const { lines, pricedTotal, quoteCount, everyLinePriced } = useCartPricing()
 
   if (cart.length === 0) {
     return <CartEmpty />
@@ -64,7 +60,7 @@ export function CartView() {
         {/* Left Column: Cart Items List */}
         <div className="lg:col-span-8 space-y-4">
           <AnimatePresence initial={false}>
-            {cart.map((item) => (
+            {lines.map((item) => (
             <motion.div
               key={item.id}
               layout={!prefersReducedMotion}
@@ -135,30 +131,34 @@ export function CartView() {
                     </span>
                   </div>
 
-                  {/* Controls Row: Duration Pills + Instance Stepper */}
+                  {/* Controls Row: published configuration + instance stepper */}
                   <div className="pt-3 mt-3 border-t border-border/60 flex flex-wrap items-center justify-between gap-4 text-xs">
-                    {/* Duration Radio Pills */}
+                    {/* Configuration: only the options the business publishes. */}
                     <div className="flex items-center gap-2">
-                      <span className="text-muted-foreground font-medium">Duration:</span>
-                      <div className="flex items-center gap-1.5">
-                        {DURATION_OPTIONS.map((months) => {
-                          const isSelected = (item.durationMonths ?? 1) === months
-                          return (
-                            <button
-                              key={months}
-                              type="button"
-                              onClick={() => updateDuration(item.id, months)}
-                              className={`px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition-all ${
-                                isSelected
-                                  ? "bg-primary text-white border-primary shadow-xs"
-                                  : "bg-surface hover:bg-surface-soft border-border/80 text-ink"
-                              }`}
-                            >
-                              {months} Mo.
-                            </button>
-                          )
-                        })}
-                      </div>
+                      <span className="text-muted-foreground font-medium">Configuration:</span>
+                      {(pricingMap[item.productSlug]?.variants.length ?? 0) > 1 ? (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {pricingMap[item.productSlug]!.variants.map((variant) => {
+                            const isSelected = (item.variantLabel ?? "") === variant.label
+                            return (
+                              <button
+                                key={variant.label}
+                                type="button"
+                                onClick={() => updateVariant(item.id, variant.label)}
+                                className={`px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition-all ${
+                                  isSelected
+                                    ? "bg-primary text-white border-primary shadow-xs"
+                                    : "bg-surface hover:bg-surface-soft border-border/80 text-ink"
+                                }`}
+                              >
+                                {variant.label}
+                              </button>
+                            )
+                          })}
+                        </div>
+                      ) : (
+                        <span className="font-semibold text-ink">{item.variantLabel || "Standard"}</span>
+                      )}
                     </div>
 
                     {/* Instance Count Stepper */}
@@ -190,6 +190,14 @@ export function CartView() {
                         </button>
                       </div>
                     </div>
+
+                    {/* Line total, resolved from the published catalogue. */}
+                    <div className="ml-auto text-right">
+                      <span className="block text-[11px] text-muted-foreground">Line total</span>
+                      <span className="text-sm font-bold tabular-nums text-ink">
+                        {item.lineTotal === null ? "On quote" : formatRupees(item.lineTotal)}
+                      </span>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -218,9 +226,15 @@ export function CartView() {
                 <span className="font-bold text-ink">{cartCount} Environment(s)</span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-muted-foreground">Pricing Tier</span>
-                <span className="font-bold text-ink">Custom Enterprise Spec</span>
+                <span className="text-muted-foreground">Listed subtotal</span>
+                <span className="font-bold tabular-nums text-ink">{pricedTotal > 0 ? formatRupees(pricedTotal) : "—"}</span>
               </div>
+              {quoteCount > 0 && (
+                <div className="flex items-center justify-between">
+                  <span className="text-muted-foreground">On quote</span>
+                  <span className="font-bold text-ink">{quoteCount} system{quoteCount === 1 ? "" : "s"}</span>
+                </div>
+              )}
               <div className="flex items-center justify-between">
                 <span className="text-muted-foreground">24x7 Basis Support</span>
                 <span className="font-semibold text-emerald-600">Included</span>
@@ -230,15 +244,15 @@ export function CartView() {
                 <span className="font-semibold text-emerald-600">Included</span>
               </div>
               <div className="pt-3 border-t border-border/60 flex items-center justify-between">
-                <span className="font-bold text-ink">Commercial Model</span>
-                <span className="font-bold text-primary">Quote Upon Spec</span>
+                <span className="font-bold text-ink">Commercial model</span>
+                <span className="font-bold text-primary">{everyLinePriced ? "Listed prices" : "Quote on spec"}</span>
               </div>
             </div>
 
             {/* Tax and Compliance Notice */}
             <div className="p-3.5 rounded-2xl bg-surface-soft border border-border/70 text-[11px] text-muted-foreground space-y-1">
               <p className="leading-snug">
-                <strong className="text-ink">18% GST:</strong> Invoiced in accordance with Indian tax guidelines upon contract finalization.
+                <strong className="text-ink">Listed prices</strong> are the amounts Saraswati Technologies publishes for each system. The team confirms the final invoice, including any applicable tax, before anything is charged.
               </p>
               <p className="leading-snug">
                 All systems operate under SAP Non-Commercial Licensing (NCL) terms.

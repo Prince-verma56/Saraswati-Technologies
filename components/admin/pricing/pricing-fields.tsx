@@ -1,0 +1,149 @@
+"use client"
+
+import * as React from "react"
+import type { FieldErrors } from "@/lib/admin/action-result"
+import { productPriceDisplay } from "@/lib/pricing/format"
+import { PRICING_MODES, PRICING_MODE_HELP, PRICING_MODE_LABELS, type PricingMode } from "@/lib/pricing/types"
+import { SelectField, SwitchField, TextField } from "../ui/fields"
+
+/** The commercial fields shared by the product editor and the service editor. */
+export interface CommercialValues {
+  pricingMode: PricingMode
+  priceAmount: number | null
+  priceLabel: string
+  billingPeriod: string
+  taxDisplayText: string
+  showPrice: boolean
+}
+
+const PERIOD_SUGGESTIONS = ["1 month", "3 months", "6 months", "12 months"]
+
+export function amountFromInput(value: string): number | null {
+  const digits = value.replace(/[^\d]/g, "")
+  if (digits === "") return null
+  const parsed = Number.parseInt(digits, 10)
+  return Number.isFinite(parsed) ? parsed : null
+}
+
+export function CommercialFields<T extends CommercialValues>({
+  values,
+  onChange,
+  fieldErrors,
+  amountHint,
+  periodHint,
+}: {
+  values: T
+  onChange: (patch: Partial<CommercialValues>) => void
+  fieldErrors: FieldErrors
+  amountHint?: React.ReactNode
+  periodHint?: React.ReactNode
+}) {
+  const priced = values.pricingMode === "fixed" || values.pricingMode === "from"
+  const periodListId = React.useId()
+
+  return (
+    <div className="grid gap-5">
+      <SelectField
+        label="Pricing mode"
+        value={values.pricingMode}
+        onValueChange={(value) => onChange({ pricingMode: value as PricingMode })}
+        options={PRICING_MODES.map((mode) => ({ value: mode, label: PRICING_MODE_LABELS[mode] }))}
+        hint={PRICING_MODE_HELP[values.pricingMode]}
+        error={fieldErrors.pricingMode?.[0]}
+      />
+
+      {priced && (
+        <>
+          <div className="grid gap-5 sm:grid-cols-2">
+            <TextField
+              label="Amount (₹)"
+              inputMode="numeric"
+              value={values.priceAmount === null ? "" : String(values.priceAmount)}
+              onValueChange={(value) => onChange({ priceAmount: amountFromInput(value) })}
+              error={fieldErrors.priceAmount?.[0]}
+              hint={amountHint ?? "Whole rupees, exactly as the business publishes the figure."}
+            />
+            <TextField
+              label="Price label"
+              value={values.priceLabel}
+              onValueChange={(priceLabel) => onChange({ priceLabel })}
+              maxLength={60}
+              error={fieldErrors.priceLabel?.[0]}
+              hint="Caption above the amount, e.g. “Listed price”."
+            />
+          </div>
+
+          <div className="grid gap-5 sm:grid-cols-2">
+            <div>
+              <TextField
+                label="Billing period"
+                value={values.billingPeriod}
+                onValueChange={(billingPeriod) => onChange({ billingPeriod })}
+                maxLength={60}
+                list={periodListId}
+                error={fieldErrors.billingPeriod?.[0]}
+                hint={periodHint ?? "Leave empty unless the business states a duration. An empty field means the amount is shown with no period."}
+              />
+              <datalist id={periodListId}>
+                {PERIOD_SUGGESTIONS.map((period) => (
+                  <option key={period} value={period} />
+                ))}
+              </datalist>
+            </div>
+            <TextField
+              label="Tax line"
+              value={values.taxDisplayText}
+              onValueChange={(taxDisplayText) => onChange({ taxDisplayText })}
+              maxLength={160}
+              error={fieldErrors.taxDisplayText?.[0]}
+              hint="Copy the tax wording from the source listing. Never calculate it here."
+            />
+          </div>
+        </>
+      )}
+
+      <SwitchField
+        label="Show this price publicly"
+        description="Off keeps the stored figure but shows “Request a quote” on the website."
+        checked={values.showPrice}
+        onCheckedChange={(showPrice) => onChange({ showPrice })}
+        error={fieldErrors.showPrice?.[0]}
+      />
+    </div>
+  )
+}
+
+/** Live rendering of exactly what the public site will show. */
+export function PricePreview({ values, variants = [] }: { values: CommercialValues; variants?: { label: string; amount: number }[] }) {
+  const display = productPriceDisplay({
+    slug: "preview",
+    mode: values.pricingMode,
+    amount: values.priceAmount,
+    currency: "INR",
+    label: values.priceLabel,
+    billingPeriod: values.billingPeriod,
+    taxDisplayText: values.taxDisplayText,
+    variants,
+    showPrice: values.showPrice,
+    validUntil: null,
+  })
+
+  return (
+    <div className="rounded-xl border border-[#dde5f3] bg-[linear-gradient(145deg,#ffffff,#f3f7ff)] px-4 py-3.5">
+      <p className="text-[10.5px] font-bold uppercase tracking-[0.15em] text-[#8f9ab0]">On the public site</p>
+      {display.hasAmount ? (
+        <>
+          {display.label && <p className="mt-2 text-[11.5px] font-medium text-muted-foreground">{display.label}</p>}
+          <p className="mt-0.5 flex items-baseline gap-1.5">
+            {display.prefix && <span className="text-[12.5px] font-semibold text-muted-foreground">{display.prefix}</span>}
+            <span className="text-[1.5rem] font-bold tracking-[-0.03em] text-ink">{display.amount}</span>
+            {display.period && <span className="text-[12.5px] font-medium text-muted-foreground">{display.period}</span>}
+          </p>
+          {display.tax && <p className="mt-1 text-[11.5px] text-muted-foreground">{display.tax}</p>}
+        </>
+      ) : (
+        <p className="mt-2 text-[15px] font-bold text-ink">{display.callToAction}</p>
+      )}
+    </div>
+  )
+}

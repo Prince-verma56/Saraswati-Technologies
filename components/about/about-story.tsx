@@ -1,81 +1,97 @@
 import * as React from "react"
+import Image from "next/image"
 import { Container } from "@/components/layout/container"
-import { ShieldCheck, HeartHandshake, Eye, Award } from "lucide-react"
 
+/**
+ * The four operating principles. Each is a short, factual statement about how
+ * the company works — nothing here claims a certification, a client or a
+ * figure that the business has not published.
+ */
 const PRINCIPLES = [
   {
-    icon: ShieldCheck,
-    title: "Uncompromising Technical Precision",
+    title: "Uncompromising technical precision",
     description:
-      "We operate strictly within our technical expertise—SAP Basis, Linux/Windows operating systems, HANA databases, and network latency optimization. We never over-promise or misrepresent our capabilities.",
+      "We work strictly inside our technical expertise — SAP Basis, Linux and Windows operating systems, HANA databases and network latency. We never over-promise or misrepresent what we can run.",
   },
   {
-    icon: Eye,
-    title: "Radical Commercial Transparency",
+    title: "Radical commercial transparency",
     description:
-      "All server configurations operate under transparent licensing frameworks and published pricing guidelines. Invoices clearly reflect 18% GST with zero hidden support surcharges.",
+      "Server configurations operate under transparent licensing frameworks and published pricing. Invoices state tax clearly, with no hidden support surcharges.",
   },
   {
-    icon: HeartHandshake,
-    title: "Real Humans, 24x7 Availability",
+    title: "Real humans, 24×7",
     description:
-      "When our clients experience a critical lock table or dump during month-end closing, they speak directly to certified SAP Basis engineers at our Rajasthan facility—never an offshore chatbot.",
+      "When a lock table or a dump appears during month-end close, clients speak to SAP Basis engineers at our Rajasthan facility — never to an offshore chatbot.",
   },
   {
-    icon: Award,
-    title: "Respect for Proprietary Boundaries",
+    title: "Respect for proprietary boundaries",
     description:
-      "We honor intellectual property strictly. We operate under SAP NCL guidelines, do not distribute copyrighted materials, and focus on delivering premier infrastructure and support services.",
+      "We operate under SAP NCL guidelines, do not distribute copyrighted material, and focus on infrastructure and support services.",
   },
 ]
 
+/**
+ * Company story told as an editorial spread rather than a card grid: a wide
+ * architectural plate, a pull-quote that carries the founding conviction, the
+ * narrative in two columns, and the operating principles as a numbered
+ * editorial list separated by rules.
+ */
 export function AboutStory() {
   return (
-    <section className="py-16 sm:py-20 bg-background">
+    <section className="section-y bg-background">
       <Container>
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-          {/* Left Text */}
-          <div className="lg:col-span-6 space-y-4 text-left">
-            <div className="inline-flex items-center gap-2">
-              <span className="text-xs font-bold tracking-widest text-primary uppercase">
-                Our Genesis & Mission
-              </span>
+        <div className="grid gap-10 lg:grid-cols-12 lg:gap-14">
+          {/* Plate + pull-quote */}
+          <div className="lg:col-span-5">
+            <div data-motion="clipReveal" className="relative aspect-[4/3.2] overflow-hidden rounded-[1.75rem] bg-brand-mist">
+              <Image
+                src="/images/experience/dedicated-servers.webp"
+                alt="Rows of enterprise servers in a data hall"
+                fill
+                sizes="(max-width: 1024px) 100vw, 40vw"
+                className="object-cover"
+              />
             </div>
-
-            <h2 data-motion="textLineReveal" className="text-2xl sm:text-3xl font-extrabold text-ink tracking-tight">
-              Bridging the Gap Between Complex SAP Architecture and Reliable Infrastructure
-            </h2>
-
-            <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
-              In 2015, Saraswati Technologies was founded with a singular conviction: mid-sized consultancies, enterprises, and technical teams in India required dependable, enterprise-grade SAP hosting environments without the astronomical overhead of building private on-premises data centers from scratch.
-            </p>
-
-            <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
-              Over the past decade, we have steadily grown from a regional server provider into an authorized SAP PartnerEdge Service Partner (2021). Today, we host more than 500 SAP instances across dedicated bare-metal racks and multi-cloud platforms, backed by a 24x7 network operations center in Sri Ganganagar, Rajasthan.
-            </p>
+            <figure data-motion="softReveal" className="mt-7 border-l-2 border-primary pl-5">
+              <blockquote className="text-[clamp(1.0625rem,0.95rem+0.4vw,1.375rem)] font-semibold leading-snug tracking-[-0.02em] text-ink">
+                Dependable, enterprise-grade SAP hosting — without the overhead of building a private data centre.
+              </blockquote>
+              <figcaption className="mt-2 text-[12.5px] font-medium text-body/70">The conviction the company was founded on, 2015</figcaption>
+            </figure>
           </div>
 
-          {/* Right Core Principles Grid */}
-          <div data-motion="staggerReveal" className="lg:col-span-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {PRINCIPLES.map((principle, idx) => {
-              const Icon = principle.icon
-              return (
-                <div
-                  key={idx}
-                  className="p-5 rounded-2xl bg-white border border-border/80 shadow-2xs space-y-2.5 text-left"
-                >
-                  <div className="size-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
-                    <Icon className="size-4" />
+          {/* Narrative */}
+          <div className="lg:col-span-7 lg:pt-4">
+            <p data-motion="softReveal" className="text-eyebrow text-primary">
+              Our genesis &amp; mission
+            </p>
+            <h2 data-motion="lines" data-motion-delay="0.1" className="text-section mt-4 text-ink">
+              Bridging complex SAP architecture and reliable infrastructure
+            </h2>
+
+            <div data-motion="softReveal" data-motion-delay="0.2" className="mt-6 grid gap-5 text-[15px] leading-relaxed text-body sm:grid-cols-2">
+              <p>
+                Saraswati Technologies was founded in 2015 for mid-sized consultancies, enterprises and technical teams in India that needed dependable SAP hosting environments without the cost of building private on-premises data centres from scratch.
+              </p>
+              <p>
+                Over the past decade the company has grown from a regional server provider into an SAP PartnerEdge Service Partner (2021), running SAP instances across dedicated bare-metal racks and multi-cloud platforms, backed by a 24×7 network operations centre in Sri Ganganagar, Rajasthan.
+              </p>
+            </div>
+
+            {/* Principles: an editorial list, not four identical boxes. */}
+            <ol data-motion="staggerReveal" data-motion-children="slideIn" className="mt-10 border-t border-ink/10">
+              {PRINCIPLES.map((principle, index) => (
+                <li key={principle.title} className="grid grid-cols-[2.5rem_minmax(0,1fr)] gap-x-4 border-b border-ink/10 py-5">
+                  <span aria-hidden="true" className="pt-1 font-mono text-xs font-bold text-primary">
+                    {String(index + 1).padStart(2, "0")}
+                  </span>
+                  <div>
+                    <h3 className="text-[16px] font-bold tracking-[-0.015em] text-ink">{principle.title}</h3>
+                    <p className="mt-1.5 text-[13.5px] leading-relaxed text-body/85">{principle.description}</p>
                   </div>
-                  <h3 className="text-xs sm:text-sm font-bold text-ink">
-                    {principle.title}
-                  </h3>
-                  <p className="text-[11px] text-muted-foreground leading-relaxed">
-                    {principle.description}
-                  </p>
-                </div>
-              )
-            })}
+                </li>
+              ))}
+            </ol>
           </div>
         </div>
       </Container>

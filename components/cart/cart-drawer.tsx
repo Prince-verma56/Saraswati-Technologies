@@ -3,6 +3,9 @@
 import * as React from "react"
 import Link from "next/link"
 import { useCommerce } from "@/components/providers/commerce-provider"
+import { usePricingMap } from "@/components/providers/pricing-provider"
+import { useCartPricing } from "@/hooks/use-cart-pricing"
+import { formatRupees } from "@/lib/pricing/format"
 import { ProductImage } from "@/components/media/product-image"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -23,13 +26,6 @@ import {
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 
-const DURATION_LABELS: Record<number, string> = {
-  1: "1 Month",
-  3: "3 Months",
-  6: "6 Months",
-  12: "12 Months",
-}
-
 export function CartDrawer() {
   const {
     cart,
@@ -39,9 +35,11 @@ export function CartDrawer() {
     closeCartDrawer,
     removeFromCart,
     updateQuantity,
-    updateDuration,
+    updateVariant,
     lastAddedLineId,
   } = useCommerce()
+  const pricingMap = usePricingMap()
+  const { pricedTotal, quoteCount, everyLinePriced } = useCartPricing()
 
   const [isSummaryExpanded, setIsSummaryExpanded] = React.useState(false)
 
@@ -171,21 +169,25 @@ export function CartDrawer() {
 
                   {/* Configuration Controls: Duration + Quantity */}
                   <div className="pt-2.5 border-t border-border/60 flex items-center justify-between gap-3 text-xs">
-                    {/* Duration Pill Dropdown/Selector */}
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-[11px] text-muted-foreground font-medium">Term:</span>
-                      <select
-                        value={item.durationMonths || 3}
-                        onChange={(e) => updateDuration(item.id, Number(e.target.value))}
-                        className="h-7 px-2 rounded-lg border border-border bg-surface text-[11px] font-semibold text-ink outline-none focus:ring-1 focus:ring-primary cursor-pointer"
-                        aria-label="Select provisioning duration"
-                      >
-                        {[1, 3, 6, 12].map((m) => (
-                          <option key={m} value={m}>
-                            {DURATION_LABELS[m] || `${m} Months`}
-                          </option>
-                        ))}
-                      </select>
+                    {/* Published configuration — only where the business lists options. */}
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      <span className="text-[11px] text-muted-foreground font-medium">Config:</span>
+                      {(pricingMap[item.productSlug]?.variants.length ?? 0) > 1 ? (
+                        <select
+                          value={item.variantLabel ?? pricingMap[item.productSlug]!.variants[0].label}
+                          onChange={(event) => updateVariant(item.id, event.target.value)}
+                          className="h-7 max-w-[11rem] truncate rounded-lg border border-border bg-surface px-2 text-[11px] font-semibold text-ink outline-none focus:ring-1 focus:ring-primary cursor-pointer"
+                          aria-label="Select the published configuration"
+                        >
+                          {pricingMap[item.productSlug]!.variants.map((variant) => (
+                            <option key={variant.label} value={variant.label}>
+                              {variant.label}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <span className="truncate text-[11px] font-semibold text-ink">{item.variantLabel || "Standard"}</span>
+                      )}
                     </div>
 
                     {/* Quantity Stepper */}
@@ -264,11 +266,15 @@ export function CartDrawer() {
                     <span className="font-bold text-ink">{cartCount} System(s)</span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-muted-foreground">Commercial Model</span>
-                    <span className="font-bold text-primary">Quote Upon Configuration</span>
+                    <span className="text-muted-foreground">Listed subtotal</span>
+                    <span className="font-bold tabular-nums text-ink">{pricedTotal > 0 ? formatRupees(pricedTotal) : "—"}</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-muted-foreground">Commercial model</span>
+                    <span className="font-bold text-primary">{everyLinePriced ? "Listed prices" : `Quote on spec${quoteCount > 0 ? ` (${quoteCount})` : ""}`}</span>
                   </div>
                   <div className="pt-2 border-t border-border/60 flex items-center justify-between text-[11px] text-muted-foreground">
-                    <span>18% GST applicable on official invoice</span>
+                    <span>Final invoice confirmed by the team</span>
                     <span className="flex items-center gap-1 text-emerald-600 font-medium">
                       <ShieldCheck className="size-3" />
                       SLA Guaranteed

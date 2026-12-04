@@ -1,0 +1,43 @@
+/**
+ * Commercial information for catalogue products.
+ *
+ * Product identity (title, description, deployment, artwork) stays in the
+ * verified catalogue dataset; only the commercial layer is editable, and it
+ * lives here so PostgreSQL is the source of truth for every figure the public
+ * site shows. One row per catalogue slug — products are never duplicated.
+ *
+ * Amounts are whole Indian rupees. `billing_period` is empty unless the source
+ * listing states a duration, so a figure is never rendered as "/month" without
+ * verification, and `tax_display_text` is stored verbatim rather than derived.
+ */
+import { boolean, date, index, integer, jsonb, pgTable, text, uniqueIndex, uuid, varchar } from "drizzle-orm/pg-core"
+import type { PriceVariant } from "@/lib/pricing/types"
+import { createdAt, updatedAt } from "./columns"
+
+export const productPricing = pgTable(
+  "product_pricing",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** Catalogue slug from data/catalogue/products-data.ts. */
+    productSlug: varchar("product_slug", { length: 160 }).notNull(),
+    /** fixed | from | quote | contact */
+    pricingMode: varchar("pricing_mode", { length: 16 }).notNull().default("quote"),
+    priceAmount: integer("price_amount"),
+    currency: varchar("currency", { length: 3 }).notNull().default("INR"),
+    priceLabel: varchar("price_label", { length: 60 }).notNull().default(""),
+    billingPeriod: varchar("billing_period", { length: 60 }).notNull().default(""),
+    taxDisplayText: varchar("tax_display_text", { length: 160 }).notNull().default(""),
+    /** Internal only — never served to the public site. */
+    pricingNotes: text("pricing_notes").notNull().default(""),
+    variants: jsonb("variants").$type<PriceVariant[]>().notNull().default([]),
+    showPrice: boolean("show_price").notNull().default(true),
+    validUntil: date("valid_until", { mode: "string" }),
+    updatedById: uuid("updated_by_id"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    uniqueIndex("product_pricing_slug_key").on(table.productSlug),
+    index("product_pricing_mode_idx").on(table.pricingMode),
+  ]
+)

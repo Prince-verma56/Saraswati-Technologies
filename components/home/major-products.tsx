@@ -1,6 +1,7 @@
 import Image from "next/image"
 import Link from "next/link"
 import { ArrowRight, ArrowUpRight } from "lucide-react"
+import { ProductPrice } from "@/components/catalogue/product-price"
 import { HOME_FRAME_CLASS } from "@/components/home/home-frame"
 import { ALL_CATALOGUE_PRODUCTS, type CatalogueProduct } from "@/data/catalogue/products-data"
 import { getProductImage } from "@/data/catalogue/product-images"
@@ -64,10 +65,14 @@ function MajorProductCard({ product, index }: { product: CatalogueProduct; index
       </h3>
       <p className="mt-1 line-clamp-2 text-[12.5px] leading-[1.5] text-body/80">{product.shortDescription}</p>
 
-      <span className="mt-auto flex items-center gap-1.5 pt-3 text-[12.5px] font-bold text-primary">
-        View details
-        <ArrowRight aria-hidden="true" className="size-3.5 transition-transform duration-300 group-hover:translate-x-1 motion-reduce:group-hover:translate-x-0" strokeWidth={2.4} />
-      </span>
+      {/* The price sits on its own rule, clearly separated from the description. */}
+      <div className="mt-auto flex items-end justify-between gap-3 border-t border-ink/8 pt-3">
+        <ProductPrice slug={product.slug} />
+        <span className="flex shrink-0 items-center gap-1.5 text-[12.5px] font-bold text-primary">
+          View details
+          <ArrowRight aria-hidden="true" className="size-3.5 transition-transform duration-300 group-hover:translate-x-1 motion-reduce:group-hover:translate-x-0" strokeWidth={2.4} />
+        </span>
+      </div>
     </Link>
   )
 }
