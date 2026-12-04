@@ -4,7 +4,7 @@ import * as React from "react"
 import Lenis, { type ScrollToOptions } from "lenis"
 import { gsap, ScrollTrigger } from "@/lib/animation/gsap"
 import { useReducedMotion } from "@/hooks/use-reduced-motion"
-import { clearStrandedScrollLock, diagnoseScrollLock, mayBeLocked, readScrollLock, OPEN_MODAL_SELECTOR, STRANDED_CONFIRMATIONS } from "@/lib/scroll-health"
+import { clearStrandedScrollLock, diagnoseScrollLock, mayBeLocked, readScrollLock, STRANDED_CONFIRMATIONS } from "@/lib/scroll-health"
 
 interface SmoothScrollProviderProps {
   children: React.ReactNode
@@ -13,6 +13,8 @@ interface SmoothScrollProviderProps {
 
 interface SmoothScrollContextValue {
   scrollTo: (target: number | string | Element, options?: ScrollToOptions) => void
+  /** Re-measure the scroll limit after the page's content has changed. */
+  resize: () => void
 }
 
 const SmoothScrollContext = React.createContext<SmoothScrollContextValue | null>(null)
@@ -120,12 +122,21 @@ export function SmoothScrollProvider({
     // Keep Lenis' external clock aligned with GSAP's ticker after long frames.
     gsap.ticker.lagSmoothing(0)
 
-    // Lenis pauses while the preloader holds the page or a modal dialog (drawer, search,
-    // mobile menu) locks it; on release it re-measures so its target matches reality.
-    const isModalOpen = () => document.querySelector(OPEN_MODAL_SELECTOR) !== null
+    // Lenis pauses while the preloader holds the page or an overlay locks it; on
+    // release it re-measures so its target matches reality.
+    //
+    // The test is "is the document actually locked", not "is some overlay open",
+    // and the two are not the same: a drawer, the search overlay and a select's
+    // listbox all take the scroll lock, while a navigation menu or a tooltip
+    // opens without one. Asking the document directly keeps Lenis from driving
+    // `scrollTo` against a locked body — it would otherwise fight the lock for
+    // as long as a select is open — without freezing the page under overlays
+    // that are happy to be scrolled away from. `mayBeLocked` is three attribute
+    // reads, so this stays cheap enough for the mutation observers below.
     let stopped = false
     const syncPreloaderScrollState = () => {
-      const shouldStop = document.documentElement.dataset.sitePreloaderActive === "true" || isModalOpen()
+      const shouldStop =
+        document.documentElement.dataset.sitePreloaderActive === "true" || mayBeLocked(document)
       if (shouldStop && !stopped) {
         lenis.stop()
         stopped = true
@@ -136,12 +147,18 @@ export function SmoothScrollProvider({
       }
     }
     const preloaderObserver = new MutationObserver(syncPreloaderScrollState)
+    // `style` and Base UI's marker are watched too, because the scroll lock is
+    // written straight onto the document rather than announced by an overlay.
     preloaderObserver.observe(document.documentElement, {
       attributes: true,
-      attributeFilter: ["data-site-preloader-active"],
+      attributeFilter: ["data-site-preloader-active", "style", "data-base-ui-scroll-locked"],
     })
     const modalObserver = new MutationObserver(syncPreloaderScrollState)
     modalObserver.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-open"] })
+    // `<body>` carries the lock itself. Watched without `subtree`, because every
+    // open popup rewrites its own inline style as it repositions.
+    const bodyStyleObserver = new MutationObserver(syncPreloaderScrollState)
+    bodyStyleObserver.observe(document.body, { attributes: true, attributeFilter: ["style"] })
     syncPreloaderScrollState()
 
     // A tab restored from BFCache or made visible after a device sleep can
@@ -162,12 +179,38 @@ export function SmoothScrollProvider({
       if (stopped) syncPreloaderScrollState()
     }, 600)
 
+    // Lenis derives its scroll limit from `<html>`, and watches it with a
+    // ResizeObserver — but `<html>` is sized by the initial containing block, so
+    // it does not resize when the App Router swaps one page's content for
+    // another's, or when a panel below the fold expands. The limit then stays at
+    // the previous measurement: navigate from a short route to a long one and
+    // the page stops dead at the old route's maximum, thousands of pixels from
+    // the bottom, which reads exactly like "scrolling stopped working".
+    //
+    // `<body>` is the element that actually grows, so it is watched here. Only a
+    // real change in height re-measures, and the work is debounced, because
+    // `lenis.resize()` snaps `targetScroll` back to the real position and would
+    // otherwise kill the reader's momentum mid-flick.
+    let lastBodyHeight = document.body.scrollHeight
+    let resizeTimer = 0
+    const bodyResizeObserver = new ResizeObserver(() => {
+      const height = document.body.scrollHeight
+      if (height === lastBodyHeight) return
+      lastBodyHeight = height
+      window.clearTimeout(resizeTimer)
+      resizeTimer = window.setTimeout(() => lenis.resize(), 120)
+    })
+    bodyResizeObserver.observe(document.body)
+
     const tickerCallback = (time: number) => lenis.raf(time * 1000)
     gsap.ticker.add(tickerCallback)
 
     return () => {
       preloaderObserver.disconnect()
       modalObserver.disconnect()
+      bodyStyleObserver.disconnect()
+      bodyResizeObserver.disconnect()
+      window.clearTimeout(resizeTimer)
       window.clearInterval(watchdog)
       window.removeEventListener("pageshow", recoverScrollState)
       window.removeEventListener("focus", recoverScrollState)
@@ -207,7 +250,11 @@ export function SmoothScrollProvider({
     []
   )
 
-  const value = React.useMemo(() => ({ scrollTo }), [scrollTo])
+  const resize = React.useCallback(() => {
+    lenisRef.current?.resize()
+  }, [])
+
+  const value = React.useMemo(() => ({ scrollTo, resize }), [scrollTo, resize])
 
   return (
     <SmoothScrollContext.Provider value={value}>

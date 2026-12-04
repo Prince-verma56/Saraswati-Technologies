@@ -18,7 +18,7 @@ function decodeHash(hash: string) {
 export function RouteScrollManager() {
   const router = useRouter()
   const pathname = usePathname()
-  const { scrollTo } = useSmoothScroll()
+  const { scrollTo, resize } = useSmoothScroll()
   const prefersReducedMotion = useReducedMotion()
   const previousPathname = React.useRef(pathname)
   const isHistoryNavigation = React.useRef(false)
@@ -123,10 +123,18 @@ export function RouteScrollManager() {
     if (previousPathname.current === pathname) return
     previousPathname.current = pathname
 
+    // The new route is a different length from the old one, so the smooth
+    // scroller's limit is stale the moment the content swaps. The provider also
+    // watches the body, but that is debounced; re-measuring here means the very
+    // first flick after a navigation already has the right limit instead of
+    // stopping at the previous page's maximum. Two frames, so the measurement
+    // reads the new page's layout rather than the outgoing one's.
+    const remeasure = requestAnimationFrame(() => requestAnimationFrame(resize))
+
     if (isHistoryNavigation.current) {
       isHistoryNavigation.current = false
       if (window.location.hash) scrollToHash(window.location.hash)
-      return
+      return () => cancelAnimationFrame(remeasure)
     }
 
     if (window.location.hash) {
@@ -134,7 +142,9 @@ export function RouteScrollManager() {
     } else {
       scrollTo(0, { immediate: true })
     }
-  }, [pathname, scrollTo, scrollToHash])
+
+    return () => cancelAnimationFrame(remeasure)
+  }, [pathname, resize, scrollTo, scrollToHash])
 
   React.useEffect(() => {
     const handleHistoryNavigation = () => {

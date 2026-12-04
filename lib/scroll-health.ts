@@ -70,8 +70,31 @@ export function diagnoseScrollLock(reading: ScrollLockReading): ScrollDiagnosis 
  */
 export const STRANDED_CONFIRMATIONS = 2
 
-/** Selector for overlays that are open, as Base UI marks them. */
-export const OPEN_MODAL_SELECTOR = '[role="dialog"][data-open], [role="alertdialog"][data-open]'
+/**
+ * Selector for anything open that is allowed to be holding the page still.
+ *
+ * This has to match *every* Base UI overlay that takes the scroll lock, not
+ * just the obvious ones, because `shouldBeLocked` is what stops the repair from
+ * tearing out a lock that is still in use.
+ *
+ * Dialogs, sheets and drawers are easy: they carry `role="dialog"`. Positioned
+ * overlays — a select's listbox, a menu, a popover — are not. Base UI renders
+ * those through a positioner whose popup element is `role="presentation"`, and
+ * puts the real `role="listbox"` on an inner node that carries no `data-open`
+ * at all. Matching on role alone therefore reads a select as "nothing is open"
+ * while its listbox is on screen and `body { overflow: hidden }` is live; the
+ * repair then clears that lock underneath Base UI, whose reference-counted
+ * singleton still believes it holds it and writes its snapshot back on close.
+ * The page is left scroll-locked with nothing on screen, and because the lock
+ * lives in the document's inline styles it survives client-side navigation —
+ * so the frozen page is usually a *different* one from where the select was.
+ *
+ * `[data-open][data-side]` is the reliable mark of a positioned Base UI
+ * overlay: the positioner sets `data-side`/`data-align` for placement, and
+ * `data-open` only while it is on screen.
+ */
+export const OPEN_MODAL_SELECTOR =
+  '[role="dialog"][data-open], [role="alertdialog"][data-open], [data-open][data-side]'
 
 /** The inline properties Base UI's scroll lock writes, and therefore all we clear. */
 const HTML_LOCK_PROPERTIES = ["overflow-y", "overflow-x", "scrollbar-gutter", "scroll-behavior"] as const

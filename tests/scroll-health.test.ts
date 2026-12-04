@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { readdirSync, readFileSync, statSync } from "node:fs"
 import path from "node:path"
 import { describe, it } from "node:test"
-import { diagnoseScrollLock, STRANDED_CONFIRMATIONS, type ScrollLockReading } from "@/lib/scroll-health"
+import { diagnoseScrollLock, OPEN_MODAL_SELECTOR, STRANDED_CONFIRMATIONS, type ScrollLockReading } from "@/lib/scroll-health"
 
 const unlocked: ScrollLockReading = {
   preloaderActive: false,
@@ -70,6 +70,36 @@ describe("stranded scroll lock diagnosis", () => {
  * (the page behind must not move) and those surfaces carry
  * `data-lenis-prevent`, which Lenis honours before it ever reaches this check.
  */
+describe("the open-overlay selector covers every Base UI overlay that locks", () => {
+  // A select's listbox locks the page with `body { overflow: hidden }`, but Base
+  // UI renders it through a positioner whose popup is `role="presentation"` and
+  // puts `role="listbox"` on an inner node with no `data-open`. Matching only
+  // `role="dialog"` read that as "nothing open", so the repair tore out a live
+  // lock; Base UI then wrote its snapshot back on close and left the document
+  // locked with nothing on screen — and because the lock is an inline style, it
+  // survived client-side navigation and froze whatever page came next.
+  it("matches a positioned overlay whose popup is only role=presentation", () => {
+    assert.ok(
+      OPEN_MODAL_SELECTOR.includes("[data-open][data-side]"),
+      "positioned Base UI overlays (select, menu, popover) must count as open",
+    )
+  })
+
+  it("still matches dialogs, sheets and drawers", () => {
+    assert.ok(OPEN_MODAL_SELECTOR.includes('[role="dialog"][data-open]'))
+    assert.ok(OPEN_MODAL_SELECTOR.includes('[role="alertdialog"][data-open]'))
+  })
+
+  it("only ever matches an overlay that is actually open", () => {
+    for (const clause of OPEN_MODAL_SELECTOR.split(",")) {
+      assert.ok(
+        clause.includes("[data-open]"),
+        `"${clause.trim()}" would match a closed overlay and suppress every repair`,
+      )
+    }
+  })
+})
+
 describe("scroll containment is limited to modal surfaces", () => {
   const root = path.join(process.cwd(), "components")
 
@@ -90,6 +120,49 @@ describe("scroll containment is limited to modal surfaces", () => {
       offenders.map((file) => path.relative(process.cwd(), file)),
       [],
       "Add data-lenis-prevent (modal) or drop overscroll-contain (non-modal)."
+    )
+  })
+})
+
+describe("the smooth scroller re-measures when the page's length changes", () => {
+  // Lenis reads its scroll limit from `<html>` and watches that element for
+  // resizes. `<html>` is sized by the initial containing block, so it does not
+  // resize when the App Router swaps one route's content for another's. The
+  // limit then stays at the previous measurement, and the page stops dead at the
+  // old route's maximum: navigating from a short route to a long one left the
+  // destination unscrollable thousands of pixels from its bottom.
+  const provider = readFileSync(
+    path.join(process.cwd(), "components/providers/smooth-scroll-provider.tsx"),
+    "utf8",
+  )
+  const routeManager = readFileSync(
+    path.join(process.cwd(), "components/providers/route-scroll-manager.tsx"),
+    "utf8",
+  )
+
+  it("watches <body>, the element that actually grows", () => {
+    assert.match(
+      provider,
+      /new ResizeObserver\(/,
+      "the provider must observe the page's size itself; Lenis' own observer watches <html> and misses route swaps",
+    )
+    assert.match(provider, /bodyResizeObserver\.observe\(document\.body\)/)
+  })
+
+  it("re-measures rather than only reacting to window resizes", () => {
+    assert.match(provider, /lenis\.resize\(\)/)
+  })
+
+  it("exposes a re-measure so navigation does not wait for the debounce", () => {
+    assert.match(provider, /resize: \(\) => void/, "the context must expose resize()")
+    assert.match(
+      routeManager,
+      /const \{ scrollTo, resize \} = useSmoothScroll\(\)/,
+      "the route manager must take resize() from the context",
+    )
+    assert.ok(
+      /previousPathname\.current = pathname[\s\S]{0,800}?resize/.test(routeManager),
+      "the route manager must re-measure when the pathname changes",
     )
   })
 })

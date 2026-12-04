@@ -53,8 +53,29 @@ const LOW_REASONS = [
 const HIGH_REASONS = ["Clear steps", "Good examples", "Found it fast"];
 
 const EASE_OUT = [0.23, 1, 0.32, 1] as const;
+const EASE_SIZE = [0.4, 0, 0.2, 1] as const;
 const FACE = { type: "spring", stiffness: 400, damping: 30 } as const;
 const SLIDE = { type: "spring", stiffness: 500, damping: 38 } as const;
+/**
+ * Both disclosures below grow and shrink the card by ~212px. Animating the
+ * height, rather than letting the block mount at full size, keeps the footer
+ * and everything under the card from jumping in one frame; `MotionConfig
+ * reducedMotion="user"` still collapses it to an instant change for readers who
+ * ask for that. The fade is kept shorter than the height so the text is not
+ * still arriving once the box has stopped moving.
+ */
+const DISCLOSURE = {
+  initial: { height: 0, opacity: 0 },
+  animate: { height: "auto", opacity: 1 },
+  exit: { height: 0, opacity: 0 },
+  transition: {
+    // A decelerating curve rather than the expo `EASE_OUT` used elsewhere: this
+    // one moves the page under the reader, so it should start gently instead of
+    // taking most of the distance in the first few frames.
+    height: { duration: 0.38, ease: EASE_SIZE },
+    opacity: { duration: 0.18, ease: EASE_OUT },
+  },
+} as const;
 const MIDDLE = 2;
 
 export default function HelpfulRating({
@@ -155,11 +176,11 @@ export default function HelpfulRating({
         <AnimatePresence initial={false}>
           {!sent && (
             <motion.div
-              animate={{ opacity: 1, y: 0 }}
-              className="min-w-0"
-              exit={{ opacity: 0, y: -4 }}
-              initial={{ opacity: 0, y: 4 }}
-              transition={{ duration: 0.2, ease: EASE_OUT }}
+              animate={DISCLOSURE.animate}
+              className="min-w-0 overflow-hidden"
+              exit={DISCLOSURE.exit}
+              initial={false}
+              transition={DISCLOSURE.transition}
             >
               <div
                 aria-label={question}
@@ -219,11 +240,11 @@ export default function HelpfulRating({
               <AnimatePresence initial={false}>
                 {rating !== null && (
                   <motion.div
-                    animate={{ opacity: 1, y: 0 }}
-                    className="min-w-0"
-                    exit={{ opacity: 0, y: -4 }}
-                    initial={{ opacity: 0, y: 4 }}
-                    transition={{ duration: 0.2, ease: EASE_OUT }}
+                    animate={DISCLOSURE.animate}
+                    className="min-w-0 overflow-hidden"
+                    exit={DISCLOSURE.exit}
+                    initial={DISCLOSURE.initial}
+                    transition={DISCLOSURE.transition}
                   >
                     <div className="relative h-9">
                       <AnimatePresence initial={false} mode="popLayout">
