@@ -67,6 +67,12 @@ export const PERMISSION_RESOURCES = {
     description: "Company information and contact details used site-wide.",
     actions: ["view", "edit"],
   },
+  infrastructure: {
+    label: "Infrastructure",
+    description: "Live health of the database, cache and platform services. Read-only.",
+    actions: ["view"],
+    sensitive: true,
+  },
   business_identity: {
     label: "Business Registration",
     description: "Statutory registration identifiers, their internal review state and their public visibility.",

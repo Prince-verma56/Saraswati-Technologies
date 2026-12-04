@@ -17,6 +17,7 @@ export type AdminIconName =
   | "contact"
   | "system"
   | "registration"
+  | "health"
 
 export interface AdminNavItem {
   label: string
@@ -47,21 +48,25 @@ export const ADMIN_NAVIGATION: AdminNavGroup[] = [
       { label: "SEO Management", href: "/admin/seo", icon: "seo", permissions: ["seo.view"] },
     ],
   },
-  { label: "Communication", items: [{ label: "Enquiries", href: "/admin/enquiries", icon: "enquiries", permissions: ["enquiries.view"] }] },
+  {
+    label: "Business",
+    items: [
+      { label: "Enquiries", href: "/admin/enquiries", icon: "enquiries", permissions: ["enquiries.view"] },
+      { label: "Company Information", href: "/admin/settings", icon: "company", permissions: ["contact_settings.view"] },
+      { label: "Contact Details", href: "/admin/settings/contact", icon: "contact", permissions: ["contact_settings.view"] },
+      { label: "Business Registration", href: "/admin/settings/business", icon: "registration", permissions: ["business_identity.view"] },
+    ],
+  },
+  {
+    label: "Infrastructure",
+    items: [{ label: "System Health", href: "/admin/system-health", icon: "health", permissions: ["infrastructure.view"] }],
+  },
   {
     label: "Administration",
     items: [
       { label: "Users", href: "/admin/users", icon: "users", permissions: ["users.view"] },
       { label: "Roles & Permissions", href: "/admin/roles", icon: "roles", permissions: ["roles.view"] },
       { label: "Audit Logs", href: "/admin/audit-logs", icon: "audit", permissions: ["audit_logs.view"] },
-    ],
-  },
-  {
-    label: "Settings",
-    items: [
-      { label: "Company Information", href: "/admin/settings", icon: "company", permissions: ["contact_settings.view"] },
-      { label: "Contact Details", href: "/admin/settings/contact", icon: "contact", permissions: ["contact_settings.view"] },
-      { label: "Business Registration", href: "/admin/settings/business", icon: "registration", permissions: ["business_identity.view"] },
       { label: "System Settings", href: "/admin/settings/system", icon: "system", permissions: ["system_settings.view"] },
     ],
   },
