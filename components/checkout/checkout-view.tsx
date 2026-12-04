@@ -4,7 +4,7 @@ import * as React from "react"
 import Link from "next/link"
 import { quoteCartAction, type CartQuote } from "@/app/(site)/checkout/actions"
 import { useCommerce } from "@/components/providers/commerce-provider"
-import { formatRupees } from "@/lib/pricing/format"
+import { useCurrency } from "@/components/providers/currency-provider"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
@@ -28,6 +28,8 @@ export function CheckoutView() {
    * or carried into the requisition.
    */
   const [quote, setQuote] = React.useState<CartQuote | null>(null)
+  // Display only. Every figure below is the server's, converted for reading.
+  const { price, basePrice, base, currency } = useCurrency()
   const quoteKey = JSON.stringify(cart.map((item) => [item.id, item.productSlug, item.variantLabel ?? "", item.quantity]))
 
   React.useEffect(() => {
@@ -490,7 +492,7 @@ export function CheckoutView() {
                     </div>
                     <div className="shrink-0 text-right">
                       <span className="block text-xs font-bold tabular-nums text-ink">
-                        {!quote ? "…" : line?.lineTotal === null || line === undefined ? "On quote" : formatRupees(line.lineTotal)}
+                        {!quote ? "…" : line?.lineTotal === null || line === undefined ? "On quote" : price(line.lineTotal)?.text}
                       </span>
                       <Badge variant="outline" className="mt-1 text-[10px]">
                         24–48h Handover
@@ -506,9 +508,17 @@ export function CheckoutView() {
                 <span className="ml-1.5 font-normal text-[11px] text-muted-foreground">confirmed on the server</span>
               </span>
               <span className="font-bold tabular-nums text-ink">
-                {!quote ? "…" : quote.total > 0 ? formatRupees(quote.total) : "On quote"}
+                {!quote ? "…" : quote.total > 0 ? price(quote.total)?.text : "On quote"}
               </span>
             </div>
+            {/* The transaction currency is always the base one. A converted
+                total is a reading aid, never what is charged. */}
+            {quote && quote.total > 0 && currency.code !== base.code && (
+              <p className="flex items-center justify-between border-t border-border/70 bg-surface-soft/70 p-3 text-[11.5px] text-muted-foreground">
+                <span>Invoiced in {base.name.toLowerCase()}s</span>
+                <span className="font-semibold tabular-nums text-ink">{basePrice(quote.total)}</span>
+              </p>
+            )}
             {quote && quote.quoteCount > 0 && (
               <p className="border-t border-border/70 bg-surface-soft/70 p-3 text-[11px] text-muted-foreground">
                 {quote.quoteCount} system{quote.quoteCount === 1 ? " has" : "s have"} no published price. The team will quote {quote.quoteCount === 1 ? "it" : "them"} with your requisition.

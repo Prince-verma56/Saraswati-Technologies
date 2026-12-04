@@ -29,6 +29,13 @@ const commercialFields = {
   priceLabel: trimmed(60),
   billingPeriod: trimmed(60),
   taxDisplayText: trimmed(160),
+  taxRatePercent: z
+    .number()
+    .int("Use a whole percentage.")
+    .min(0, "A rate cannot be negative.")
+    .max(100, "A rate cannot exceed 100%.")
+    .nullable(),
+  taxInclusive: z.boolean(),
   showPrice: z.boolean(),
 }
 
@@ -85,6 +92,8 @@ export const DEFAULT_SERVICE_PRICING_INPUT: ServicePricingData = {
   priceLabel: "",
   billingPeriod: "",
   taxDisplayText: "",
+  taxRatePercent: null,
+  taxInclusive: true,
   pricingDescription: "",
   showPrice: false,
 }

@@ -27,6 +27,10 @@ export const productPricing = pgTable(
     priceLabel: varchar("price_label", { length: 60 }).notNull().default(""),
     billingPeriod: varchar("billing_period", { length: 60 }).notNull().default(""),
     taxDisplayText: varchar("tax_display_text", { length: 160 }).notNull().default(""),
+    /** GST percentage, or null where no rate is confirmed. */
+    taxRatePercent: integer("tax_rate_percent"),
+    /** True when the listed amount already contains the tax. */
+    taxInclusive: boolean("tax_inclusive").notNull().default(true),
     /** Internal only — never served to the public site. */
     pricingNotes: text("pricing_notes").notNull().default(""),
     variants: jsonb("variants").$type<PriceVariant[]>().notNull().default([]),

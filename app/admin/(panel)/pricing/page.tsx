@@ -1,14 +1,14 @@
 import type { Metadata } from "next"
 import Link from "next/link"
 import { Suspense } from "react"
-import { IndianRupee } from "lucide-react"
+import { IndianRupee, Settings2 } from "lucide-react"
 import { DataTable, MobileRow, Pagination, Td, Th, Tr } from "@/components/admin/ui/data-table"
 import { ListToolbar } from "@/components/admin/ui/list-toolbar"
 import { AccessDenied, Badge, EmptyState, PageHeader } from "@/components/admin/ui/primitives"
 import { Button } from "@/components/ui/button"
 import { parsePaging } from "@/lib/admin/format"
 import type { ProductPricingData } from "@/lib/admin/validation/pricing"
-import { productPriceDisplay } from "@/lib/pricing/format"
+import { formatRupees, productPriceDisplay } from "@/lib/pricing/format"
 import { PRICING_MODE_LABELS } from "@/lib/pricing/types"
 import { can } from "@/lib/server/auth/guards"
 import { requireAdminPage } from "@/lib/server/auth/page-guard"
@@ -42,6 +42,11 @@ export default async function PricingPage({ searchParams }: PageProps<"/admin/pr
         title="Product Pricing"
         description={`Commercial information for the ${all.length} catalogue products. ${priced} publish an amount; the rest show “Request a quote” until the business verifies one.`}
         breadcrumbs={[{ label: "Dashboard", href: "/admin" }, { label: "Product Pricing" }]}
+        actions={
+          <Button variant="outline" className="rounded-lg" render={<Link href="/admin/pricing/settings" />}>
+            <Settings2 className="size-4" /> Pricing &amp; tax settings
+          </Button>
+        }
       />
 
       <DataTable
@@ -73,7 +78,7 @@ export default async function PricingPage({ searchParams }: PageProps<"/admin/pr
               href={`/admin/pricing/${item.slug}`}
               title={item.title}
               subtitle={`/products/${item.slug}`}
-              meta={`${item.category} · ${display.hasAmount ? `${display.prefix ? `${display.prefix} ` : ""}${display.amount}` : display.callToAction}`}
+              meta={`${item.category} · ${display.hasAmount ? `${display.prefix ? `${display.prefix} ` : ""}${formatRupees(display.amountInBase ?? 0)}` : display.callToAction}`}
               badge={<Badge tone={item.stored ? "green" : "amber"}>{item.stored ? "Saved" : "Built-in"}</Badge>}
             />
           )
@@ -108,7 +113,7 @@ export default async function PricingPage({ searchParams }: PageProps<"/admin/pr
                   {display.hasAmount ? (
                     <span className="font-semibold tabular-nums text-ink">
                       {display.prefix ? `${display.prefix} ` : ""}
-                      {display.amount}
+                      {formatRupees(display.amountInBase ?? 0)}
                       {display.period ? <span className="ml-1 font-normal text-muted-foreground">{display.period}</span> : null}
                     </span>
                   ) : (
@@ -144,6 +149,8 @@ function toPublic(pricing: ProductPricingData) {
     label: pricing.priceLabel,
     billingPeriod: pricing.billingPeriod,
     taxDisplayText: pricing.taxDisplayText,
+    taxRatePercent: pricing.taxRatePercent,
+    taxInclusive: pricing.taxInclusive,
     variants: pricing.variants,
     showPrice: pricing.showPrice,
     validUntil: pricing.validUntil,

@@ -1,11 +1,12 @@
 import * as React from "react"
 import { MapPin, Phone, Mail, Clock, AlertCircle } from "lucide-react"
 import { BusinessRegistration } from "@/components/site/business-registration"
+import { WhatsAppMark } from "@/components/site/whatsapp-mark"
 import { PostalAddress } from "@/components/site/postal-address"
 import { contactPage } from "@/lib/cms/pages/site-pages"
 import type { PageContent } from "@/lib/cms/define"
 import type { PublicBusinessIdentity } from "@/lib/admin/validation/business-identity"
-import { phoneHref, phoneList, type SiteSettings } from "@/lib/content/contact-links"
+import { phoneHref, phoneList, whatsappLink, type SiteSettings } from "@/lib/content/contact-links"
 
 type ContactContent = PageContent<typeof contactPage>["sections"]
 
@@ -22,12 +23,13 @@ export function ContactDetails({
   escalation,
   identity,
 }: {
-  settings: Pick<SiteSettings, "primaryPhone" | "secondaryPhone" | "supportEmail" | "address" | "businessHours">
+  settings: Pick<SiteSettings, "primaryPhone" | "secondaryPhone" | "supportEmail" | "address" | "businessHours" | "whatsappNumber" | "whatsappVerified">
   intro: ContactContent["intro"]["data"]
   escalation: ContactContent["escalation"] | null
   identity?: PublicBusinessIdentity
 }) {
   const phones = phoneList(settings)
+  const whatsapp = whatsappLink(settings, "Hello Saraswati Technologies, I would like to discuss an SAP requirement.")
   return (
     <div className="space-y-6 text-left">
       <div className="space-y-2">
@@ -57,6 +59,23 @@ export function ContactDetails({
               </a>
             ))}
           </div>
+
+          {/* WhatsApp uses the same support line. Hidden entirely when no
+              verified number is configured, rather than linking nowhere. */}
+          {whatsapp && (
+            <a
+              href={whatsapp}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-2 flex items-center justify-between gap-3 rounded-xl border border-[#25D366]/30 bg-[#25D366]/[0.07] p-2.5 text-xs font-semibold text-[#128C4A] transition-colors hover:bg-[#25D366]/[0.13] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#25D366]"
+            >
+              <span className="flex items-center gap-2">
+                <WhatsAppMark className="size-4 shrink-0 text-[#25D366]" />
+                Chat on WhatsApp
+              </span>
+              <span className="text-[10px] font-medium text-muted-foreground">Opens in a new tab</span>
+            </a>
+          )}
         </div>
 
         {/* Email */}

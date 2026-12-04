@@ -15,8 +15,8 @@ const MILESTONES = [
   },
   {
     year: "2018",
-    title: "Remote access network expansion",
-    description: "SSL-encrypted remote desktop and SAP GUI gateways are deployed across Indian enterprise corridors, so project teams can work on hosted systems from anywhere.",
+    title: "SAP End User License Agreement",
+    description: "Saraswati Technologies signs the End User License Agreement with SAP, formalising the terms under which it hosts SAP systems and provides access to them.",
   },
   {
     year: "2021",

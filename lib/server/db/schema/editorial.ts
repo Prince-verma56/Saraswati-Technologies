@@ -66,6 +66,8 @@ export const services = pgTable(
     priceLabel: varchar("price_label", { length: 60 }).notNull().default(""),
     billingPeriod: varchar("billing_period", { length: 60 }).notNull().default(""),
     taxDisplayText: varchar("tax_display_text", { length: 160 }).notNull().default(""),
+    taxRatePercent: integer("tax_rate_percent"),
+    taxInclusive: boolean("tax_inclusive").notNull().default(true),
     pricingDescription: varchar("pricing_description", { length: 240 }).notNull().default(""),
     showPrice: boolean("show_price").notNull().default(false),
     ...editorialColumns(),

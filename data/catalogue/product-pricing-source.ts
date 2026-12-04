@@ -35,7 +35,6 @@ type SourceEntry = {
   amount?: number
   /** Only when the store's own listing states it. */
   billingPeriod?: string
-  taxDisplayText?: string
   variants?: PriceVariant[]
   /** Why there is no amount, when there is none. */
   unlisted?: string
@@ -46,7 +45,16 @@ const SOURCE: SourceEntry[] = [
   { slug: "sap-abap-on-hana-2025", sourceTitle: "SAP ABAP On HANA 2025", amount: 5_900 },
   { slug: "sap-ariba-training-certification-server", sourceTitle: "SAP Ariba Training & Certification Server", amount: 4_720 },
   { slug: "sap-attp-2310", sourceTitle: "SAP ATTP 2310", amount: 5_900 },
-  { slug: "sap-bi-bw-7-5-on-hana", sourceTitle: "SAP BI/BW 7.5 on HANA", amount: 4_720 },
+  {
+    slug: "sap-bi-bw-7-5-on-hana",
+    sourceTitle: "SAP BI/BW 7.5 on HANA",
+    amount: 4_720,
+    variants: [
+      { label: "1 Month · 1 User", amount: 4_720 },
+      { label: "2 Months · 1 User", amount: 7_080 },
+      { label: "3 Months · 1 User", amount: 11_800 },
+    ],
+  },
   { slug: "sap-bobj-2025-with-bods-2025", sourceTitle: "SAP BOBJ 2025 With BODS 2025", amount: 5_900 },
   { slug: "sap-bpc-2021", sourceTitle: "SAP BPC 2021", amount: 5_900 },
   { slug: "sap-brim-2025", sourceTitle: "SAP BRIM 2025", amount: 5_900 },
@@ -57,7 +65,6 @@ const SOURCE: SourceEntry[] = [
     slug: "sap-business-one-2608",
     sourceTitle: "SAP Business One 2608",
     amount: 4_130,
-    taxDisplayText: "Price incl. GST (18%) ₹630.00",
     variants: [
       { label: "1 Month · 1 User", amount: 4_130 },
       { label: "2 Month · 1 User", amount: 7_080 },
@@ -71,7 +78,17 @@ const SOURCE: SourceEntry[] = [
   { slug: "sap-cpq", sourceTitle: "SAP CPQ", amount: 17_700 },
   { slug: "sap-dmc", sourceTitle: "SAP DMC", amount: 295_000, billingPeriod: "3 months" },
   { slug: "sap-drc-cloud-edition", sourceTitle: "SAP DRC Cloud Edition", amount: 41_300 },
-  { slug: "sap-ecc-6-0-ehp8-ides", sourceTitle: "SAP ECC 6.0 EHP8 IDES", amount: 1_770 },
+  {
+    slug: "sap-ecc-6-0-ehp8-ides",
+    sourceTitle: "SAP ECC 6.0 EHP8 IDES",
+    amount: 1_770,
+    variants: [
+      { label: "1 Month · 1 User", amount: 1_770 },
+      { label: "2 Months · 1 User", amount: 2_950 },
+      { label: "3 Months · 1 User", amount: 3_540 },
+      { label: "1 Month · 10 Users", amount: 41_300, note: "Dedicated server" },
+    ],
+  },
   { slug: "sap-ectr-1-1-with-s-4hana-2023", sourceTitle: "SAP ECTR 1.1 With S/4HANA 2023", amount: 5_900 },
   { slug: "sap-ehsm-with-s-4hana", sourceTitle: "—", unlisted: "Not present in the official store listing read on 2026-12-04." },
   { slug: "sap-ewm-tm-with-s-4hana-embedded", sourceTitle: "SAP EWM & TM With S/4HANA Embedded", amount: 5_900 },
@@ -79,7 +96,18 @@ const SOURCE: SourceEntry[] = [
   { slug: "sap-fieldglass", sourceTitle: "SAP Fieldglass", unlisted: "Listed at ₹0.00, which is not a published price." },
   { slug: "sap-grc-12-0-with-s-4hana-2023", sourceTitle: "SAP GRC 12.0 With S/4HANA 2023", amount: 5_900 },
   { slug: "sap-gts-ed-for-s-4hana-2310", sourceTitle: "SAP GTS ED For S/4HANA 2310", amount: 5_900 },
-  { slug: "sap-hana-xsa-2-7", sourceTitle: "SAP HANA XSA 2.7", amount: 8_260 },
+  {
+    slug: "sap-hana-xsa-2-7",
+    sourceTitle: "SAP HANA XSA 2.7",
+    amount: 8_260,
+    // The 2-month option is deliberately absent: the source page shows
+    // "+12 000%" instead of an amount, which is an error on that page. It is
+    // left out rather than guessed at, and is flagged in the pricing note.
+    variants: [
+      { label: "1 Month · 1 User", amount: 8_260 },
+      { label: "3 Months · 1 User", amount: 17_700 },
+    ],
+  },
   { slug: "sap-iag-consulting-server", sourceTitle: "SAP IAG Consulting Server", amount: 88_500, billingPeriod: "3 months" },
   { slug: "sap-ibp-with-cpi-ds-s-4hana", sourceTitle: "SAP IBP With CPI-DS & S/4HANA", amount: 17_700 },
   { slug: "sap-is-insurance-re-insurance-pscd-with-s-4hana-2023", sourceTitle: "SAP IS-Insurance, Re-insurance. PSCD With S/4HANA 2023", amount: 8_260 },
@@ -89,7 +117,6 @@ const SOURCE: SourceEntry[] = [
     slug: "sap-learning-hub-partner-edition",
     sourceTitle: "SAP Learning Hub - Partner Edition",
     amount: 106_200,
-    taxDisplayText: "Price incl. GST (18%) ₹16,200.00",
     // The listing's own page title says "Access For 1 Year" and its single
     // configuration option reads "12 Months With 4 Certification Attempts",
     // but the duration is deliberately NOT published here: the entitlement is
@@ -98,7 +125,17 @@ const SOURCE: SourceEntry[] = [
   { slug: "sap-mii-15-5-with-s-4hana", sourceTitle: "SAP MII 15.5 With & S/4HANA", amount: 8_260 },
   { slug: "sap-papm-3-0", sourceTitle: "SAP PAPM 3.0", amount: 8_260 },
   { slug: "sap-pi-po7-5-with-ecc", sourceTitle: "SAP PI/PO7.5 With ECC", amount: 5_900 },
-  { slug: "sap-s-4hana-2025-with-fiori-faa", sourceTitle: "SAP S/4HANA 2025 With Fiori (FAA)", amount: 5_900 },
+  {
+    slug: "sap-s-4hana-2025-with-fiori-faa",
+    sourceTitle: "SAP S/4HANA 2025 With Fiori (FAA)",
+    amount: 5_900,
+    variants: [
+      { label: "1 Month · 1 User", amount: 5_900 },
+      { label: "2 Months · 1 User", amount: 9_440 },
+      { label: "3 Months · 1 User", amount: 10_620 },
+      { label: "1 Month · 50 Users", amount: 177_000, note: "Dedicated server" },
+    ],
+  },
   { slug: "sap-s-4hana-administration-server", sourceTitle: "SAP S/4HANA Administration Server", amount: 35_400 },
   { slug: "sap-s-4hana-cloud-public-edition-with-cbc", sourceTitle: "SAP S/4HANA Cloud Public Edition With CBC", amount: 17_700 },
   { slug: "sap-s-4hana-mdg", sourceTitle: "SAP S/4HANA MDG", amount: 5_900 },
@@ -127,6 +164,8 @@ function toPricing(entry: SourceEntry): ProductPricing {
       label: "",
       billingPeriod: "",
       taxDisplayText: "",
+      taxRatePercent: null,
+      taxInclusive: true,
       variants: [],
       showPrice: true,
       validUntil: null,
@@ -140,7 +179,11 @@ function toPricing(entry: SourceEntry): ProductPricing {
     currency: "INR",
     label: "Listed price",
     billingPeriod: entry.billingPeriod ?? "",
-    taxDisplayText: entry.taxDisplayText ?? "",
+    taxDisplayText: "",
+    // Verified across six product pages: the listed amount includes GST at 18%
+    // and the stated GST equals `price − price / 1.18` exactly in every case.
+    taxRatePercent: 18,
+    taxInclusive: true,
     variants,
     showPrice: true,
     validUntil: null,

@@ -3,7 +3,7 @@ import { describe, it } from "node:test"
 import { eq } from "drizzle-orm"
 import { VERIFIED_PRODUCT_PRICING } from "@/data/catalogue/product-pricing-source"
 import { ALL_CATALOGUE_PRODUCTS } from "@/data/catalogue/products-data"
-import { productPriceDisplay, resolveUnitPrice } from "@/lib/pricing/format"
+import { productPriceDisplay, resolveUnitPrice, taxLineFor } from "@/lib/pricing/format"
 import type { ProductPricing } from "@/lib/pricing/types"
 import { getDb } from "@/lib/server/db/client"
 import { auditLogs, productPricing } from "@/lib/server/db/schema"
@@ -24,6 +24,8 @@ const base = (overrides: Partial<ProductPricing> = {}): ProductPricing => ({
   label: "Listed price",
   billingPeriod: "",
   taxDisplayText: "",
+  taxRatePercent: null,
+  taxInclusive: true,
   variants: [],
   showPrice: true,
   validUntil: null,
@@ -53,18 +55,52 @@ describe("verified pricing source", () => {
     )
   })
 
-  it("carries tax wording only where the source page shows it, verbatim", () => {
-    const taxed = Object.fromEntries(
-      Object.values(VERIFIED_PRODUCT_PRICING)
-        .filter((pricing) => pricing.taxDisplayText !== "")
-        .map((pricing) => [pricing.slug, pricing.taxDisplayText])
-    )
-    // Only the two product pages that were opened state a tax line. The amounts
-    // are copied, never derived: ₹630 is not 18% of ₹4,130.
-    assert.deepEqual(taxed, {
-      "sap-business-one-2608": "Price incl. GST (18%) ₹630.00",
-      "sap-learning-hub-partner-edition": "Price incl. GST (18%) ₹16,200.00",
-    })
+  it("applies the verified GST rule to every priced product", () => {
+    const priced = Object.values(VERIFIED_PRODUCT_PRICING).filter((pricing) => pricing.amount !== null)
+    assert.ok(priced.length >= 50)
+    for (const pricing of priced) {
+      assert.equal(pricing.taxRatePercent, 18)
+      assert.equal(pricing.taxInclusive, true)
+    }
+    // Products with no published figure carry no rate either.
+    for (const slug of ["sap-ehsm-with-s-4hana", "sap-fieldglass"]) {
+      assert.equal(VERIFIED_PRODUCT_PRICING[slug].taxRatePercent, null)
+    }
+  })
+
+  it("reproduces every GST figure published on the company's own product pages", () => {
+    // Read from six product pages on 2026-12-05. The computed line must match
+    // each one exactly, which is what justifies computing it at all.
+    const published: [number, string][] = [
+      [5_900, "₹900"],
+      [1_770, "₹270"],
+      [8_260, "₹1,260"],
+      [4_720, "₹720"],
+      [4_130, "₹630"],
+      [106_200, "₹16,200"],
+    ]
+    for (const [amount, expected] of published) {
+      assert.equal(taxLineFor(amount, 18, true), `Price incl. GST (18%) ${expected}`)
+    }
+    assert.equal(taxLineFor(5_900, null, true), null)
+  })
+
+  it("carries the duration options read from each product page", () => {
+    const withTerms = Object.values(VERIFIED_PRODUCT_PRICING).filter((pricing) => pricing.variants.length > 0)
+    assert.deepEqual(withTerms.map((pricing) => pricing.slug).sort(), [
+      "sap-bi-bw-7-5-on-hana",
+      "sap-business-one-2608",
+      "sap-ecc-6-0-ehp8-ides",
+      "sap-hana-xsa-2-7",
+      "sap-s-4hana-2025-with-fiori-faa",
+    ])
+    // On every page sampled the one-month option equalled the headline price,
+    // which is what established that an option is a total, not an add-on.
+    for (const pricing of withTerms) {
+      const oneMonth = pricing.variants.find((variant) => variant.label.startsWith("1 Month"))
+      assert.ok(oneMonth, `${pricing.slug} has no one-month term`)
+      assert.equal(oneMonth.amount, pricing.amount, `${pricing.slug} headline should equal its one-month term`)
+    }
   })
 
   it("publishes no duration for SAP Learning Hub until the entitlement is confirmed", () => {
@@ -92,7 +128,7 @@ describe("price presentation", () => {
     for (const pricing of [base({ mode: "fixed", amount: null }), base({ showPrice: false }), base({ mode: "quote" })]) {
       const display = productPriceDisplay(pricing)
       assert.equal(display.hasAmount, false)
-      assert.equal(display.amount, null)
+      assert.equal(display.amountInBase, null)
       assert.ok(display.callToAction)
     }
     assert.equal(productPriceDisplay(base({ mode: "contact" })).callToAction, "Contact for pricing")
@@ -109,7 +145,7 @@ describe("price presentation", () => {
     })
     const display = productPriceDisplay(pricing)
     assert.equal(display.prefix, "From")
-    assert.equal(display.amount, "₹4,130")
+    assert.equal(display.amountInBase, 4_130)
   })
 })
 
@@ -162,7 +198,7 @@ describe("stored product pricing", () => {
 
     const [entry] = await db.select().from(auditLogs).where(eq(auditLogs.entityId, slug)).orderBy(auditLogs.id)
     assert.equal(entry.action, "product_pricing.updated")
-    assert.match(entry.summary, /from ₹1,770 to ₹2,360/)
+    assert.match(entry.summary, /from ₹1,770 \(lowest of 4 terms\) to ₹2,360 \(lowest of 4 terms\)/)
     assert.equal((entry.metadata.previous as { amount: number }).amount, 1_770)
     assert.equal((entry.metadata.next as { amount: number }).amount, 2_360)
 

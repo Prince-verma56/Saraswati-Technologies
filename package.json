@@ -16,7 +16,8 @@
     "db:seed": "tsx --conditions=react-server scripts/db/seed.ts",
     "admin:bootstrap": "tsx --conditions=react-server scripts/admin/bootstrap.ts",
     "admin:recovery-link": "tsx --conditions=react-server scripts/admin/recovery-link.ts",
-    "test": "tsx --conditions=react-server --import ./tests/setup.mts --test --test-concurrency=1 tests/*.test.ts"
+    "test": "tsx --conditions=react-server --import ./tests/setup.mts --test --test-concurrency=1 tests/*.test.ts",
+    "cache:invalidate": "tsx --conditions=react-server scripts/db/invalidate-cache.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

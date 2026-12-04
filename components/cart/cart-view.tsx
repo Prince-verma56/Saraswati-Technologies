@@ -6,7 +6,7 @@ import Link from "next/link"
 import { useCommerce } from "@/components/providers/commerce-provider"
 import { usePricingMap } from "@/components/providers/pricing-provider"
 import { useCartPricing } from "@/hooks/use-cart-pricing"
-import { formatRupees } from "@/lib/pricing/format"
+import { useCurrency } from "@/components/providers/currency-provider"
 import { ProductImage } from "@/components/media/product-image"
 import { CartEmpty } from "./cart-empty"
 import { Button } from "@/components/ui/button"
@@ -26,6 +26,7 @@ export function CartView() {
   const { cart, removeFromCart, updateVariant, updateQuantity, clearCart, cartCount } = useCommerce()
   const pricingMap = usePricingMap()
   const { lines, pricedTotal, quoteCount, everyLinePriced } = useCartPricing()
+  const { price, basePrice, base, currency } = useCurrency()
 
   if (cart.length === 0) {
     return <CartEmpty />
@@ -195,7 +196,7 @@ export function CartView() {
                     <div className="ml-auto text-right">
                       <span className="block text-[11px] text-muted-foreground">Line total</span>
                       <span className="text-sm font-bold tabular-nums text-ink">
-                        {item.lineTotal === null ? "On quote" : formatRupees(item.lineTotal)}
+                        {item.lineTotal === null ? "On quote" : price(item.lineTotal)?.text}
                       </span>
                     </div>
                   </div>
@@ -227,7 +228,7 @@ export function CartView() {
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-muted-foreground">Listed subtotal</span>
-                <span className="font-bold tabular-nums text-ink">{pricedTotal > 0 ? formatRupees(pricedTotal) : "—"}</span>
+                <span className="font-bold tabular-nums text-ink">{pricedTotal > 0 ? price(pricedTotal)?.text : "—"}</span>
               </div>
               {quoteCount > 0 && (
                 <div className="flex items-center justify-between">
@@ -243,6 +244,12 @@ export function CartView() {
                 <span className="text-muted-foreground">Automated Daily Backups</span>
                 <span className="font-semibold text-emerald-600">Included</span>
               </div>
+              {pricedTotal > 0 && currency.code !== base.code && (
+                <div className="flex items-center justify-between">
+                  <span className="text-muted-foreground">Invoiced in {base.name.toLowerCase()}s</span>
+                  <span className="font-semibold tabular-nums text-ink">{basePrice(pricedTotal)}</span>
+                </div>
+              )}
               <div className="pt-3 border-t border-border/60 flex items-center justify-between">
                 <span className="font-bold text-ink">Commercial model</span>
                 <span className="font-bold text-primary">{everyLinePriced ? "Listed prices" : "Quote on spec"}</span>

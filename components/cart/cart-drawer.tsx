@@ -5,7 +5,7 @@ import Link from "next/link"
 import { useCommerce } from "@/components/providers/commerce-provider"
 import { usePricingMap } from "@/components/providers/pricing-provider"
 import { useCartPricing } from "@/hooks/use-cart-pricing"
-import { formatRupees } from "@/lib/pricing/format"
+import { useCurrency } from "@/components/providers/currency-provider"
 import { ProductImage } from "@/components/media/product-image"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -40,6 +40,7 @@ export function CartDrawer() {
   } = useCommerce()
   const pricingMap = usePricingMap()
   const { pricedTotal, quoteCount, everyLinePriced } = useCartPricing()
+  const { price, basePrice, base, currency } = useCurrency()
 
   const [isSummaryExpanded, setIsSummaryExpanded] = React.useState(false)
 
@@ -267,12 +268,18 @@ export function CartDrawer() {
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="text-muted-foreground">Listed subtotal</span>
-                    <span className="font-bold tabular-nums text-ink">{pricedTotal > 0 ? formatRupees(pricedTotal) : "—"}</span>
+                    <span className="font-bold tabular-nums text-ink">{pricedTotal > 0 ? price(pricedTotal)?.text : "—"}</span>
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="text-muted-foreground">Commercial model</span>
                     <span className="font-bold text-primary">{everyLinePriced ? "Listed prices" : `Quote on spec${quoteCount > 0 ? ` (${quoteCount})` : ""}`}</span>
                   </div>
+                  {pricedTotal > 0 && currency.code !== base.code && (
+                    <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+                      <span>Invoiced in {base.name.toLowerCase()}s</span>
+                      <span className="font-semibold tabular-nums">{basePrice(pricedTotal)}</span>
+                    </div>
+                  )}
                   <div className="pt-2 border-t border-border/60 flex items-center justify-between text-[11px] text-muted-foreground">
                     <span>Final invoice confirmed by the team</span>
                     <span className="flex items-center gap-1 text-emerald-600 font-medium">

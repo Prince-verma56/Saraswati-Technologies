@@ -1,5 +1,5 @@
 import "server-only"
-import { asc, eq, inArray } from "drizzle-orm"
+import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm"
 import { ALL_CATALOGUE_PRODUCTS } from "@/data/catalogue/products-data"
 import { VERIFIED_PRODUCT_PRICING, pricingSourceNote } from "@/data/catalogue/product-pricing-source"
 import type { ProductPricingData } from "@/lib/admin/validation/pricing"
@@ -31,6 +31,8 @@ function toPublic(row: PricingRow, today = isoToday()): ProductPricing {
     label: row.priceLabel,
     billingPeriod: row.billingPeriod,
     taxDisplayText: row.taxDisplayText,
+    taxRatePercent: row.taxRatePercent,
+    taxInclusive: row.taxInclusive,
     variants: row.variants,
     showPrice: row.showPrice && !isPricingExpired(row.validUntil, today),
     validUntil: row.validUntil,
@@ -46,6 +48,8 @@ function toInput(row: PricingRow): ProductPricingData {
     priceLabel: row.priceLabel,
     billingPeriod: row.billingPeriod,
     taxDisplayText: row.taxDisplayText,
+    taxRatePercent: row.taxRatePercent,
+    taxInclusive: row.taxInclusive,
     pricingNotes: row.pricingNotes,
     variants: row.variants.map((variant) => ({ label: variant.label, amount: variant.amount, note: variant.note ?? "" })),
     showPrice: row.showPrice,
@@ -64,6 +68,8 @@ export function builtInPricingInput(slug: string): ProductPricingData {
     priceLabel: verified?.label ?? "",
     billingPeriod: verified?.billingPeriod ?? "",
     taxDisplayText: verified?.taxDisplayText ?? "",
+    taxRatePercent: verified?.taxRatePercent ?? null,
+    taxInclusive: verified?.taxInclusive ?? true,
     pricingNotes: pricingSourceNote(slug),
     variants: (verified?.variants ?? []).map((variant) => ({ label: variant.label, amount: variant.amount, note: variant.note ?? "" })),
     showPrice: verified?.showPrice ?? true,
@@ -79,6 +85,8 @@ function columns(data: ProductPricingData) {
     priceLabel: data.priceLabel,
     billingPeriod: data.billingPeriod,
     taxDisplayText: data.taxDisplayText,
+    taxRatePercent: data.taxRatePercent,
+    taxInclusive: data.taxInclusive,
     pricingNotes: data.pricingNotes,
     variants: data.variants.filter((variant) => variant.label !== "").map((variant) => ({ label: variant.label, amount: variant.amount, ...(variant.note ? { note: variant.note } : {}) })),
     showPrice: data.showPrice,
@@ -86,14 +94,19 @@ function columns(data: ProductPricingData) {
   }
 }
 
-/** Human-readable price, used in the audit trail so a change is readable later. */
-function describe(data: Pick<ProductPricingData, "pricingMode" | "priceAmount" | "billingPeriod" | "showPrice">): string {
+/**
+ * Human-readable price for the audit trail. Deliberately avoids the "From "
+ * prefix, which reads badly inside "changed from … to …"; the term count says
+ * the same thing without the collision.
+ */
+function describe(data: Pick<ProductPricingData, "pricingMode" | "priceAmount" | "billingPeriod" | "showPrice" | "variants">): string {
   if (!data.showPrice) return "hidden"
   if (data.pricingMode === "quote") return "Request a quote"
   if (data.pricingMode === "contact") return "Contact for pricing"
   if (data.priceAmount === null) return "no amount"
-  const prefix = data.pricingMode === "from" ? "From " : ""
-  return `${prefix}${formatRupees(data.priceAmount)}${data.billingPeriod ? ` for ${data.billingPeriod}` : ""}`
+  const period = data.billingPeriod ? ` for ${data.billingPeriod}` : ""
+  const terms = data.pricingMode === "from" && data.variants.length > 0 ? ` (lowest of ${data.variants.length} terms)` : ""
+  return `${formatRupees(data.priceAmount)}${period}${terms}`
 }
 
 /** Admin list: every catalogue product, with its stored row where one exists. */
@@ -202,6 +215,32 @@ export async function readPricingForSlugs(slugs: string[]): Promise<ProductPrici
   const today = isoToday()
   for (const row of rows) map[row.productSlug] = toPublic(row, today)
   return map
+}
+
+/**
+ * Gives every priced product that has no rate of its own the business default.
+ * A product an administrator has already configured is left alone, so this is
+ * safe to run repeatedly.
+ */
+export async function applyDefaultTaxRate(admin: AdminContext, ratePercent: number, inclusive: boolean): Promise<number> {
+  const db = getDb()
+  const rows = await db
+    .update(productPricing)
+    .set({ taxRatePercent: ratePercent, taxInclusive: inclusive, updatedById: admin.user.id, updatedAt: new Date() })
+    .where(and(isNull(productPricing.taxRatePercent), inArray(productPricing.pricingMode, ["fixed", "from"]), sql`${productPricing.priceAmount} IS NOT NULL`))
+    .returning({ slug: productPricing.productSlug })
+
+  if (rows.length > 0) {
+    await recordAudit(db, {
+      actor: admin.actor,
+      action: "product_pricing.tax_rate_applied",
+      entityType: "product_pricing",
+      summary: `Applied the default ${ratePercent}% ${inclusive ? "inclusive" : "exclusive"} tax rate to ${rows.length} product(s) that had none`,
+      metadata: { ratePercent, inclusive, count: rows.length },
+    })
+    await invalidatePublicContent([CACHE_TAGS.productPricing])
+  }
+  return rows.length
 }
 
 /** Seed: writes the verified figures for products that have no row yet. */

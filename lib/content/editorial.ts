@@ -56,6 +56,8 @@ export async function getServiceChapters(): Promise<ServiceChapter[]> {
             label: service.pricing.priceLabel,
             billingPeriod: service.pricing.billingPeriod,
             taxDisplayText: service.pricing.taxDisplayText,
+            taxRatePercent: service.pricing.taxRatePercent ?? null,
+            taxInclusive: service.pricing.taxInclusive ?? true,
             pricingDescription: service.pricing.pricingDescription,
             showPrice: service.pricing.showPrice,
           }

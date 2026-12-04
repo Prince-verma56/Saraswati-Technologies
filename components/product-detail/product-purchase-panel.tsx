@@ -12,7 +12,8 @@ import { CatalogueProduct } from "@/data/catalogue/products-data"
 import { getProductImage } from "@/data/catalogue/product-images"
 import { useReducedMotion } from "@/hooks/use-reduced-motion"
 import { flyToCartDrawer } from "@/lib/fly-to-cart"
-import { formatRupees, productPriceDisplay, resolveUnitPrice } from "@/lib/pricing/format"
+import { useCurrency } from "@/components/providers/currency-provider"
+import { productPriceDisplay, resolveUnitPrice } from "@/lib/pricing/format"
 import { cn } from "@/lib/utils"
 
 interface ProductPurchasePanelProps {
@@ -23,9 +24,10 @@ interface ProductPurchasePanelProps {
  * Commercial panel for one product.
  *
  * Everything it shows comes from the published pricing record: the amount, the
- * configuration options and the tax wording. No duration is offered unless the
- * business actually publishes one, and a product with no published figure asks
- * for a quote instead of showing an invented number.
+ * access terms and the tax line. Terms are the ones the business publishes on
+ * its own store — typically 1, 2 and 3 months, plus a dedicated-server option
+ * on some products — and a product with no published figure asks for a quote
+ * rather than showing an invented number.
  */
 export function ProductPurchasePanel({ product }: ProductPurchasePanelProps) {
   const { addToCart, isFavorite, toggleFavorite, openCartDrawer, setLastAddedLineId } = useCommerce()
@@ -39,6 +41,9 @@ export function ProductPurchasePanel({ product }: ProductPurchasePanelProps) {
 
   const favorite = isFavorite(product.slug)
   const display = productPriceDisplay(pricing)
+  // One interface for every amount on this panel, so the listed price, the term
+  // options and the total can never disagree about currency.
+  const { price, basePrice, base, currency } = useCurrency()
   const unitPrice = resolveUnitPrice(pricing, variants.length > 0 ? selectedVariant : undefined)
   const total = unitPrice === null ? null : unitPrice * quantity
 
@@ -98,13 +103,18 @@ export function ProductPurchasePanel({ product }: ProductPurchasePanelProps) {
             {display.hasAmount ? (
               <p className="mt-1 flex flex-wrap items-baseline gap-x-2">
                 {display.prefix && <span className="text-[13px] font-semibold text-muted-foreground">{display.prefix}</span>}
-                <span className="text-[2rem] font-bold leading-none tracking-[-0.035em] text-ink">{display.amount}</span>
+                <span className="text-[2rem] font-bold leading-none tracking-[-0.035em] text-ink">{price(display.amountInBase)?.text}</span>
                 {display.period && <span className="text-[13px] font-medium text-muted-foreground">{display.period}</span>}
               </p>
             ) : (
               <p className="mt-1 text-[1.375rem] font-bold leading-tight tracking-[-0.025em] text-ink">{display.callToAction}</p>
             )}
-            {display.tax && <p className="mt-1.5 text-[11.5px] text-muted-foreground">{display.tax}</p>}
+            {display.taxAmountInBase !== null && (
+              <p className="mt-1.5 text-[11.5px] text-muted-foreground">
+                {display.taxOverride ??
+                  `${display.taxInclusive ? "Price incl." : "Plus"} GST (${display.taxRatePercent}%) ${price(display.taxAmountInBase)?.text}`}
+              </p>
+            )}
           </div>
           <Badge variant="outline" className="shrink-0 gap-1 border-emerald-500/30 bg-emerald-50 text-xs font-medium text-emerald-700">
             <span className="size-1.5 animate-pulse rounded-full bg-emerald-600" />
@@ -122,7 +132,7 @@ export function ProductPurchasePanel({ product }: ProductPurchasePanelProps) {
       {variants.length > 0 ? (
         <fieldset className="space-y-2.5">
           <legend className="flex w-full items-center justify-between text-xs font-bold uppercase tracking-wider text-ink">
-            <span>Published configuration</span>
+            <span>Access term</span>
             <span className="text-[11px] font-normal normal-case tracking-normal text-muted-foreground">As listed by Saraswati</span>
           </legend>
           <div className="grid gap-2 sm:grid-cols-2">
@@ -140,7 +150,7 @@ export function ProductPurchasePanel({ product }: ProductPurchasePanelProps) {
                   )}
                 >
                   <span className={cn("text-[12px] font-semibold", isSelected ? "text-primary" : "text-ink")}>{variant.label}</span>
-                  <span className="text-[12.5px] font-bold tabular-nums text-ink">{formatRupees(variant.amount)}</span>
+                  <span className="text-[12.5px] font-bold tabular-nums text-ink">{price(variant.amount)?.text}</span>
                   {variant.note && <span className="text-[10.5px] text-muted-foreground">{variant.note}</span>}
                 </button>
               )
@@ -182,8 +192,13 @@ export function ProductPurchasePanel({ product }: ProductPurchasePanelProps) {
       <div className="space-y-2 rounded-2xl border border-border/70 bg-surface-soft/60 p-4">
         <div className="flex items-center justify-between gap-3 text-sm">
           <span className="font-medium text-muted-foreground">{total === null ? "Total" : `Total for ${quantity} instance${quantity === 1 ? "" : "s"}`}</span>
-          <span className="font-bold tabular-nums text-ink">{total === null ? "On quote" : formatRupees(total)}</span>
+          <span className="font-bold tabular-nums text-ink">{total === null ? "On quote" : price(total)?.text}</span>
         </div>
+        {/* The invoiced figure stays visible whenever a conversion is shown, so
+            the authoritative amount is never only an approximation. */}
+        {total !== null && currency.code !== base.code && (
+          <p className="text-[11px] font-medium text-muted-foreground">Invoiced as {basePrice(total)}</p>
+        )}
         <p className="text-[11px] leading-relaxed text-muted-foreground">
           Saraswati Technologies charges for the support services, not for the SAP system access itself. The bag is a scoping list — the team confirms every figure before anything is invoiced.
         </p>

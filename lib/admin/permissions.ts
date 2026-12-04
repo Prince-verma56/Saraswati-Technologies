@@ -67,6 +67,11 @@ export const PERMISSION_RESOURCES = {
     description: "Company information and contact details used site-wide.",
     actions: ["view", "edit"],
   },
+  currencies: {
+    label: "Currencies",
+    description: "Display currencies, exchange rates and their publication. Rates change what visitors are shown.",
+    actions: ["view", "edit", "publish"],
+  },
   infrastructure: {
     label: "Infrastructure",
     description: "Live health of the database, cache and platform services. Read-only.",
@@ -171,6 +176,7 @@ export const DEFAULT_EDITOR_PERMISSIONS: PermissionKey[] = [
   "services.edit",
   "services.publish",
   "pricing.view",
+  "currencies.view",
   "case_studies.view",
   "case_studies.create",
   "case_studies.edit",

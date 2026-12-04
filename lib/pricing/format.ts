@@ -8,6 +8,32 @@ export function formatRupees(amount: number): string {
 }
 
 /**
+ * The tax line for an amount.
+ *
+ * The company's own store shows a GST line on every product page and the
+ * listed price always contains it: across six pages the stated GST was exactly
+ * `price − price / 1.18`. This reproduces that, so the line stays correct when
+ * an administrator edits a price, instead of going stale as copied text would.
+ * A record with no confirmed rate gets no line at all.
+ */
+export function taxAmountFor(amount: number, ratePercent: number | null, inclusive: boolean): number | null {
+  if (ratePercent === null || !Number.isFinite(ratePercent) || ratePercent <= 0) return null
+  const rate = ratePercent / 100
+  const tax = inclusive ? amount - amount / (1 + rate) : amount * rate
+  const rounded = Math.round(tax)
+  return rounded > 0 ? rounded : null
+}
+
+/** The base-currency tax line. Used where the invoiced figure must be shown. */
+export function taxLineFor(amount: number, ratePercent: number | null, inclusive: boolean): string | null {
+  const tax = taxAmountFor(amount, ratePercent, inclusive)
+  if (tax === null) return null
+  return inclusive
+    ? `Price incl. GST (${ratePercent}%) ${formatRupees(tax)}`
+    : `Plus GST (${ratePercent}%) ${formatRupees(tax)}`
+}
+
+/**
  * What a card or detail page should render. `amount` is null when the business
  * has not published a figure, in which case `callToAction` carries the wording
  * to show instead. A period is only ever present when the source stated one.
@@ -16,11 +42,23 @@ export interface PriceDisplay {
   hasAmount: boolean
   /** "From" for configurable products, otherwise null. */
   prefix: string | null
-  amount: string | null
+  /**
+   * The canonical amount in the base currency (whole rupees). Deliberately a
+   * number, not a string: the currency context formats it, so one interface
+   * decides how every price on the site is rendered and nothing converts an
+   * amount that has already been converted.
+   */
+  amountInBase: number | null
   /** "for 3 months" — already prefixed, so it can be rendered verbatim. */
   period: string | null
   label: string | null
-  tax: string | null
+  /** The tax component in the base currency, or null when none is published. */
+  taxAmountInBase: number | null
+  /** Tax wording copied verbatim from a listing, which overrides the computed line. */
+  taxOverride: string | null
+  /** The rate the tax line states, so the label can read "incl. GST (18%)". */
+  taxRatePercent: number | null
+  taxInclusive: boolean
   callToAction: string | null
 }
 
@@ -52,10 +90,13 @@ export function productPriceDisplay(pricing: ProductPricing | undefined): PriceD
   const quote = (callToAction: string): PriceDisplay => ({
     hasAmount: false,
     prefix: null,
-    amount: null,
+    amountInBase: null,
     period: null,
     label: null,
-    tax: null,
+    taxAmountInBase: null,
+    taxOverride: null,
+    taxRatePercent: null,
+    taxInclusive: true,
     callToAction,
   })
 
@@ -70,10 +111,15 @@ export function productPriceDisplay(pricing: ProductPricing | undefined): PriceD
   return {
     hasAmount: true,
     prefix: pricing.mode === "from" ? "From" : null,
-    amount: formatRupees(amount),
+    amountInBase: amount,
     period: pricing.billingPeriod ? `for ${pricing.billingPeriod}` : null,
     label: pricing.label || null,
-    tax: pricing.taxDisplayText || null,
+    // The tax is computed on the canonical amount and converted for display
+    // like any other figure. The calculation itself is unchanged.
+    taxAmountInBase: taxAmountFor(amount, pricing.taxRatePercent, pricing.taxInclusive),
+    taxOverride: pricing.taxDisplayText || null,
+    taxRatePercent: pricing.taxRatePercent,
+    taxInclusive: pricing.taxInclusive,
     callToAction: null,
   }
 }
@@ -88,6 +134,8 @@ export function servicePriceDisplay(pricing: ServicePricing | undefined): PriceD
     label: pricing.label,
     billingPeriod: pricing.billingPeriod,
     taxDisplayText: pricing.taxDisplayText,
+    taxRatePercent: pricing.taxRatePercent,
+    taxInclusive: pricing.taxInclusive,
     variants: [],
     showPrice: pricing.showPrice,
     validUntil: null,

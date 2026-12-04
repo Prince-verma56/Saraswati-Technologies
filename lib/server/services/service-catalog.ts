@@ -41,6 +41,8 @@ export function serviceToInput(row: ServiceRow): ServiceData {
       priceLabel: row.priceLabel,
       billingPeriod: row.billingPeriod,
       taxDisplayText: row.taxDisplayText,
+      taxRatePercent: row.taxRatePercent,
+      taxInclusive: row.taxInclusive,
       pricingDescription: row.pricingDescription,
       showPrice: row.showPrice,
     },
@@ -66,6 +68,8 @@ function columns(data: ServiceData) {
     priceLabel: data.pricing.priceLabel,
     billingPeriod: data.pricing.billingPeriod,
     taxDisplayText: data.pricing.taxDisplayText,
+    taxRatePercent: data.pricing.taxRatePercent,
+    taxInclusive: data.pricing.taxInclusive,
     pricingDescription: data.pricing.pricingDescription,
     showPrice: data.pricing.showPrice,
   }

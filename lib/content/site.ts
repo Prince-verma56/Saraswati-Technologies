@@ -3,11 +3,12 @@ import { cacheLife, cacheTag } from "next/cache"
 import { defaultPageContent, type PageContent, type PageDefinition } from "@/lib/cms/define"
 import { collectImageRefs } from "@/lib/cms/fields"
 import { DEFAULT_BUSINESS_IDENTITY, publicBusinessIdentity, type PublicBusinessIdentity } from "@/lib/admin/validation/business-identity"
+import { DEFAULT_COMMERCE_SETTINGS, type CommerceSettings } from "@/lib/admin/validation/commerce"
 import { DEFAULT_COMPANY_SETTINGS, DEFAULT_SYSTEM_SETTINGS, type CompanySettings, type SystemSettings } from "@/lib/admin/validation/settings"
 import { CACHE_TAGS, CACHE_TTL } from "@/lib/server/cache"
 import { nextTag } from "@/lib/server/public-cache"
 import { readPageSections } from "@/lib/server/services/page-service"
-import { readBusinessIdentity, readCompanySettings, readSystemSettings } from "@/lib/server/services/settings-service"
+import { readBusinessIdentity, readCommerceSettings, readCompanySettings, readSystemSettings } from "@/lib/server/services/settings-service"
 import { resolveImages, type ResolvedImage } from "./media"
 import { CMS_CACHE_LIFE, isPreview, readWithFallback } from "./read"
 
@@ -57,6 +58,23 @@ export async function getBusinessIdentity(): Promise<PublicBusinessIdentity> {
     () => DEFAULT_BUSINESS_IDENTITY
   )
   return publicBusinessIdentity(identity)
+}
+
+/** Tax defaults and display currencies, as every price on the site needs them. */
+export async function getCommerceSettings(): Promise<CommerceSettings> {
+  "use cache"
+  cacheTag(nextTag(CACHE_TAGS.settings))
+  cacheLife(CMS_CACHE_LIFE)
+  return readWithFallback(
+    "commerce settings",
+    { key: "settings:commerce", ttlSeconds: CACHE_TTL.settings, tags: [CACHE_TAGS.settings], preview: false },
+    async () => {
+      const { version: _version, ...rest } = await readCommerceSettings()
+      void _version
+      return rest
+    },
+    () => DEFAULT_COMMERCE_SETTINGS
+  )
 }
 
 export async function getSystemSettings(): Promise<SystemSettings> {

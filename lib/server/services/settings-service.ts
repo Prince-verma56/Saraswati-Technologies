@@ -1,5 +1,6 @@
 import "server-only"
 import { eq, sql } from "drizzle-orm"
+import { commerceSettingsSchema, DEFAULT_COMMERCE_SETTINGS, type CommerceSettings } from "@/lib/admin/validation/commerce"
 import {
   businessIdentitySchema,
   DEFAULT_BUSINESS_IDENTITY,
@@ -22,7 +23,7 @@ import { invalidatePublicContent } from "../public-cache"
 import type { AdminContext } from "../auth/guards"
 import { syncMediaUsages } from "./media-service"
 
-type SettingsKey = "company" | "system" | "business"
+type SettingsKey = "company" | "system" | "business" | "commerce"
 
 async function readDocument(key: SettingsKey) {
   const [row] = await getDb().select().from(siteSettings).where(eq(siteSettings.key, key))
@@ -80,6 +81,24 @@ export async function updateBusinessIdentity(admin: AdminContext, input: Busines
   await invalidatePublicContent([CACHE_TAGS.settings])
 }
 
+/** Tax defaults and display currencies. Drives every price shown on the site. */
+export async function readCommerceSettings(): Promise<CommerceSettings & { version: number }> {
+  const row = await readDocument("commerce")
+  const parsed = commerceSettingsSchema.safeParse({ ...DEFAULT_COMMERCE_SETTINGS, ...(row?.data ?? {}) })
+  if (row && !parsed.success) console.warn("[settings] stored commerce settings are invalid; using defaults")
+  return { ...(parsed.success ? parsed.data : DEFAULT_COMMERCE_SETTINGS), version: row?.version ?? 0 }
+}
+
+export async function updateCommerceSettings(admin: AdminContext, input: CommerceSettings, expectedVersion: number): Promise<void> {
+  const data = commerceSettingsSchema.parse(input)
+  await writeDocument(admin, "commerce", data, expectedVersion, "pricing & tax settings", {
+    defaultTaxRatePercent: data.defaultTaxRatePercent,
+    defaultTaxInclusive: data.defaultTaxInclusive,
+  })
+  // Prices render from these, so both the settings and the pricing caches go.
+  await invalidatePublicContent([CACHE_TAGS.settings, CACHE_TAGS.productPricing])
+}
+
 export async function readSystemSettings(): Promise<SystemSettings> {
   const row = await readDocument("system")
   const parsed = systemSettingsSchema.safeParse({ ...DEFAULT_SYSTEM_SETTINGS, ...(row?.data ?? {}) })
@@ -94,6 +113,7 @@ export async function ensureSettingsRows(executor: Executor, mapImage: (value: s
   await executor.insert(siteSettings).values({ key: "company", data: company }).onConflictDoNothing()
   await executor.insert(siteSettings).values({ key: "system", data: DEFAULT_SYSTEM_SETTINGS }).onConflictDoNothing()
   await executor.insert(siteSettings).values({ key: "business", data: DEFAULT_BUSINESS_IDENTITY }).onConflictDoNothing()
+  await executor.insert(siteSettings).values({ key: "commerce", data: DEFAULT_COMMERCE_SETTINGS }).onConflictDoNothing()
   await syncMediaUsages(executor, "settings", "company", [
     ...(company.logo ? [{ value: company.logo, field: "logo", label: "Company settings › Logo" }] : []),
   ])

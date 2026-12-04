@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import type { FieldErrors } from "@/lib/admin/action-result"
-import { productPriceDisplay } from "@/lib/pricing/format"
+import { formatRupees, productPriceDisplay, taxLineFor } from "@/lib/pricing/format"
 import { PRICING_MODES, PRICING_MODE_HELP, PRICING_MODE_LABELS, type PricingMode } from "@/lib/pricing/types"
 import { SelectField, SwitchField, TextField } from "../ui/fields"
 
@@ -13,6 +13,8 @@ export interface CommercialValues {
   priceLabel: string
   billingPeriod: string
   taxDisplayText: string
+  taxRatePercent: number | null
+  taxInclusive: boolean
   showPrice: boolean
 }
 
@@ -91,12 +93,33 @@ export function CommercialFields<T extends CommercialValues>({
               </datalist>
             </div>
             <TextField
-              label="Tax line"
+              label="GST rate (%)"
+              inputMode="numeric"
+              value={values.taxRatePercent === null ? "" : String(values.taxRatePercent)}
+              onValueChange={(value) => {
+                const digits = value.replace(/[^\d]/g, "")
+                onChange({ taxRatePercent: digits === "" ? null : Math.min(100, Number.parseInt(digits, 10)) })
+              }}
+              error={fieldErrors.taxRatePercent?.[0]}
+              hint="Leave empty for no tax line. The amount is computed from the price, so it stays correct when the price changes."
+            />
+          </div>
+
+          <div className="grid gap-5 sm:grid-cols-2">
+            <SwitchField
+              label="Price includes the tax"
+              description="On: the listed amount already contains GST, as the company's own store states. Off: GST is added on top."
+              checked={values.taxInclusive}
+              onCheckedChange={(taxInclusive) => onChange({ taxInclusive })}
+              error={fieldErrors.taxInclusive?.[0]}
+            />
+            <TextField
+              label="Tax line override"
               value={values.taxDisplayText}
               onValueChange={(taxDisplayText) => onChange({ taxDisplayText })}
               maxLength={160}
               error={fieldErrors.taxDisplayText?.[0]}
-              hint="Copy the tax wording from the source listing. Never calculate it here."
+              hint="Only to replace the computed line with wording copied verbatim from a listing."
             />
           </div>
         </>
@@ -123,6 +146,8 @@ export function PricePreview({ values, variants = [] }: { values: CommercialValu
     label: values.priceLabel,
     billingPeriod: values.billingPeriod,
     taxDisplayText: values.taxDisplayText,
+    taxRatePercent: values.taxRatePercent,
+    taxInclusive: values.taxInclusive,
     variants,
     showPrice: values.showPrice,
     validUntil: null,
@@ -136,10 +161,14 @@ export function PricePreview({ values, variants = [] }: { values: CommercialValu
           {display.label && <p className="mt-2 text-[11.5px] font-medium text-muted-foreground">{display.label}</p>}
           <p className="mt-0.5 flex items-baseline gap-1.5">
             {display.prefix && <span className="text-[12.5px] font-semibold text-muted-foreground">{display.prefix}</span>}
-            <span className="text-[1.5rem] font-bold tracking-[-0.03em] text-ink">{display.amount}</span>
+            <span className="text-[1.5rem] font-bold tracking-[-0.03em] text-ink">{formatRupees(display.amountInBase ?? 0)}</span>
             {display.period && <span className="text-[12.5px] font-medium text-muted-foreground">{display.period}</span>}
           </p>
-          {display.tax && <p className="mt-1 text-[11.5px] text-muted-foreground">{display.tax}</p>}
+          {display.taxAmountInBase !== null && (
+            <p className="mt-1 text-[11.5px] text-muted-foreground">
+              {display.taxOverride ?? taxLineFor(display.amountInBase ?? 0, display.taxRatePercent, display.taxInclusive)}
+            </p>
+          )}
         </>
       ) : (
         <p className="mt-2 text-[15px] font-bold text-ink">{display.callToAction}</p>

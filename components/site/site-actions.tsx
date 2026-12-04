@@ -8,6 +8,7 @@ import { HEADER_ACTIONS } from "@/content/navigation"
 import { useCommerce } from "@/components/providers/commerce-provider"
 import { useReducedMotion } from "@/hooks/use-reduced-motion"
 import { openSearch } from "@/components/search/search-store"
+import { CurrencySwitcher } from "@/components/site/currency-switcher"
 import { cn } from "@/lib/utils"
 
 function CartCount({ count }: { count: number }) {
@@ -39,6 +40,8 @@ export function SiteActions() {
 
   return (
     <div className="flex items-center gap-2">
+      {/* On phones the glass pill is hidden, so the switcher stands on its own. */}
+      <CurrencySwitcher className="sm:hidden" />
       <div className="hero-glass hidden h-11 items-center gap-0.5 rounded-full p-1 sm:flex">
         <button
           type="button"
@@ -51,6 +54,8 @@ export function SiteActions() {
           <span className="hidden 2xl:inline">Search</span>
           <kbd className="hidden rounded-md border border-ink/10 bg-white/70 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-muted-foreground 2xl:inline">Ctrl K</kbd>
         </button>
+        {/* Renders nothing until an administrator records a conversion rate. */}
+        <CurrencySwitcher className="border-0 bg-transparent" />
         <span aria-hidden="true" className="h-5 w-px bg-ink/10" />
         <Link
           href={HEADER_ACTIONS.account.href}

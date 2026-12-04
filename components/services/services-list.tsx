@@ -4,7 +4,7 @@ import { ArrowRight, Check } from "lucide-react"
 import { Container } from "@/components/layout/container"
 import { SectionHeading } from "@/components/layout/section-heading"
 import { ServicesIndex } from "@/components/services/services-index"
-import { servicePriceDisplay } from "@/lib/pricing/format"
+import { ServicePriceLine } from "@/components/services/service-price-line"
 import { cn } from "@/lib/utils"
 
 import type { ServiceChapter } from "@/content/services"
@@ -34,35 +34,6 @@ function ChapterHeader({ service, index, total, dark = false }: { service: Servi
         {service.title}
       </h3>
       <p className={cn("mt-3 max-w-xl text-[15px] leading-relaxed", dark ? "text-white/70" : "text-body")}>{service.summary}</p>
-    </div>
-  )
-}
-
-/**
- * Commercial line for a service. The company publishes no fixed service fee, so
- * unless an administrator has verified and enabled one this reads as an invitation
- * to enquire rather than as a number.
- */
-function ServicePriceLine({ service, dark = false }: { service: ServiceChapter; dark?: boolean }) {
-  const display = servicePriceDisplay(service.pricing)
-  return (
-    <div className={cn("mt-6 rounded-2xl px-4 py-3", dark ? "bg-white/10" : "bg-brand-mist/80")}>
-      {display.hasAmount ? (
-        <>
-          <p className="flex flex-wrap items-baseline gap-x-2">
-            {display.prefix && <span className={cn("text-[12px] font-semibold", dark ? "text-white/70" : "text-body/70")}>{display.prefix}</span>}
-            <span className={cn("text-[1.375rem] font-bold tracking-[-0.03em] tabular-nums", dark ? "text-white" : "text-ink")}>{display.amount}</span>
-            {display.period && <span className={cn("text-[12px] font-medium", dark ? "text-white/70" : "text-body/70")}>{display.period}</span>}
-          </p>
-          {display.tax && <p className={cn("mt-0.5 text-[11.5px]", dark ? "text-white/65" : "text-body/70")}>{display.tax}</p>}
-        </>
-      ) : (
-        <p className={cn("text-[14px] font-bold", dark ? "text-white" : "text-ink")}>{display.callToAction}</p>
-      )}
-      <p className={cn("mt-1 text-[12px] leading-relaxed", dark ? "text-white/70" : "text-body/80")}>
-        {service.pricing?.pricingDescription ||
-          "Scoped to your landscape — tell us the systems you run and we will confirm the commercials."}
-      </p>
     </div>
   )
 }

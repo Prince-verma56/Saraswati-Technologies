@@ -45,8 +45,19 @@ export interface ProductPricing {
   label: string
   /** Only set when the source states a duration, e.g. "3 months". Never inferred. */
   billingPeriod: string
-  /** Verbatim tax line from the source listing. Never calculated here. */
+  /**
+   * Verbatim tax line. Set this only to override the computed one with wording
+   * copied from a source listing.
+   */
   taxDisplayText: string
+  /**
+   * GST rate as a percentage, or null where the business has not confirmed one.
+   * Verified at 18% across six product pages on the company's own store, with
+   * the listed price inclusive of it in every case.
+   */
+  taxRatePercent: number | null
+  /** True when the listed amount already contains the tax. */
+  taxInclusive: boolean
   variants: PriceVariant[]
   /** Hides the price everywhere on the public site without losing the stored value. */
   showPrice: boolean
@@ -62,6 +73,8 @@ export interface ServicePricing {
   label: string
   billingPeriod: string
   taxDisplayText: string
+  taxRatePercent: number | null
+  taxInclusive: boolean
   /** Public sentence under the price, e.g. what the fee covers. */
   pricingDescription: string
   showPrice: boolean
@@ -75,6 +88,8 @@ export const EMPTY_PRODUCT_PRICING = (slug: string): ProductPricing => ({
   label: "",
   billingPeriod: "",
   taxDisplayText: "",
+  taxRatePercent: null,
+  taxInclusive: true,
   variants: [],
   showPrice: true,
   validUntil: null,
@@ -87,6 +102,8 @@ export const DEFAULT_SERVICE_PRICING: ServicePricing = {
   label: "",
   billingPeriod: "",
   taxDisplayText: "",
+  taxRatePercent: null,
+  taxInclusive: true,
   pricingDescription: "",
   showPrice: false,
 }

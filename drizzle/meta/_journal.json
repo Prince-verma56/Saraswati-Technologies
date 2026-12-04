@@ -64,6 +64,55 @@
       "when": 1796407184520,
       "tag": "0008_business_identity_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796411748125,
+      "tag": "0009_home_2018_sap_eula",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796411985935,
+      "tag": "0010_pricing_tax_rate",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796412024970,
+      "tag": "0011_verified_duration_variants",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796414623920,
+      "tag": "0012_commerce_settings",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796415965207,
+      "tag": "0013_currency_tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796416831047,
+      "tag": "0014_unpublish_imported_rates",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1796417496615,
+      "tag": "0015_retire_commerce_currency_keys",
+      "breakpoints": true
     }
   ]
 }

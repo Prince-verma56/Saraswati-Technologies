@@ -9,8 +9,11 @@ import { RouteProgress } from "@/components/animation/route-progress"
 import { SearchOverlay } from "@/components/search/search-overlay"
 import { SiteSettingsProvider } from "@/components/site/site-settings-provider"
 import { PricingProvider } from "@/components/providers/pricing-provider"
+import { CurrencyProvider } from "@/components/providers/currency-provider"
 import { PreviewBanner } from "@/components/site/preview-banner"
 import { getBusinessIdentity, getCompanySettings } from "@/lib/content/site"
+import { getCurrencyCatalogue } from "@/lib/content/currency"
+
 import { getProductPricingMap } from "@/lib/content/pricing"
 import { whatsappLink } from "@/lib/content/contact-links"
 
@@ -24,11 +27,22 @@ export default async function SiteLayout({
 }: {
   children: React.ReactNode
 }) {
-  const [{ logoImage: _logoImage, ...settings }, pricing, identity] = await Promise.all([getCompanySettings(), getProductPricingMap(), getBusinessIdentity()])
+  const [{ logoImage: _logoImage, ...settings }, pricing, identity, catalogue] = await Promise.all([
+    getCompanySettings(),
+    getProductPricingMap(),
+    getBusinessIdentity(),
+    getCurrencyCatalogue(),
+  ])
   void _logoImage
+  // The cookie is read on the client, not here. Reading it in this layout would
+  // make every route under it dynamic — 133 pages, including 53 product pages
+  // that are worth prerendering. The provider reads it through
+  // `useSyncExternalStore`, so hydration still matches exactly.
+  const currencyCode = catalogue.settings.defaultDisplayCode
   return (
     <SiteSettingsProvider value={settings}>
       <PricingProvider value={pricing}>
+        <CurrencyProvider catalogue={catalogue} initialCode={currencyCode}>
         <div className="flex flex-col min-h-screen bg-background text-foreground">
           <RouteProgress />
           <SiteHeader />
@@ -44,6 +58,7 @@ export default async function SiteLayout({
             <PreviewBanner />
           </Suspense>
         </div>
+        </CurrencyProvider>
       </PricingProvider>
     </SiteSettingsProvider>
   )
