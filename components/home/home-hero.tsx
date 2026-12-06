@@ -85,16 +85,18 @@ const SERVICE_CALLOUTS: readonly ServiceCallout[] = [
     from: { x: 30, y: 14 },
   },
   {
-    // Fifth label: closes the empty stretch below Enterprise Security on the
-    // left, where the low wing meets the water. Monitoring is one of the
-    // published services, so this adds no new claim.
+    // Fifth label: monitoring is one of the published services, so this adds
+    // no new claim. It balances the ring of labels around the building —
+    // two down the left, three down the right — instead of stacking a third
+    // on the left, where it crowded the headline column and the hero buttons.
     title: "System Monitoring",
     lines: ["System", "Monitoring"],
     href: "/services#monitoring-telemetry",
     icon: Gauge,
-    // Left of the SAP mark and well clear of it, over the water line.
-    placement: "left-[27%] top-[61%]",
-    from: { x: -28, y: 20 },
+    // Below Backup & Recovery, over the water right of the low wing. Clear of
+    // the SAP mark, of the roof tip and of the platforms bar beneath the art.
+    placement: "left-[78%] top-[57%]",
+    from: { x: 26, y: 20 },
   },
 ]
 
