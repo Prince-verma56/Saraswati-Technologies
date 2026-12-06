@@ -10,6 +10,7 @@ import { getAppUrl, getEnv } from "../env"
 import { ActionError } from "../errors"
 import { isMailConfigured, sendMail } from "../mail"
 import { clearRateLimit, hitRateLimit, peekRateLimit, pruneRateLimits } from "../rate-limit"
+import { RATE_LIMIT_POLICIES } from "../rate-limit-policies"
 import type { RequestMeta } from "../request-context"
 import {
   generateToken,
@@ -24,12 +25,9 @@ import { createSession, deleteSessionById, deleteUserSessions, pruneExpiredSessi
 import { ensureAccessControlCatalog } from "./access-catalog"
 
 export const LOGIN_RULES = {
-  // Every attempt from one address.
-  ip: { limit: 30, windowSeconds: 15 * 60, blockSeconds: 15 * 60 },
-  // Failures for one account from one address.
-  accountFromIp: { limit: 5, windowSeconds: 15 * 60, blockSeconds: 15 * 60 },
-  // Failures for one account from anywhere (distributed guessing).
-  account: { limit: 50, windowSeconds: 60 * 60, blockSeconds: 60 * 60 },
+  ip: RATE_LIMIT_POLICIES.adminLoginIp,
+  accountFromIp: RATE_LIMIT_POLICIES.adminLoginAccountFromIp,
+  account: RATE_LIMIT_POLICIES.adminLoginAccount,
 } as const
 
 const INVITE_TTL_HOURS = 72
@@ -172,11 +170,7 @@ export async function completeInitialSetup(
   const configured = getEnv().ADMIN_SETUP_TOKEN
   if (!configured) throw new ActionError("forbidden", "Web setup is disabled on this server.")
 
-  const limit = await hitRateLimit(`setup:ip:${sha256(request.ip ?? "unknown").slice(0, 32)}`, {
-    limit: 10,
-    windowSeconds: 60 * 60,
-    blockSeconds: 60 * 60,
-  })
+  const limit = await hitRateLimit(`setup:ip:${sha256(request.ip ?? "unknown").slice(0, 32)}`, RATE_LIMIT_POLICIES.adminSetup)
   if (!limit.allowed) throw new ActionError("rate_limited", "Too many setup attempts. Try again later.")
   if (!tokensMatch(input.setupToken, configured)) {
     throw new ActionError("invalid", "The setup token is not valid.", { setupToken: ["The setup token is not valid."] })
@@ -319,8 +313,8 @@ export async function requestPasswordReset(email: string, request: RequestMeta):
   const db = getDb()
   const ipKey = `reset:ip:${sha256(request.ip ?? "unknown").slice(0, 32)}`
   const accountKey = `reset:acct:${sha256(email).slice(0, 32)}`
-  const ipState = await hitRateLimit(ipKey, { limit: 10, windowSeconds: 3600, blockSeconds: 3600 })
-  const accountState = await hitRateLimit(accountKey, { limit: 3, windowSeconds: 3600, blockSeconds: 3600 })
+  const ipState = await hitRateLimit(ipKey, RATE_LIMIT_POLICIES.recoveryIp)
+  const accountState = await hitRateLimit(accountKey, RATE_LIMIT_POLICIES.recoveryAccount)
   if (!ipState.allowed || !accountState.allowed) return
 
   const [user] = await db
@@ -375,7 +369,7 @@ export async function changeOwnPassword(
   request: RequestMeta
 ): Promise<void> {
   const db = getDb()
-  const limit = await hitRateLimit(`password-change:${actor.id}`, { limit: 5, windowSeconds: 900, blockSeconds: 900 })
+  const limit = await hitRateLimit(`password-change:${actor.id}`, RATE_LIMIT_POLICIES.passwordChange)
   if (!limit.allowed) throw new ActionError("rate_limited", "Too many attempts. Try again in a few minutes.")
   const [user] = await db.select({ passwordHash: adminUsers.passwordHash }).from(adminUsers).where(eq(adminUsers.id, actor.id))
   if (!(await verifyPassword(currentPassword, user?.passwordHash ?? null))) {

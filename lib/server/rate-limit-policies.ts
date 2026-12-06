@@ -1,0 +1,48 @@
+import "server-only"
+import type { RateLimitRule } from "./rate-limit"
+
+/**
+ * Every rate-limit policy in one place, so limits are reviewed together rather
+ * than discovered one call site at a time. Services import a named policy
+ * instead of writing literals inline.
+ *
+ * Choosing a policy:
+ * - `limit`         attempts allowed inside the window
+ * - `windowSeconds` length of the fixed counting window
+ * - `blockSeconds`  how long the key stays blocked once the limit is passed
+ *
+ * Admin authentication is deliberately far stricter than public browsing, and
+ * credential endpoints are stricter again than ordinary writes.
+ */
+export const RATE_LIMIT_POLICIES = {
+  /** Admin sign-in: every attempt from one address. */
+  adminLoginIp: { limit: 30, windowSeconds: 15 * 60, blockSeconds: 15 * 60 },
+  /** Admin sign-in: failures for one account from one address. */
+  adminLoginAccountFromIp: { limit: 5, windowSeconds: 15 * 60, blockSeconds: 15 * 60 },
+  /** Admin sign-in: failures for one account from anywhere (distributed guessing). */
+  adminLoginAccount: { limit: 50, windowSeconds: 60 * 60, blockSeconds: 60 * 60 },
+
+  /** First-run setup token redemption. */
+  adminSetup: { limit: 10, windowSeconds: 60 * 60, blockSeconds: 60 * 60 },
+
+  /** Account recovery requests from one address. */
+  recoveryIp: { limit: 10, windowSeconds: 60 * 60, blockSeconds: 60 * 60 },
+  /** Account recovery requests for one account. */
+  recoveryAccount: { limit: 3, windowSeconds: 60 * 60, blockSeconds: 60 * 60 },
+
+  /** Password change by a signed-in administrator. */
+  passwordChange: { limit: 5, windowSeconds: 15 * 60, blockSeconds: 15 * 60 },
+
+  /** Public contact form and quotation requests. */
+  publicEnquiry: { limit: 5, windowSeconds: 10 * 60, blockSeconds: 30 * 60 },
+} as const satisfies Record<string, RateLimitRule>
+
+export type RateLimitPolicyName = keyof typeof RATE_LIMIT_POLICIES
+
+/**
+ * Seconds a client should wait before retrying, for a `Retry-After` header.
+ * Always at least 1, because `Retry-After: 0` invites an immediate retry.
+ */
+export function retryAfterHeader(retryAfterSeconds: number): string {
+  return String(Math.max(1, Math.ceil(retryAfterSeconds)))
+}

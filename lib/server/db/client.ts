@@ -2,7 +2,7 @@ import "server-only"
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres"
 import { Pool } from "pg"
 import * as schema from "./schema"
-import { getEnv } from "../env"
+import { getEnv, isLocalHost } from "../env"
 
 export type Database = NodePgDatabase<typeof schema>
 export type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0]
@@ -21,6 +21,31 @@ interface DbState {
   db: Database
 }
 
+/**
+ * node-postgres sends credentials and rows in the clear unless TLS is asked
+ * for, so a managed database reached over the public internet must never be
+ * used without it. Railway's Postgres presents a self-signed certificate, so
+ * the chain cannot be verified against a public CA: `sslmode=no-verify`
+ * encrypts the connection without demanding a verifiable chain. Anything that
+ * is not a local container therefore gets TLS, whether or not the URL says so.
+ */
+function sslFor(connectionString: string): { rejectUnauthorized: boolean } | undefined {
+  if (isLocalHost(connectionString)) return undefined
+  try {
+    const mode = new URL(connectionString).searchParams.get("sslmode")
+    // An explicit verifying mode is honoured; pg applies it from the URL itself.
+    if (mode === "verify-full" || mode === "verify-ca") return undefined
+    if (mode === "disable") {
+      throw new Error(
+        "DATABASE_URL points at a remote host with sslmode=disable. Production traffic must be encrypted; use sslmode=no-verify (Railway) or verify-full."
+      )
+    }
+  } catch (error) {
+    if (error instanceof Error && error.message.startsWith("DATABASE_URL points")) throw error
+  }
+  return { rejectUnauthorized: false }
+}
+
 // Reuse one pool across hot reloads in development and across invocations of
 // a warm serverless instance.
 const globalForDb = globalThis as typeof globalThis & { __saraswatiDb?: DbState }
@@ -33,6 +58,7 @@ export function getDb(): Database {
 
   const pool = new Pool({
     connectionString: env.DATABASE_URL,
+    ssl: sslFor(env.DATABASE_URL),
     max: env.DATABASE_POOL_MAX,
     // Fail fast so a missing database never stalls a render or a build.
     connectionTimeoutMillis: 5_000,

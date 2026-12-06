@@ -1,6 +1,6 @@
 import "server-only"
 import Redis from "ioredis"
-import { getEnv } from "./env"
+import { getEnv, getRedisTimings } from "./env"
 
 /**
  * Single shared Redis connection per server process. Redis is an accelerator,
@@ -13,11 +13,11 @@ interface RedisState {
   client: Redis
   downUntil: number
   lastErrorLog: number
+  readyWaitMs: number
 }
 
 const globalForRedis = globalThis as typeof globalThis & { __saraswatiRedis?: RedisState }
 
-const READY_WAIT_MS = 400
 const CIRCUIT_OPEN_MS = 5_000
 
 function getState(): RedisState | null {
@@ -25,16 +25,17 @@ function getState(): RedisState | null {
   if (!env.REDIS_URL) return null
   if (globalForRedis.__saraswatiRedis) return globalForRedis.__saraswatiRedis
 
+  const timings = getRedisTimings()
   const client = new Redis(env.REDIS_URL, {
     keyPrefix: env.REDIS_KEY_PREFIX,
-    connectTimeout: 2_000,
-    commandTimeout: 1_000,
+    connectTimeout: timings.connectTimeoutMs,
+    commandTimeout: timings.commandTimeoutMs,
     maxRetriesPerRequest: 1,
     enableOfflineQueue: false,
     // Keep reconnecting in the background with a capped back-off.
     retryStrategy: (attempt) => Math.min(attempt * 500, 10_000),
   })
-  const state: RedisState = { client, downUntil: 0, lastErrorLog: 0 }
+  const state: RedisState = { client, downUntil: 0, lastErrorLog: 0, readyWaitMs: timings.readyWaitMs }
   client.on("error", (error) => {
     const now = Date.now()
     if (now - state.lastErrorLog > 60_000) {
@@ -54,7 +55,7 @@ async function waitUntilReady(state: RedisState): Promise<boolean> {
     const timer = setTimeout(() => {
       client.off("ready", onReady)
       resolve(false)
-    }, READY_WAIT_MS)
+    }, state.readyWaitMs)
     const onReady = () => {
       clearTimeout(timer)
       resolve(true)

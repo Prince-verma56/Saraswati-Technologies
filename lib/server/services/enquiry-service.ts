@@ -7,13 +7,14 @@ import { getDb } from "../db/client"
 import { enquiries, enquiryNotes, enquiryStatusEvents } from "../db/schema"
 import { ActionError } from "../errors"
 import { hitRateLimit } from "../rate-limit"
+import { RATE_LIMIT_POLICIES } from "../rate-limit-policies"
 import type { RequestMeta } from "../request-context"
 import { sha256 } from "../auth/crypto"
 import type { AdminContext } from "../auth/guards"
 import { likeTerm } from "./editorial-shared"
 import { readSystemSettings } from "./settings-service"
 
-const SUBMISSION_RULE = { limit: 5, windowSeconds: 10 * 60, blockSeconds: 30 * 60 }
+const SUBMISSION_RULE = RATE_LIMIT_POLICIES.publicEnquiry
 
 /**
  * Stores a public contact-form submission. Bots that fill the honeypot get the

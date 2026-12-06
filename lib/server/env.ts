@@ -20,6 +20,16 @@ const envSchema = z.object({
   /** Cache and rate-limit store. Optional: every Redis use falls back to PostgreSQL. */
   REDIS_URL: optionalString,
   REDIS_KEY_PREFIX: z.string().default("st:"),
+  /**
+   * How long a caller waits for the shared Redis connection to become ready
+   * before falling back to PostgreSQL. A local Docker Redis is ready in
+   * single-digit milliseconds, but a managed Redis reached over a TCP proxy in
+   * another region needs well over a second for TCP + AUTH on a cold start, so
+   * production defaults are far more generous than development ones.
+   */
+  REDIS_READY_TIMEOUT_MS: z.coerce.number().int().min(100).max(30_000).optional(),
+  REDIS_CONNECT_TIMEOUT_MS: z.coerce.number().int().min(500).max(30_000).optional(),
+  REDIS_COMMAND_TIMEOUT_MS: z.coerce.number().int().min(250).max(30_000).optional(),
   /** Keys the HMAC that turns session/invite tokens into stored digests. ≥ 32 chars. */
   ADMIN_SESSION_SECRET: optionalString,
   APP_URL: optionalString,
@@ -57,6 +67,49 @@ export const isProduction = () => getEnv().NODE_ENV === "production"
 
 /** True when a database is configured; public reads use static defaults otherwise. */
 export const hasDatabase = () => Boolean(getEnv().DATABASE_URL)
+
+/** Hosts that never leave the machine, so an unencrypted connection is fine. */
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "::1", "postgres", "redis"])
+
+export function isLocalHost(rawUrl: string): boolean {
+  try {
+    return LOCAL_HOSTS.has(new URL(rawUrl).hostname)
+  } catch {
+    return false
+  }
+}
+
+export interface RedisTimings {
+  readyWaitMs: number
+  connectTimeoutMs: number
+  commandTimeoutMs: number
+}
+
+/**
+ * Redis timings. Remote Redis (anything that is not a local container) needs a
+ * much larger readiness budget than Docker on loopback, or every cold start
+ * silently degrades to the PostgreSQL fallback and trips the circuit breaker.
+ */
+export function redisTimingsFor(
+  redisUrl: string | undefined,
+  overrides: Partial<Record<"ready" | "connect" | "command", number | undefined>> = {}
+): RedisTimings {
+  const remote = Boolean(redisUrl) && !isLocalHost(redisUrl!)
+  return {
+    readyWaitMs: overrides.ready ?? (remote ? 5_000 : 400),
+    connectTimeoutMs: overrides.connect ?? (remote ? 10_000 : 2_000),
+    commandTimeoutMs: overrides.command ?? (remote ? 5_000 : 1_000),
+  }
+}
+
+export function getRedisTimings(): RedisTimings {
+  const env = getEnv()
+  return redisTimingsFor(env.REDIS_URL, {
+    ready: env.REDIS_READY_TIMEOUT_MS,
+    connect: env.REDIS_CONNECT_TIMEOUT_MS,
+    command: env.REDIS_COMMAND_TIMEOUT_MS,
+  })
+}
 
 /**
  * Secret for token digests. Required wherever sessions are created or read;
