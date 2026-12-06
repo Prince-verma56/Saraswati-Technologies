@@ -31,14 +31,10 @@ export default async function HomePage() {
 
   // Hero and featured products share the first frame and are locked in place;
   // the remaining sections follow the published order and visibility.
+  // `services` is absent here because it is pinned directly under the featured
+  // four — see the swap note further down.
   const flowing: Record<string, () => ReactNode> = {
     explorer: () => <HomeProductExplorer eyebrow={sections.explorer.data.eyebrow} heading={sections.explorer.data.heading} />,
-    services: () => (
-      <HostingServicesSection
-        content={sections.services.data}
-        image={pickImage(images, sections.services.data.image, "/images/services/services-sap-glass.png", "Layered glass SAP environment illustrating managed hosting")}
-      />
-    ),
     about: () => (
       <AboutSection
         content={sections.about.data}
@@ -69,15 +65,24 @@ export default async function HomePage() {
         <FeaturedSolutions content={sections.featured.data} />
       </div>
 
-      {/* 3. Major SAP platforms: discovery layer between the featured four and the full catalogue. */}
-      <MajorProducts />
+      {/* 3. Hosting services: the managed-services story now follows the featured
+          four directly, taking the slot the platforms grid used to hold. */}
+      {sections.services.visible && (
+        <HostingServicesSection
+          content={sections.services.data}
+          image={pickImage(images, sections.services.data.image, "/images/services/services-sap-glass.png", "Layered glass SAP environment illustrating managed hosting")}
+        />
+      )}
 
-      {/* 4+. Product explorer, services, about, testimonials and CTA in their managed order. */}
-      {content.order
-        .filter((key) => key in flowing && sections[key].visible)
-        .map((key) => (
-          <Fragment key={key}>{flowing[key]()}</Fragment>
-        ))}
+      {/* 4+. The managed order, with the two swapped sections exchanged: where the
+          order reaches `services`, the major-platforms grid renders instead, so
+          discovery sits between the catalogue explorer and the about section.
+          The grid is not gated on the services section's visibility. */}
+      {content.order.map((key) => {
+        if (key === "services") return <MajorProducts key="major-products" />
+        if (!(key in flowing) || !sections[key].visible) return null
+        return <Fragment key={key}>{flowing[key]()}</Fragment>
+      })}
     </div>
   )
 }

@@ -62,6 +62,14 @@ export const MAIN_NAVIGATION: NavItem[] = [
         href: "/products/category/on-premises-servers",
         description: "Dedicated on-premises SAP servers configured with robust Basis support.",
       },
+      {
+        // Links to the catalogue product, which carries the single verified
+        // price for this offering; the /services block tells the longer story.
+        title: "SAP Learning Hub",
+        href: "/products/sap-learning-hub-partner-edition",
+        description: "SAP Learning Hub Partner Edition subscription — SAP's learning resources, practice environments and certification attempts.",
+        badge: "Partner Edition",
+      },
     ],
   },
   {

@@ -7,6 +7,7 @@ import {
   ArrowUpRight,
   Cloud,
   DatabaseBackup,
+  Gauge,
   MonitorSmartphone,
   Play,
   ShieldCheck,
@@ -82,6 +83,18 @@ const SERVICE_CALLOUTS: readonly ServiceCallout[] = [
     // Beyond the roof tip, above the right-hand tree.
     placement: "left-[82%] top-[37%]",
     from: { x: 30, y: 14 },
+  },
+  {
+    // Fifth label: closes the empty stretch below Enterprise Security on the
+    // left, where the low wing meets the water. Monitoring is one of the
+    // published services, so this adds no new claim.
+    title: "System Monitoring",
+    lines: ["System", "Monitoring"],
+    href: "/services#monitoring-telemetry",
+    icon: Gauge,
+    // Left of the SAP mark and well clear of it, over the water line.
+    placement: "left-[27%] top-[61%]",
+    from: { x: -28, y: 20 },
   },
 ]
 
