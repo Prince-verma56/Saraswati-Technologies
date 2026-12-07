@@ -113,6 +113,20 @@
       "when": 1796417496615,
       "tag": "0015_retire_commerce_currency_keys",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1796688000000,
+      "tag": "0016_products",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796688600000,
+      "tag": "0017_enquiry_location",
+      "breakpoints": true
     }
   ]
 }

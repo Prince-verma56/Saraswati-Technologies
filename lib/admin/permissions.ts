@@ -32,6 +32,11 @@ export const PERMISSION_RESOURCES = {
     description: "Service catalogue entries and their public detail pages.",
     actions: ["view", "create", "edit", "delete", "publish"],
   },
+  products: {
+    label: "Products",
+    description: "Catalogue product identity, media, configuration and where each product appears on the site.",
+    actions: ["view", "create", "edit", "delete", "publish"],
+  },
   pricing: {
     label: "Product Pricing",
     description: "Commercial information shown on product cards, detail pages and the cart.",
@@ -175,6 +180,10 @@ export const DEFAULT_EDITOR_PERMISSIONS: PermissionKey[] = [
   "services.create",
   "services.edit",
   "services.publish",
+  "products.view",
+  "products.create",
+  "products.edit",
+  "products.publish",
   "pricing.view",
   "currencies.view",
   "case_studies.view",

@@ -1,6 +1,6 @@
 import type { Metadata } from "next"
 import { notFound } from "next/navigation"
-import { Building2, Mail, MessageSquareText, Phone } from "lucide-react"
+import { Building2, Mail, MapPin, MessageSquareText, Phone } from "lucide-react"
 import { EnquiryNoteForm, EnquiryStatusControls } from "@/components/admin/enquiries/enquiry-actions"
 import { AccessDenied, DetailList, PageHeader, Panel, StatusBadge } from "@/components/admin/ui/primitives"
 import { formatDateTime, formatRelative } from "@/lib/admin/format"
@@ -109,6 +109,14 @@ export default async function EnquiryDetailPage({ params }: PageProps<"/admin/en
               {enquiry.company && (
                 <p className="flex items-center gap-2.5 text-ink">
                   <Building2 className="size-4 shrink-0 text-[#9aa4b8]" /> {enquiry.company}
+                </p>
+              )}
+              {/* Empty on enquiries received before the form asked for a
+                  location, so the line is omitted rather than shown blank. */}
+              {enquiry.country && (
+                <p className="flex items-center gap-2.5 text-ink">
+                  <MapPin className="size-4 shrink-0 text-[#9aa4b8]" />
+                  {enquiry.state ? `${enquiry.state}, ${enquiry.country}` : enquiry.country}
                 </p>
               )}
             </div>

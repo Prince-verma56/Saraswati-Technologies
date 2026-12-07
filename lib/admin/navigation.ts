@@ -4,6 +4,7 @@ export type AdminIconName =
   | "dashboard"
   | "pages"
   | "services"
+  | "products"
   | "pricing"
   | "caseStudies"
   | "careers"
@@ -28,6 +29,12 @@ export interface AdminNavItem {
   permissions: PermissionKey[]
   /** Hidden when the Careers module is switched off. */
   module?: "careers"
+  /**
+   * Extra path prefixes this item owns. Used where one section spans more than
+   * one route — the pricing editor is part of Products, not a section of its
+   * own — so the sidebar highlight and the header title stay correct there.
+   */
+  alsoMatches?: string[]
 }
 
 export interface AdminNavGroup {
@@ -42,7 +49,12 @@ export const ADMIN_NAVIGATION: AdminNavGroup[] = [
     items: [
       { label: "Page Content", href: "/admin/content", icon: "pages", permissions: ["content.view"] },
       { label: "Services", href: "/admin/services", icon: "services", permissions: ["services.view"] },
-      { label: "Product Pricing", href: "/admin/pricing", icon: "pricing", permissions: ["pricing.view"] },
+      /**
+       * One product surface. Identity, media and display live here; the
+       * commercial layer keeps its own editor at /admin/pricing/[slug], which
+       * this list links to, so pricing is never reimplemented in two places.
+       */
+      { label: "Products", href: "/admin/products", icon: "products", permissions: ["products.view", "pricing.view"], alsoMatches: ["/admin/pricing"] },
       { label: "Currencies", href: "/admin/currencies", icon: "currencies", permissions: ["currencies.view"] },
       { label: "Case Studies", href: "/admin/case-studies", icon: "caseStudies", permissions: ["case_studies.view"] },
       { label: "Careers", href: "/admin/careers", icon: "careers", permissions: ["careers.view"], module: "careers" },
@@ -76,8 +88,8 @@ export const ADMIN_NAVIGATION: AdminNavGroup[] = [
 
 /** Section title for the header, from the longest matching nav href. */
 export function sectionForPath(pathname: string): AdminNavItem | undefined {
-  const items = ADMIN_NAVIGATION.flatMap((group) => group.items)
-  return items
-    .filter((item) => (item.href === "/admin" ? pathname === "/admin" : pathname === item.href || pathname.startsWith(`${item.href}/`)))
+  const covers = (prefix: string) => (prefix === "/admin" ? pathname === "/admin" : pathname === prefix || pathname.startsWith(`${prefix}/`))
+  return ADMIN_NAVIGATION.flatMap((group) => group.items)
+    .filter((item) => covers(item.href) || (item.alsoMatches ?? []).some(covers))
     .sort((a, b) => b.href.length - a.href.length)[0]
 }

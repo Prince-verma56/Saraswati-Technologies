@@ -33,9 +33,9 @@ export default async function CommerceSettingsPage() {
       <PageHeader
         title="Pricing & tax settings"
         description="The tax the business charges and the currencies prices may be shown in. These apply across the whole catalogue; a product can override the tax rate in its own editor."
-        breadcrumbs={[{ label: "Dashboard", href: "/admin" }, { label: "Product Pricing", href: "/admin/pricing" }, { label: "Settings" }]}
+        breadcrumbs={[{ label: "Dashboard", href: "/admin" }, { label: "Products", href: "/admin/products" }, { label: "Pricing & tax settings" }]}
         actions={
-          <Button variant="outline" className="rounded-lg" render={<Link href="/admin/pricing" />}>
+          <Button variant="outline" className="rounded-lg" render={<Link href="/admin/products" />}>
             <ArrowLeft className="size-4" /> All products
           </Button>
         }

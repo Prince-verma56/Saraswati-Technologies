@@ -13,6 +13,18 @@ export const enquiries = pgTable(
     email: varchar("email", { length: 254 }).notNull(),
     phone: varchar("phone", { length: 40 }).notNull().default(""),
     company: varchar("company", { length: 160 }).notNull().default(""),
+    /**
+     * Where the enquirer is. Required by the requisition form, and empty on
+     * records submitted before it asked — the columns default to '' rather
+     * than being NOT NULL-with-backfill so no historical enquiry is rewritten
+     * with a country it never stated.
+     */
+    country: varchar("country", { length: 80 }).notNull().default(""),
+    /** ISO 3166-1 alpha-2. */
+    countryCode: varchar("country_code", { length: 2 }).notNull().default(""),
+    state: varchar("state", { length: 120 }).notNull().default(""),
+    /** ISO 3166-2 subdivision part, empty where the country has no list. */
+    stateCode: varchar("state_code", { length: 6 }).notNull().default(""),
     interest: varchar("interest", { length: 200 }).notNull().default(""),
     message: text("message").notNull(),
     sourcePage: varchar("source_page", { length: 200 }).notNull().default(""),

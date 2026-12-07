@@ -1,7 +1,11 @@
 "use server"
 
 import { z } from "zod"
+import type { ActionResult } from "@/lib/admin/action-result"
 import { resolveUnitPrice } from "@/lib/pricing/format"
+import { toActionResult } from "@/lib/server/errors"
+import { getRequestMeta } from "@/lib/server/request-context"
+import { submitRequisition } from "@/lib/server/services/enquiry-service"
 import { readPricingForSlugs } from "@/lib/server/services/product-pricing-service"
 
 const linesSchema = z.object({
@@ -61,5 +65,22 @@ export async function quoteCartAction(input: unknown): Promise<CartQuote> {
     total: quoted.reduce((sum, line) => sum + (line.lineTotal ?? 0), 0),
     quoteCount,
     everyLinePriced: quoted.length > 0 && quoteCount === 0,
+  }
+}
+
+/**
+ * Sends the SAP environment request.
+ *
+ * The request is stored as an enquiry before this returns, so the reference
+ * the customer is shown belongs to a row that exists. A failure returns an
+ * error rather than a reference: the confirmation screen is never shown for a
+ * request that was not saved.
+ */
+export async function submitRequisitionAction(input: unknown): Promise<ActionResult<{ reference: string | null }>> {
+  try {
+    const result = await submitRequisition(input as Parameters<typeof submitRequisition>[0], await getRequestMeta())
+    return { ok: true, data: result }
+  } catch (error) {
+    return toActionResult(error)
   }
 }

@@ -24,7 +24,7 @@ export default async function ProductPricingPage({ params }: PageProps<"/admin/p
     <>
       <PageHeader
         title={product.title}
-        breadcrumbs={[{ label: "Dashboard", href: "/admin" }, { label: "Product Pricing", href: "/admin/pricing" }, { label: product.title }]}
+        breadcrumbs={[{ label: "Dashboard", href: "/admin" }, { label: "Products", href: "/admin/products" }, { label: product.title }]}
         meta={
           <>
             <Badge tone={record.stored ? "green" : "amber"}>{record.stored ? "Saved in the database" : "Built-in verified figure"}</Badge>

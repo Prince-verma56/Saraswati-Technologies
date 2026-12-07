@@ -1,6 +1,20 @@
 import "server-only"
 import { and, asc, count, desc, eq, gte, ilike, lt, or, sql, type SQL } from "drizzle-orm"
-import { enquiryReference, type EnquiryFilters, type EnquiryStatus, type PublicEnquiryInput, publicEnquirySchema } from "@/lib/admin/validation/enquiry"
+import { countryByCode, hasSubdivisions, subdivisionByCode } from "@/data/geography/countries"
+import {
+  enquiryReference,
+  requisitionReference,
+  requisitionSchema,
+  USE_CASE_LABELS,
+  type EnquiryFilters,
+  type EnquiryStatus,
+  type PublicEnquiryInput,
+  type RequisitionInput,
+  publicEnquirySchema,
+} from "@/lib/admin/validation/enquiry"
+import { resolveUnitPrice } from "@/lib/pricing/format"
+import { formatRupees } from "@/lib/pricing/format"
+import { readPricingForSlugs } from "./product-pricing-service"
 import { recordAudit } from "../audit"
 import { toCsv } from "../csv"
 import { getDb } from "../db/client"
@@ -59,6 +73,138 @@ export async function submitPublicEnquiry(input: PublicEnquiryInput, request: Re
     })
     return { reference }
   })
+}
+
+/**
+ * Stores a SAP environment request from the /checkout flow.
+ *
+ * It becomes an enquiry with `source_form = 'requisition'`, so the team works
+ * it from the inbox they already use instead of a second queue.
+ *
+ * Two things are deliberately not taken from the browser. The country and
+ * region are re-resolved from the local dataset, so a tampered payload cannot
+ * store a place that does not exist; and every price in the summary is read
+ * from `product_pricing`, never from the amount the page was showing.
+ */
+export async function submitRequisition(
+  input: RequisitionInput,
+  request: RequestMeta
+): Promise<{ reference: string | null }> {
+  const data = requisitionSchema.parse(input)
+  if (data.website) return { reference: null }
+
+  const settings = await readSystemSettings()
+  if (!settings.enquiriesEnabled) {
+    throw new ActionError("forbidden", "Online requests are temporarily unavailable. Please call or e-mail us instead.")
+  }
+  const limit = await hitRateLimit(`requisition:ip:${sha256(request.ip ?? "unknown").slice(0, 32)}`, SUBMISSION_RULE)
+  if (!limit.allowed) {
+    throw new ActionError("rate_limited", "You have sent several requests in a short time. Please try again later or call us.")
+  }
+
+  // Country must exist. The region must come from the country's list where we
+  // hold one; where we do not, free text is accepted as entered.
+  const country = countryByCode(data.countryCode)
+  if (!country) throw new ActionError("invalid", "Please choose your country.", { country: ["Choose a country from the list."] })
+
+  let stateName = data.state
+  let stateCode = ""
+  if (hasSubdivisions(country.code)) {
+    const subdivision = subdivisionByCode(country.code, data.stateCode)
+    if (!subdivision) {
+      throw new ActionError("invalid", "Please choose your state or region.", {
+        state: [`Choose a state or region in ${country.name}.`],
+      })
+    }
+    stateName = subdivision.name
+    stateCode = subdivision.code
+  }
+
+  const summary = await requisitionSummary(data)
+
+  return getDb().transaction(async (tx) => {
+    const [row] = await tx
+      .insert(enquiries)
+      .values({
+        fullName: data.fullName,
+        email: data.email,
+        phone: data.phone,
+        company: data.company,
+        country: country.name,
+        countryCode: country.code,
+        state: stateName,
+        stateCode,
+        interest: `SAP environment request · ${data.lines.length} system${data.lines.length === 1 ? "" : "s"}`,
+        message: summary,
+        sourcePage: "/checkout",
+        sourceForm: "requisition",
+      })
+      .returning({ id: enquiries.id, serial: enquiries.serial })
+    await tx.insert(enquiryStatusEvents).values({
+      enquiryId: row.id,
+      fromStatus: null,
+      toStatus: "new",
+      changedByName: "Website SAP environment request",
+    })
+    const reference = requisitionReference(row.serial)
+    await recordAudit(tx, {
+      actor: null,
+      action: "enquiry.received",
+      entityType: "enquiry",
+      entityId: row.id,
+      // The summary carries customer detail, so only counts are logged.
+      summary: `Received ${reference}: a SAP environment request for ${data.lines.length} system(s)`,
+      metadata: { sourcePage: "/checkout", sourceForm: "requisition", systems: data.lines.length, countryCode: country.code },
+      request: { ip: null, userAgent: null },
+    })
+    return { reference }
+  })
+}
+
+/**
+ * The request written into the enquiry's message, so the team sees exactly
+ * what was asked for without opening another record. Prices are the server's
+ * own; a system with no published price is shown as "on quote" rather than
+ * being given a number.
+ */
+async function requisitionSummary(data: ReturnType<typeof requisitionSchema.parse>): Promise<string> {
+  let pricing: Awaited<ReturnType<typeof readPricingForSlugs>> = {}
+  try {
+    pricing = await readPricingForSlugs(data.lines.map((line) => line.productSlug))
+  } catch {
+    // Without pricing every line reads "on quote", which is the safe default.
+  }
+
+  let total = 0
+  let quoted = 0
+  const lines = data.lines.map((line) => {
+    const unit = resolveUnitPrice(pricing[line.productSlug], line.variantLabel)
+    const configuration = line.variantLabel ? ` · ${line.variantLabel}` : ""
+    if (unit === null) {
+      quoted += 1
+      return `• ${line.productTitle}${configuration} × ${line.quantity} — on quote`
+    }
+    total += unit * line.quantity
+    return `• ${line.productTitle}${configuration} × ${line.quantity} — ${formatRupees(unit * line.quantity)}`
+  })
+
+  return [
+    "SAP ENVIRONMENT REQUEST",
+    "",
+    "Systems requested:",
+    ...lines,
+    "",
+    total > 0 ? `Listed total: ${formatRupees(total)}` : "Listed total: on quote",
+    quoted > 0 ? `${quoted} system(s) have no published price and need quoting.` : "",
+    "",
+    "Requirements:",
+    `• People using the system: ${data.userCount}`,
+    `• Preferred hosting location: ${data.hostingRegion}`,
+    `• Intended use: ${USE_CASE_LABELS[data.useCase].title} (${data.useCase})`,
+    data.gstin ? `• GSTIN: ${data.gstin}` : "",
+  ]
+    .filter((line) => line !== "")
+    .join("\n")
 }
 
 function filterConditions(filters: Partial<EnquiryFilters>): SQL | undefined {
@@ -194,7 +340,7 @@ export async function exportEnquiriesCsv(admin: AdminContext, filters: Partial<E
   if (rows.length > EXPORT_LIMIT) throw new ActionError("invalid", `Narrow the filters: exports are limited to ${EXPORT_LIMIT.toLocaleString("en-IN")} enquiries.`)
 
   const csv = toCsv(
-    ["Reference", "Submitted (UTC)", "Status", "Full name", "Email", "Phone", "Company", "Interest", "Source page", "Message"],
+    ["Reference", "Submitted (UTC)", "Status", "Full name", "Email", "Phone", "Company", "Country", "State/Region", "Interest", "Source page", "Message"],
     rows.map((row) => [
       enquiryReference(row.serial),
       row.createdAt.toISOString(),
@@ -203,6 +349,8 @@ export async function exportEnquiriesCsv(admin: AdminContext, filters: Partial<E
       row.email,
       row.phone,
       row.company,
+      row.country,
+      row.state,
       row.interest,
       row.sourcePage,
       row.message,

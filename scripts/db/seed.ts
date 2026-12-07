@@ -31,6 +31,7 @@ async function main() {
   const { ensurePageRows, rebuildPageMediaUsages, recordInitialPageRevisions } = await import("@/lib/server/services/page-service")
   const { ensureSettingsRows } = await import("@/lib/server/services/settings-service")
   const { ensureProductPricingRows } = await import("@/lib/server/services/product-pricing-service")
+  const { ensureProductRows } = await import("@/lib/server/services/product-service")
   const { syncMediaUsages } = await import("@/lib/server/services/media-service")
   const { createRevision } = await import("@/lib/server/services/revisions")
   const { recordAudit } = await import("@/lib/server/audit")
@@ -136,6 +137,10 @@ async function main() {
       }
     }
 
+    // The verified catalogue, promoted into rows so it can be administered.
+    // Each product keeps `sourceAppearance` as its provenance.
+    const productsCreated = await ensureProductRows(tx)
+
     // Verified commercial figures from the company's own published store.
     const pricingCreated = await ensureProductPricingRows(tx)
 
@@ -143,14 +148,14 @@ async function main() {
       actor: null,
       action: "system.seeded",
       entityType: "system",
-      summary: `Seed applied: ${registered} media, ${pagesCreated} pages, ${servicesCreated} services, ${pricingCreated} product prices added`,
+      summary: `Seed applied: ${registered} media, ${pagesCreated} pages, ${servicesCreated} services, ${productsCreated} products, ${pricingCreated} product prices added`,
       request: cli,
     })
-    return { registered, pagesCreated, servicesCreated, pricingCreated }
+    return { registered, pagesCreated, servicesCreated, productsCreated, pricingCreated }
   })
 
   console.log(
-    `Done. Media registered: ${summary.registered}, pages created: ${summary.pagesCreated}, services imported: ${summary.servicesCreated}, product prices written: ${summary.pricingCreated}.`
+    `Done. Media registered: ${summary.registered}, pages created: ${summary.pagesCreated}, services imported: ${summary.servicesCreated}, products created: ${summary.productsCreated}, product prices written: ${summary.pricingCreated}.`
   )
   await closeRedis()
   await closeDb()

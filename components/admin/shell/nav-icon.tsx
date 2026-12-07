@@ -16,6 +16,7 @@ import {
   SearchCheck,
   Settings2,
   ShieldCheck,
+  Package,
   Trophy,
   Users,
 } from "lucide-react"
@@ -25,6 +26,7 @@ export const NAV_ICONS: Record<AdminIconName, LucideIcon> = {
   dashboard: LayoutDashboard,
   pages: FileText,
   services: Layers,
+  products: Package,
   pricing: IndianRupee,
   health: Activity,
   currencies: Coins,
