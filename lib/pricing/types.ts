@@ -8,6 +8,8 @@
  * no stated duration and must never be rendered as "/month".
  */
 
+import { EMPTY_SUBSCRIPTION, type SubscriptionConfig } from "./subscription"
+
 export const PRICING_MODES = ["fixed", "from", "quote", "contact"] as const
 export type PricingMode = (typeof PRICING_MODES)[number]
 
@@ -59,6 +61,11 @@ export interface ProductPricing {
   /** True when the listed amount already contains the tax. */
   taxInclusive: boolean
   variants: PriceVariant[]
+  /**
+   * Duration × authorized-user subscription terms, for a product sold that way.
+   * Disabled on every other product, in which case nothing reads it.
+   */
+  subscription: SubscriptionConfig
   /** Hides the price everywhere on the public site without losing the stored value. */
   showPrice: boolean
   /** ISO date; after it passes the price is treated as unverified and hidden. */
@@ -91,6 +98,7 @@ export const EMPTY_PRODUCT_PRICING = (slug: string): ProductPricing => ({
   taxRatePercent: null,
   taxInclusive: true,
   variants: [],
+  subscription: EMPTY_SUBSCRIPTION,
   showPrice: true,
   validUntil: null,
 })

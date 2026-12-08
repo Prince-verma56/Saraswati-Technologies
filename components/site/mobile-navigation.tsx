@@ -11,6 +11,7 @@ import { phoneHref } from "@/lib/content/contact-links"
 import { SiteBrand } from "@/components/site/site-brand"
 import { LineLink } from "@/components/ui/skiper-ui/skiper40"
 import { openSearch } from "@/components/search/search-store"
+import { CurrencySwitcher } from "@/components/site/currency-switcher"
 import { useCommerce } from "@/components/providers/commerce-provider"
 import { cn } from "@/lib/utils"
 
@@ -98,6 +99,13 @@ export function MobileNavigation() {
               Bag
               {cartCount > 0 && <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-white">{cartCount}</span>}
             </button>
+          </div>
+
+          {/* Currency lives here on the narrowest phones, where the bar has no
+              room for it beside the logo. It renders nothing until an
+              administrator has published a rate. */}
+          <div className="mobile-nav-item mt-2 px-5 min-[401px]:hidden sm:px-8" style={{ "--i": 2.5 } as React.CSSProperties}>
+            <CurrencySwitcher className="w-full justify-center" />
           </div>
 
           {/* Primary navigation */}

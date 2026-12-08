@@ -115,6 +115,7 @@ function priceSummary(record: Awaited<ReturnType<typeof getProductPricing>>): st
     taxRatePercent: pricing.taxRatePercent,
     taxInclusive: pricing.taxInclusive,
     variants: pricing.variants,
+    subscription: pricing.subscription,
     showPrice: pricing.showPrice,
     validUntil: pricing.validUntil,
   })

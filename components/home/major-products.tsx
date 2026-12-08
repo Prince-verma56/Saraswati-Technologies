@@ -1,10 +1,11 @@
-import Image from "next/image"
+"use client"
+
 import Link from "next/link"
-import { ArrowRight, ArrowUpRight } from "lucide-react"
-import { ProductPrice } from "@/components/catalogue/product-price"
+import { ArrowUpRight } from "lucide-react"
+import { ProductCard } from "@/components/catalogue/product-card"
 import { HOME_FRAME_CLASS } from "@/components/home/home-frame"
+import { useQuickAdd } from "@/hooks/use-quick-add"
 import { ALL_CATALOGUE_PRODUCTS, type CatalogueProduct } from "@/data/catalogue/products-data"
-import { getProductImage } from "@/data/catalogue/product-images"
 import { cn } from "@/lib/utils"
 
 /**
@@ -32,57 +33,17 @@ function getMajorProducts(): CatalogueProduct[] {
   })
 }
 
-function MajorProductCard({ product, index }: { product: CatalogueProduct; index: number }) {
-  const image = getProductImage(product.slug)
-  const titleId = `major-${product.slug}-title`
-  return (
-    <Link
-      href={`/products/${product.slug}`}
-      aria-labelledby={titleId}
-      className="major-card group relative flex h-full flex-col rounded-2xl p-5 outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-    >
-      <div className="flex items-start justify-between gap-2">
-        <span aria-hidden="true" className="font-mono text-[11px] font-semibold tabular-nums text-[#9aa7c4]">
-          {String(index + 1).padStart(2, "0")}
-        </span>
-        <span className="rounded-full bg-brand-mist px-2.5 py-0.5 text-[10.5px] font-semibold text-[#3d5aa6]">{product.category}</span>
-      </div>
-
-      <div className="relative mx-auto mt-2 h-[6.25rem] w-full max-w-[12rem] sm:h-[7rem]">
-        {image && (
-          <Image
-            src={image}
-            alt=""
-            fill
-            sizes="(min-width: 1280px) 200px, (min-width: 768px) 26vw, 56vw"
-            className="major-card-art object-contain"
-          />
-        )}
-      </div>
-
-      <h3 id={titleId} className="mt-3 text-[15px] font-bold leading-snug tracking-[-0.015em] text-ink">
-        {product.title}
-      </h3>
-      <p className="mt-1 line-clamp-2 text-[12.5px] leading-[1.5] text-body/80">{product.shortDescription}</p>
-
-      {/* The price sits on its own rule, clearly separated from the description. */}
-      <div className="mt-auto flex items-end justify-between gap-3 border-t border-ink/8 pt-3">
-        <ProductPrice slug={product.slug} />
-        <span className="flex shrink-0 items-center gap-1.5 text-[12.5px] font-bold text-primary">
-          View details
-          <ArrowRight aria-hidden="true" className="size-3.5 transition-transform duration-300 group-hover:translate-x-1 motion-reduce:group-hover:translate-x-0" strokeWidth={2.4} />
-        </span>
-      </div>
-    </Link>
-  )
-}
-
 /**
  * Major SAP Products: the discovery layer between the four featured solutions
  * and the full searchable catalogue. Eight verified platforms on a compact grid
  * (carousel on phones), on a soft blue-lavender atmospheric surface.
+ *
+ * The cards are the site's one product card, numbered and tagged by solution
+ * family — the catalogue and this grid are the same design system, down to the
+ * hover fill.
  */
 export function MajorProducts() {
+  const onAdd = useQuickAdd()
   const products = getMajorProducts()
   if (products.length === 0) return null
 
@@ -131,7 +92,13 @@ export function MajorProducts() {
         >
           {products.map((product, index) => (
             <li key={product.slug} className="w-[78%] shrink-0 snap-start sm:w-[46%] md:w-auto">
-              <MajorProductCard product={product} index={index} />
+              <ProductCard
+                product={product}
+                index={index}
+                badge="category"
+                onAdd={onAdd}
+                imageSizes="(min-width: 1280px) 200px, (min-width: 768px) 26vw, 56vw"
+              />
             </li>
           ))}
         </ul>

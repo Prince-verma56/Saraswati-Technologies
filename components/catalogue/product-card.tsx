@@ -7,6 +7,7 @@ import { ArrowRight, ShoppingBag } from "lucide-react"
 import { ProductImage } from "@/components/media/product-image"
 import { ProductPrice } from "@/components/catalogue/product-price"
 import type { CatalogueProduct } from "@/data/catalogue/products-data"
+import { usePointerOrigin } from "@/hooks/use-pointer-origin"
 import { cn } from "@/lib/utils"
 
 /** Official SAP mark (92 × 45), used as the card's brand tag. */
@@ -15,6 +16,11 @@ const SAP_MARK = { src: "/images/partners/sap.svg", width: 92, height: 45 }
 /**
  * Outer card classes; the outer element may be a Motion component owned by the
  * grid, so hover feedback here never uses `transform` (Motion owns it).
+ *
+ * This is the one product-card surface on the site. The homepage platforms
+ * grid, the catalogue, the homepage explorer and the related rail all render
+ * it, so they share one radius, one material, one typographic scale and one
+ * hover behaviour.
  */
 export const productCardClassName = "product-tile group relative flex h-full flex-col rounded-[1.25rem] p-4"
 
@@ -22,11 +28,15 @@ interface ProductCardBodyProps {
   product: CatalogueProduct
   onAdd?: (event: React.MouseEvent<HTMLButtonElement>, product: CatalogueProduct) => void
   imageSizes?: string
+  /** Shows a running ordinal in the provenance row, e.g. on a curated grid. */
+  index?: number
+  /** Which facet the corner tag states. Default: the deployment model. */
+  badge?: "deployment" | "category"
 }
 
 /**
  * Product card content, read top to bottom in four bands: provenance (the SAP
- * mark and the deployment), one centred artwork stage, the name with its bag
+ * mark and a facet tag), one centred artwork stage, the name with its bag
  * action, and a footer rule carrying the published price and the view action.
  * Every band has a fixed position, so cards in a row align however long a
  * title or description happens to be.
@@ -35,24 +45,31 @@ interface ProductCardBodyProps {
  * The outer wrapper must carry `data-product-card={product.id}` so the cart
  * flight can find `[data-product-image]` inside it.
  */
-export function ProductCardBody({ product, onAdd, imageSizes = "160px" }: ProductCardBodyProps) {
+export function ProductCardBody({ product, onAdd, imageSizes = "160px", index, badge = "deployment" }: ProductCardBodyProps) {
   const href = `/products/${product.slug}`
 
   return (
     <>
-      {/* Row 1 — provenance: the SAP mark and the deployment, on one baseline. */}
+      {/* Row 1 — provenance: the SAP mark and one facet, on one baseline. */}
       <div className="flex items-center justify-between gap-2">
-        <Image
-          src={SAP_MARK.src}
-          alt=""
-          aria-hidden="true"
-          width={SAP_MARK.width}
-          height={SAP_MARK.height}
-          unoptimized
-          className="h-[17px] w-auto shrink-0"
-        />
-        <span className="shrink-0 whitespace-nowrap rounded-full bg-[#e7effd] px-2.5 py-1 text-[10px] font-bold uppercase leading-none tracking-[0.1em] text-[#2b4b96] ring-1 ring-inset ring-[#c7d9f6]">
-          {product.deployment}
+        <span className="flex min-w-0 items-center gap-2">
+          {index !== undefined && (
+            <span aria-hidden="true" className="product-tile-ordinal font-mono text-[11px] font-semibold tabular-nums">
+              {String(index + 1).padStart(2, "0")}
+            </span>
+          )}
+          <Image
+            src={SAP_MARK.src}
+            alt=""
+            aria-hidden="true"
+            width={SAP_MARK.width}
+            height={SAP_MARK.height}
+            unoptimized
+            className="product-tile-mark h-[17px] w-auto shrink-0"
+          />
+        </span>
+        <span className="product-tile-tag shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-[10px] font-bold uppercase leading-none tracking-[0.1em]">
+          {badge === "category" ? product.category : product.deployment}
         </span>
       </div>
 
@@ -71,7 +88,7 @@ export function ProductCardBody({ product, onAdd, imageSizes = "160px" }: Produc
 
       {/* Row 3 — name and the bag action. */}
       <div className="mt-3.5 flex items-start justify-between gap-2">
-        <h3 className="line-clamp-2 min-w-0 text-[15.5px] font-bold leading-snug tracking-[-0.02em] text-ink">
+        <h3 className="product-tile-title line-clamp-2 min-w-0 text-[15.5px] font-bold leading-snug tracking-[-0.02em]">
           <Link
             href={href}
             className="outline-none after:absolute after:inset-0 after:rounded-[1.25rem] after:content-[''] focus-visible:underline"
@@ -85,19 +102,19 @@ export function ProductCardBody({ product, onAdd, imageSizes = "160px" }: Produc
             onClick={(event) => onAdd(event, product)}
             aria-label={`Add ${product.title} to bag`}
             title="Add to bag"
-            className="relative z-10 flex size-8 shrink-0 items-center justify-center rounded-full bg-[#edf3ff] text-primary ring-1 ring-primary/15 transition-[background-color,color,transform] duration-300 hover:bg-primary hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-95"
+            className="product-tile-bag relative z-10 flex size-8 shrink-0 items-center justify-center rounded-full active:scale-95"
           >
             <ShoppingBag className="size-3.5" strokeWidth={2.2} />
           </button>
         )}
       </div>
 
-      <p className="mt-1.5 line-clamp-2 min-w-0 flex-1 text-[12.75px] leading-[1.45] text-body/85">{product.shortDescription}</p>
+      <p className="product-tile-copy mt-1.5 line-clamp-2 min-w-0 flex-1 text-[12.75px] leading-[1.45]">{product.shortDescription}</p>
 
       {/* Row 4 — price and action anchored to the card's foot, so a long
           description above can never knock a row of cards out of alignment. */}
-      <div className="mt-3 flex items-end justify-between gap-2.5 border-t border-[#c9d8f2]/50 pt-3">
-        <ProductPrice slug={product.slug} />
+      <div className="product-tile-foot mt-3 flex items-end justify-between gap-2.5 border-t pt-3">
+        <ProductPrice slug={product.slug} className="product-tile-price" />
         {/* A real link (not decoration): clickable, pointer cursor, press feedback.
             tabIndex -1 avoids a duplicate tab stop — the title link already covers it. */}
         <Link
@@ -113,11 +130,27 @@ export function ProductCardBody({ product, onAdd, imageSizes = "160px" }: Produc
   )
 }
 
-/** Static (non-Motion) product card for carousels and related collections. */
-export function ProductCard({ product, onAdd, imageSizes, className }: ProductCardBodyProps & { className?: string }) {
+/**
+ * Static (non-Motion) product card for grids, carousels and related
+ * collections. It owns the pointer-origin hover fill: the gradient grows from
+ * where the pointer entered, and from the card's centre on keyboard focus.
+ */
+export function ProductCard({
+  product,
+  onAdd,
+  imageSizes,
+  index,
+  badge,
+  className,
+}: ProductCardBodyProps & { className?: string }) {
+  const origin = usePointerOrigin<HTMLElement>()
   return (
-    <article data-product-card={product.id} className={cn(productCardClassName, className)}>
-      <ProductCardBody product={product} onAdd={onAdd} imageSizes={imageSizes} />
+    <article
+      {...origin}
+      data-product-card={product.id}
+      className={cn(productCardClassName, className)}
+    >
+      <ProductCardBody product={product} onAdd={onAdd} imageSizes={imageSizes} index={index} badge={badge} />
     </article>
   )
 }

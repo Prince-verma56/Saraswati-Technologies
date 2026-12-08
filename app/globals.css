@@ -1,5 +1,18 @@
 @import "tailwindcss";
 
+/*
+ * The radius of a card's hover fill, registered so the browser can
+ * interpolate it. A plain custom property is not animatable — it would jump
+ * from 0 to its end value — which is why the fill is driven by this rather
+ * than by a `clip-path` circle: a mask with a feathered edge dissolves into
+ * the card instead of sweeping a hard rim across it.
+ */
+@property --fill-radius {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 0%;
+}
+
 @layer base {
   :root {
     /* Primary canvas & surfaces */
@@ -61,6 +74,14 @@
     /* Motion easing (CSS mirrors of the GSAP presets) */
     --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
     --ease-in-out-quart: cubic-bezier(0.76, 0, 0.24, 1);
+    /* Card hover: the fill spreads on a long, gentle curve and retreats on a
+       shorter one, so arriving feels generous and leaving feels tidy rather
+       than snapped. Neither curve overshoots — an elastic edge reads as a
+       wobble at this size, not as polish. */
+    --ease-fill-in: cubic-bezier(0.22, 0.61, 0.3, 1);
+    --ease-fill-out: cubic-bezier(0.45, 0, 0.3, 1);
+    --fill-in: 760ms;
+    --fill-out: 520ms;
 
     /* ── Card glass material ──────────────────────────────────────────────
        One depth language for every card family. A card is a translucent
@@ -203,6 +224,18 @@
   font-size: clamp(1.75rem, 1.3rem + 1.6vw, 2.75rem);
   line-height: 1.08;
   letter-spacing: -0.035em;
+  font-weight: 700;
+  text-wrap: balance;
+}
+
+/* One step above `text-section`, for the few statements that are meant to
+   lead a page rather than label a band of it — the About chapter's opening
+   line is the site's second-most important sentence after the hero. */
+@utility text-chapter {
+  font-family: var(--font-display), var(--font-sans), system-ui, sans-serif;
+  font-size: clamp(2.125rem, 1.4rem + 2.45vw, 3.625rem);
+  line-height: 1.03;
+  letter-spacing: -0.04em;
   font-weight: 700;
   text-wrap: balance;
 }
@@ -492,14 +525,28 @@ a.hero-glass:hover {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 -16px 40px -30px rgba(23, 90, 210, 0.3);
 }
 
+/* Hero service labels are anchored by their centre, so a longer label grows
+   evenly either side of its point on the arc. This uses the `translate`
+   property rather than `transform`, because GSAP owns the transform of the
+   same element for the scroll-depth parallax and the two must compose. */
+.hero-callout-anchor {
+  /* `--arc-shift` is measured by `useArcClearance` and set on the ring: it
+     slides the whole ring down just far enough for its crown to clear the
+     fixed header on wide screens, without changing the curve's shape. */
+  translate: -50% calc(-50% + var(--arc-shift, 0px));
+}
+
 /* Compact featured product card (homepage only; the catalogue keeps ProductCard). */
 .featured-card {
+  --fx: 78%;
+  --fy: 0%;
   background: var(--glass-surface);
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
   border: 1px solid var(--glass-edge);
   box-shadow: var(--glass-depth);
-  transition: transform 500ms var(--ease-out-expo), box-shadow 500ms ease, border-color 400ms ease;
+  transition: transform var(--fill-in) var(--ease-fill-in), box-shadow var(--fill-in) var(--ease-fill-in),
+    border-color var(--fill-in) var(--ease-fill-in);
 }
 .featured-card::before {
   /* Hover surface highlight. */
@@ -540,13 +587,21 @@ a.hero-glass:hover {
   z-index: 0;
   border-radius: inherit;
   pointer-events: none;
-  background: radial-gradient(130% 100% at 78% 0%, #4a86ff 0%, #2160f0 32%, #1743c2 68%, #10318a 100%);
+  background: radial-gradient(125% 125% at var(--fx) var(--fy), #2ec5f6 0%, #2190f7 34%, #1a5ce0 68%, #123a9e 100%);
+  --fill-radius: 0%;
+  -webkit-mask-image: radial-gradient(circle at var(--fx) var(--fy), #000 var(--fill-radius), transparent calc(var(--fill-radius) + 26%));
+  mask-image: radial-gradient(circle at var(--fx) var(--fy), #000 var(--fill-radius), transparent calc(var(--fill-radius) + 26%));
   opacity: 0;
-  transition: opacity 320ms ease;
+  transform: translateZ(0);
+  backface-visibility: hidden;
+  transition: opacity 260ms var(--ease-fill-out), --fill-radius var(--fill-out) var(--ease-fill-out);
 }
 .featured-card:not(.featured-card--highlight):hover::after,
 .featured-card:not(.featured-card--highlight):focus-visible::after {
   opacity: 1;
+  --fill-radius: 128%;
+  will-change: --fill-radius, opacity;
+  transition: opacity 180ms var(--ease-fill-in), --fill-radius var(--fill-in) var(--ease-fill-in);
 }
 .featured-card:not(.featured-card--highlight):hover .featured-card-media::before,
 .featured-card:not(.featured-card--highlight):focus-visible .featured-card-media::before {
@@ -647,6 +702,17 @@ a.hero-glass:hover {
   .featured-card:hover .featured-card-art,
   .featured-card:hover .featured-card-arrow {
     transform: none;
+  }
+  .featured-card::after {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+  .featured-card:hover::after,
+  .featured-card:focus-visible::after {
+    -webkit-mask-image: none;
+    mask-image: none;
+    will-change: auto;
+    transition: none;
   }
 }
 }
@@ -948,36 +1014,29 @@ html[data-intro-revealed="1"] .intro-track::after {
 /* ── Compact product tile (catalogue, homepage explorer, related rail).
       Motion owns the tile's transform, so hover feedback lives on the children. ── */
 .product-art-img {
-  transition: transform 600ms var(--ease-out-expo), filter 600ms ease;
+  transition: transform var(--fill-out) var(--ease-fill-out), filter var(--fill-out) var(--ease-fill-out);
 }
 .group:hover .product-art-img,
 .group:focus-within .product-art-img {
-  transform: translateY(-3px) scale(1.06);
-  filter: drop-shadow(0 16px 14px rgba(10, 30, 90, 0.28));
+  transform: translateY(-5px) scale(1.07);
+  filter: drop-shadow(0 18px 18px rgba(4, 20, 70, 0.34));
+  transition: transform var(--fill-in) var(--ease-fill-in), filter var(--fill-in) var(--ease-fill-in);
 }
 .product-tile-arrow {
   background: #ffffff;
   color: var(--brand-ink);
   box-shadow: 0 6px 14px -6px rgba(16, 43, 117, 0.35), inset 0 0 0 1px rgba(16, 43, 117, 0.07);
-  transition: background-color 400ms ease, color 400ms ease, transform 500ms var(--ease-out-expo);
+  transition: background-color var(--fill-out) var(--ease-fill-out), color var(--fill-out) var(--ease-fill-out),
+    transform var(--fill-out) var(--ease-fill-out), box-shadow var(--fill-out) var(--ease-fill-out);
 }
 .product-tile:hover .product-tile-arrow,
 .product-tile:focus-within .product-tile-arrow {
-  background: var(--primary);
-  color: #ffffff;
-  transform: translateX(3px);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .product-art-img,
-  .product-tile-arrow {
-    transition: none;
-  }
-  .group:hover .product-art-img,
-  .group:focus-within .product-art-img,
-  .product-tile:hover .product-tile-arrow {
-    transform: none;
-  }
+  background: #ffffff;
+  color: var(--primary);
+  transform: translateX(4px);
+  box-shadow: 0 10px 22px -10px rgba(3, 18, 60, 0.6), inset 0 0 0 1px rgba(255, 255, 255, 0.6);
+  transition: background-color var(--fill-in) var(--ease-fill-in), color var(--fill-in) var(--ease-fill-in),
+    transform var(--fill-in) var(--ease-fill-in) 80ms, box-shadow var(--fill-in) var(--ease-fill-in);
 }
 
 /* ── WhatsApp quick action ── */
@@ -1301,85 +1360,32 @@ html[data-intro-revealed="1"] .intro-track::after {
   background: radial-gradient(closest-side, rgba(91, 145, 255, 0.14), rgba(144, 128, 255, 0.09) 55%, transparent 78%);
 }
 
-/* Major product card: a quiet glass surface — translucent icy gradient,
-   thin translucent border, inner top highlight and a soft artwork glow.
-   Backdrop blur only from md (cheap on phones, where cards scroll fast). */
-.major-card {
-  background: var(--glass-surface);
-  border: 1px solid var(--glass-edge);
-  box-shadow: var(--glass-depth);
-  transition: transform 450ms var(--ease-out-expo), box-shadow 450ms ease, border-color 350ms ease, background 450ms ease;
-}
-@media (min-width: 768px) {
-  /* Blur only where cards are not being flicked past on a phone. */
-  .major-card {
-    -webkit-backdrop-filter: var(--glass-blur);
-    backdrop-filter: var(--glass-blur);
-  }
-}
-.major-card::before {
-  /* Faint radial glow behind the artwork area. */
-  content: "";
-  position: absolute;
-  inset: 12% 18% 45%;
-  border-radius: 50%;
-  pointer-events: none;
-  background: radial-gradient(closest-side, rgba(151, 185, 255, 0.28), transparent);
-}
-.major-card::after {
-  /* Hover tint: a restrained violet-blue wash that fades in over the glass. */
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  background: linear-gradient(150deg, rgba(222, 234, 255, 0.75), rgba(231, 226, 255, 0.5));
-  opacity: 0;
-  transition: opacity 320ms ease;
-}
-.major-card > * {
-  position: relative;
-  z-index: 1;
-}
-.major-card:hover,
-.major-card:focus-visible {
-  transform: translateY(var(--glass-lift));
-  border-color: var(--glass-edge-hover);
-  background: var(--glass-surface-hover);
-  box-shadow: var(--glass-depth-hover);
-}
-.major-card:hover::after,
-.major-card:focus-visible::after {
-  opacity: 1;
-}
-.major-card-art {
-  filter: drop-shadow(0 12px 12px rgba(16, 43, 117, 0.16));
-  transition: transform 550ms var(--ease-out-expo);
-}
-.major-card:hover .major-card-art,
-.major-card:focus-visible .major-card-art {
-  transform: translateY(-3px) scale(1.05);
-}
-@media (prefers-reduced-motion: reduce) {
-  .major-card,
-  .major-card::after,
-  .major-card-art {
-    transition: none;
-  }
-  .major-card:hover,
-  .major-card:hover .major-card-art {
-    transform: none;
-  }
-}
-
-/* Catalogue / explorer / related product tile: the same glass material as the
-   major cards at a smaller radius. Motion may own the outer transform, so the
-   tile itself never animates `transform` — depth comes from the shadow. */
+/* ── The product card.
+ *
+ * One surface for every product collection on the site: the catalogue, the
+ * homepage explorer, the homepage platforms grid and the related rail. Motion
+ * may own the outer transform in a filtered grid, so the tile itself never
+ * animates `transform` — depth comes from the shadow.
+ *
+ * Hover paints a blue-to-cyan fill that grows from where the pointer entered
+ * the card (`--fx`/`--fy`, written by `usePointerOrigin`; the card's centre
+ * when they are absent, which is the keyboard-focus case). A gradient cannot
+ * be transitioned, so the fill is a layer whose opacity and scale can be.
+ * ── */
 .product-tile {
+  --fx: 50%;
+  --fy: 50%;
   background: var(--glass-surface);
   border: 1px solid var(--glass-edge);
   box-shadow: var(--glass-depth);
-  transition: box-shadow 500ms ease, border-color 400ms ease, background 500ms ease;
+  /* `translate` rather than `transform`: a filtered grid lets Motion own the
+     element's transform, and these two properties compose instead of fighting. */
+  translate: 0 0;
+  transition:
+    box-shadow var(--fill-out) var(--ease-fill-out),
+    border-color var(--fill-out) var(--ease-fill-out),
+    background var(--fill-out) var(--ease-fill-out),
+    translate var(--fill-out) var(--ease-fill-out);
 }
 @media (min-width: 768px) {
   .product-tile {
@@ -1387,11 +1393,260 @@ html[data-intro-revealed="1"] .intro-track::after {
     backdrop-filter: var(--glass-blur);
   }
 }
+
+/* The fill. A soft-edged mask grown from the pointer, not a scaled box and
+   not a hard clip: the leading edge is a 26 % feather, so the colour arrives
+   as a dissolve. The layer is promoted to its own compositing layer while it
+   is in motion, so growing it never repaints the card beneath. */
+.product-tile::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(125% 125% at var(--fx) var(--fy), #2ec5f6 0%, #2190f7 34%, #1a5ce0 68%, #123a9e 100%);
+  --fill-radius: 0%;
+  -webkit-mask-image: radial-gradient(
+    circle at var(--fx) var(--fy),
+    #000 var(--fill-radius),
+    transparent calc(var(--fill-radius) + 26%)
+  );
+  mask-image: radial-gradient(
+    circle at var(--fx) var(--fy),
+    #000 var(--fill-radius),
+    transparent calc(var(--fill-radius) + 26%)
+  );
+  opacity: 0;
+  transform: translateZ(0);
+  backface-visibility: hidden;
+  transition:
+    opacity 260ms var(--ease-fill-out),
+    --fill-radius var(--fill-out) var(--ease-fill-out);
+}
+/* A faint specular sweep over the fill, so the blue is not flat. */
+.product-tile::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0) 42%);
+  opacity: 0;
+  transition: opacity 320ms var(--ease-fill-out);
+}
+/* Everything in the card rides above the fill. */
+.product-tile > * {
+  position: relative;
+  z-index: 1;
+}
+
 .product-tile:hover,
 .product-tile:focus-within {
-  border-color: var(--glass-edge-hover);
-  background: var(--glass-surface-hover);
+  translate: 0 -4px;
+  border-color: rgba(120, 190, 255, 0.75);
   box-shadow: var(--glass-depth-hover);
+  transition:
+    box-shadow var(--fill-in) var(--ease-fill-in),
+    border-color var(--fill-in) var(--ease-fill-in),
+    background var(--fill-in) var(--ease-fill-in),
+    translate var(--fill-in) var(--ease-fill-in);
+}
+.product-tile:hover::after,
+.product-tile:focus-within::after {
+  opacity: 1;
+  --fill-radius: 128%;
+  will-change: --fill-radius, opacity;
+  transition:
+    opacity 180ms var(--ease-fill-in),
+    --fill-radius var(--fill-in) var(--ease-fill-in);
+}
+.product-tile:hover::before,
+.product-tile:focus-within::before {
+  opacity: 1;
+  transition: opacity var(--fill-in) var(--ease-fill-in) 120ms;
+}
+
+/* Contents: readable on the pale glass, and readable again on the blue fill.
+   Each transition is a little slower than the fill and starts slightly after
+   it, so the colour change trails the spreading edge instead of flipping
+   before the fill has arrived. */
+.product-tile-ordinal,
+.product-tile-title,
+.product-tile-copy,
+.product-tile-tag,
+.product-tile-foot,
+.product-tile-mark,
+.product-tile-price,
+.product-tile-price * {
+  transition-duration: 260ms;
+  transition-timing-function: var(--ease-fill-out);
+}
+.product-tile:hover .product-tile-ordinal,
+.product-tile:hover .product-tile-title,
+.product-tile:hover .product-tile-copy,
+.product-tile:hover .product-tile-tag,
+.product-tile:hover .product-tile-foot,
+.product-tile:hover .product-tile-mark,
+.product-tile:hover .product-tile-price,
+.product-tile:hover .product-tile-price *,
+.product-tile:focus-within .product-tile-ordinal,
+.product-tile:focus-within .product-tile-title,
+.product-tile:focus-within .product-tile-copy,
+.product-tile:focus-within .product-tile-tag,
+.product-tile:focus-within .product-tile-foot,
+.product-tile:focus-within .product-tile-mark,
+.product-tile:focus-within .product-tile-price,
+.product-tile:focus-within .product-tile-price * {
+  transition-duration: 460ms;
+  transition-delay: 90ms;
+  transition-timing-function: var(--ease-fill-in);
+}
+
+.product-tile-ordinal {
+  color: #9aa7c4;
+  transition-property: color;
+}
+.product-tile-title {
+  color: var(--brand-ink);
+  transition-property: color;
+}
+.product-tile-copy {
+  color: color-mix(in oklab, var(--body) 85%, transparent);
+  transition-property: color;
+}
+.product-tile-tag {
+  background: #e7effd;
+  color: #2b4b96;
+  box-shadow: inset 0 0 0 1px #c7d9f6;
+  transition-property: background-color, color, box-shadow;
+}
+.product-tile-foot {
+  border-color: rgba(201, 216, 242, 0.5);
+  transition-property: border-color;
+}
+.product-tile-mark {
+  /* The official mark is a fixed-colour asset. On the blue fill it is placed
+     on a white chip rather than recoloured, so it stays the real mark instead
+     of becoming a white silhouette. */
+  border-radius: 3px;
+  padding: 0;
+  background: transparent;
+  transition-property: background-color, padding, box-shadow;
+}
+.product-tile-price,
+.product-tile-price * {
+  transition-property: color;
+}
+
+.product-tile-bag {
+  background: #edf3ff;
+  color: var(--primary);
+  box-shadow: inset 0 0 0 1px rgba(23, 107, 255, 0.15);
+  transition: background-color 320ms var(--ease-fill-out), color 320ms var(--ease-fill-out), scale 280ms var(--ease-out-expo),
+    box-shadow 320ms var(--ease-fill-out);
+}
+.product-tile-bag:hover {
+  scale: 1.08;
+}
+.product-tile-bag:focus-visible,
+.product-tile-arrow:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+
+.product-tile:hover .product-tile-ordinal,
+.product-tile:focus-within .product-tile-ordinal {
+  color: rgba(255, 255, 255, 0.6);
+}
+.product-tile:hover .product-tile-title,
+.product-tile:focus-within .product-tile-title {
+  color: #ffffff;
+}
+.product-tile:hover .product-tile-copy,
+.product-tile:focus-within .product-tile-copy {
+  color: rgba(255, 255, 255, 0.85);
+}
+.product-tile:hover .product-tile-tag,
+.product-tile:focus-within .product-tile-tag {
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35);
+}
+.product-tile:hover .product-tile-foot,
+.product-tile:focus-within .product-tile-foot {
+  border-color: rgba(255, 255, 255, 0.28);
+}
+.product-tile:hover .product-tile-mark,
+.product-tile:focus-within .product-tile-mark {
+  background: #ffffff;
+  padding: 2px 4px;
+  box-shadow: 0 2px 8px -4px rgba(3, 18, 60, 0.5);
+}
+.product-tile:hover .product-tile-bag,
+.product-tile:focus-within .product-tile-bag {
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.4);
+}
+.product-tile:hover .product-tile-bag:hover {
+  background: #ffffff;
+  color: var(--primary);
+}
+/* The price is the figure that must stay legible through the whole
+   transition, so every part of it is forced white, not merely tinted. */
+.product-tile:hover .product-tile-price,
+.product-tile:focus-within .product-tile-price,
+.product-tile:hover .product-tile-price *,
+.product-tile:focus-within .product-tile-price * {
+  color: #ffffff;
+}
+
+/* Reduced motion keeps the state change — the fill still marks which card is
+   under the pointer — but nothing travels: no spread, no lift, no drift. */
+@media (prefers-reduced-motion: reduce) {
+  .product-art-img,
+  .product-tile,
+  .product-tile::after,
+  .product-tile::before,
+  .product-tile-arrow,
+  .product-tile-bag {
+    transition: none;
+  }
+  .group:hover .product-art-img,
+  .group:focus-within .product-art-img,
+  .product-tile:hover .product-tile-arrow,
+  .product-tile:focus-within .product-tile-arrow {
+    transform: none;
+  }
+  .product-tile:hover,
+  .product-tile:focus-within {
+    translate: none;
+    transition: none;
+  }
+  .product-tile::after {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+  .product-tile:hover::after,
+  .product-tile:focus-within::after {
+    -webkit-mask-image: none;
+    mask-image: none;
+    will-change: auto;
+    transition: none;
+  }
+  .product-tile:hover .product-tile-ordinal,
+  .product-tile:hover .product-tile-title,
+  .product-tile:hover .product-tile-copy,
+  .product-tile:hover .product-tile-tag,
+  .product-tile:hover .product-tile-foot,
+  .product-tile:hover .product-tile-mark,
+  .product-tile:hover .product-tile-price,
+  .product-tile:hover .product-tile-price * {
+    transition: none;
+    transition-delay: 0ms;
+  }
 }
 
 /* Solution and service cards: the same material, a calmer lift. */
@@ -1432,6 +1687,11 @@ html[data-intro-revealed="1"] .intro-track::after {
      that the tile around it carries a readable one. */
   border-radius: 1rem;
   background: radial-gradient(78% 86% at 50% 34%, rgba(205, 224, 255, 0.5), rgba(234, 242, 255, 0.28) 62%, transparent 85%);
+  transition: background 320ms ease;
+}
+.product-tile:hover .product-tile-media,
+.product-tile:focus-within .product-tile-media {
+  background: radial-gradient(78% 86% at 50% 34%, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.08) 62%, transparent 85%);
 }
 .product-tile-media::after {
   /* Contact shadow under the render, so the artwork sits on the stage. */

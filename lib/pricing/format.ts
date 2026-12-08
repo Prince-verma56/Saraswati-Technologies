@@ -1,3 +1,4 @@
+import { EMPTY_SUBSCRIPTION } from "./subscription"
 import type { PriceVariant, ProductPricing, ServicePricing } from "./types"
 
 const INR = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 })
@@ -137,6 +138,7 @@ export function servicePriceDisplay(pricing: ServicePricing | undefined): PriceD
     taxRatePercent: pricing.taxRatePercent,
     taxInclusive: pricing.taxInclusive,
     variants: [],
+    subscription: EMPTY_SUBSCRIPTION,
     showPrice: pricing.showPrice,
     validUntil: null,
   })

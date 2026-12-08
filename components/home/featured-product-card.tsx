@@ -1,8 +1,11 @@
+"use client"
+
 import Image from "next/image"
 import Link from "next/link"
 import { ArrowRight } from "lucide-react"
 import { ProductPrice } from "@/components/catalogue/product-price"
 import type { CatalogueProduct } from "@/data/catalogue/products-data"
+import { usePointerOrigin } from "@/hooks/use-pointer-origin"
 import { cn } from "@/lib/utils"
 
 interface FeaturedProductCardProps {
@@ -22,9 +25,12 @@ interface FeaturedProductCardProps {
 export function FeaturedProductCard({ product, description, image, highlighted = false, className }: FeaturedProductCardProps) {
   const titleId = `featured-${product.slug}-title`
   const descriptionId = `featured-${product.slug}-description`
+  // The same pointer-origin fill the catalogue tiles use.
+  const origin = usePointerOrigin<HTMLAnchorElement>()
 
   return (
     <Link
+      {...origin}
       href={`/products/${product.slug}`}
       aria-labelledby={titleId}
       aria-describedby={descriptionId}

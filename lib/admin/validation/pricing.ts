@@ -1,4 +1,5 @@
 import { z } from "zod"
+import { DEFAULT_SUBSCRIPTION_TERMS } from "@/lib/pricing/subscription"
 import { PRICING_MODES } from "@/lib/pricing/types"
 
 /** Rupee amounts are whole numbers; the cap is far above any published figure. */
@@ -15,6 +16,63 @@ export const priceVariantSchema = z.object({
   amount: rupees,
   note: trimmed(80),
 })
+
+/**
+ * Duration × authorized-user terms.
+ *
+ * `unitAmount` is nullable on purpose: a subscription may be switched on while
+ * the figure is still being confirmed, and the public page then says the price
+ * is being confirmed rather than showing a number nobody verified.
+ */
+export const subscriptionTermSchema = z.object({
+  months: z.number().int().min(1, "A term is at least one month.").max(60, "Use 60 months or fewer."),
+  discountPercent: z
+    .number()
+    .int("Use a whole percentage.")
+    .min(0, "A discount cannot be negative.")
+    .max(90, "A discount above 90% looks wrong — check it."),
+  published: z.boolean(),
+})
+
+export const subscriptionSchema = z
+  .object({
+    enabled: z.boolean(),
+    unitAmount: rupees.nullable(),
+    unitLabel: trimmed(40),
+    minUsers: z.number().int().min(1, "At least one user.").max(10_000),
+    maxUsers: z.number().int().min(1).max(10_000, "Use 10,000 users or fewer."),
+    defaultUsers: z.number().int().min(1).max(10_000),
+    terms: z.array(subscriptionTermSchema).max(12, "Add at most 12 terms."),
+    note: trimmed(400),
+  })
+  .superRefine((data, ctx) => {
+    if (data.maxUsers < data.minUsers) {
+      ctx.addIssue({ code: "custom", path: ["maxUsers"], message: "The maximum is below the minimum." })
+    }
+    if (data.defaultUsers < data.minUsers || data.defaultUsers > data.maxUsers) {
+      ctx.addIssue({ code: "custom", path: ["defaultUsers"], message: "The starting quantity is outside the allowed range." })
+    }
+    const months = data.terms.map((term) => term.months)
+    if (new Set(months).size !== months.length) {
+      ctx.addIssue({ code: "custom", path: ["terms"], message: "Each term must have a different length." })
+    }
+    if (data.enabled && !data.terms.some((term) => term.published)) {
+      ctx.addIssue({ code: "custom", path: ["terms"], message: "Publish at least one term, or switch the subscription off." })
+    }
+  })
+
+export type SubscriptionData = z.output<typeof subscriptionSchema>
+
+export const DEFAULT_SUBSCRIPTION_INPUT: SubscriptionData = {
+  enabled: false,
+  unitAmount: null,
+  unitLabel: "authorized user",
+  minUsers: 1,
+  maxUsers: 100,
+  defaultUsers: 1,
+  terms: DEFAULT_SUBSCRIPTION_TERMS,
+  note: "",
+}
 
 const isoDate = z
   .string()
@@ -68,6 +126,7 @@ export const productPricingInputSchema = z
     ...commercialFields,
     pricingNotes: trimmed(2000),
     variants: z.array(priceVariantSchema).max(12, "Add at most 12 configuration options."),
+    subscription: subscriptionSchema,
     validUntil: isoDate,
   })
   .superRefine(requireAmountForPricedModes)

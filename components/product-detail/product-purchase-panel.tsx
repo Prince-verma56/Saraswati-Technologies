@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import Link from "next/link"
-import { Check, Clock, Heart, Send, ShieldCheck, ShoppingCart, Zap } from "lucide-react"
+import { Award, BookOpen, Check, Clock, Heart, MonitorPlay, Send, ShieldCheck, ShoppingCart, Users, Zap } from "lucide-react"
 import { generateLineId, useCommerce } from "@/components/providers/commerce-provider"
 import { useProductPricing } from "@/components/providers/pricing-provider"
 import { showCartToast } from "@/components/cart/cart-toast"
@@ -14,6 +14,9 @@ import { useReducedMotion } from "@/hooks/use-reduced-motion"
 import { flyToCartDrawer } from "@/lib/fly-to-cart"
 import { useCurrency } from "@/components/providers/currency-provider"
 import { productPriceDisplay, resolveUnitPrice } from "@/lib/pricing/format"
+import { EMPTY_SUBSCRIPTION, publishedTerms } from "@/lib/pricing/subscription"
+import { SubscriptionConfigurator, type SubscriptionSelection } from "@/components/commerce/subscription-configurator"
+import type { SubscriptionQuote } from "@/lib/pricing/subscription"
 import { cn } from "@/lib/utils"
 
 interface ProductPurchasePanelProps {
@@ -35,9 +38,20 @@ export function ProductPurchasePanel({ product }: ProductPurchasePanelProps) {
   const pricing = useProductPricing(product.slug)
   const variants = pricing?.variants ?? []
 
+  const subscription = pricing?.subscription ?? EMPTY_SUBSCRIPTION
+  const subscriptionTerms = publishedTerms(subscription)
+  const sellsSubscription = subscription.enabled && subscriptionTerms.length > 0
+
   const [selectedVariant, setSelectedVariant] = React.useState<string>(variants[0]?.label ?? "")
   const [quantity, setQuantity] = React.useState(1)
   const [isAdded, setIsAdded] = React.useState(false)
+  const [plan, setPlan] = React.useState<SubscriptionSelection>({
+    months: subscriptionTerms[0]?.months ?? 1,
+    users: subscription.defaultUsers,
+    couponCode: null,
+  })
+  /** The server's own answer; only a discount it confirmed reaches the bag. */
+  const [confirmedQuote, setConfirmedQuote] = React.useState<SubscriptionQuote | null>(null)
 
   const favorite = isFavorite(product.slug)
   const display = productPriceDisplay(pricing)
@@ -49,7 +63,7 @@ export function ProductPurchasePanel({ product }: ProductPurchasePanelProps) {
 
   const handleAddToCart = () => {
     const resolvedImage = getProductImage(product.slug) || product.image || product.visualUrl
-    const variantLabel = variants.length > 0 ? selectedVariant : undefined
+    const variantLabel = sellsSubscription ? undefined : variants.length > 0 ? selectedVariant : undefined
     const targetLineId = generateLineId(product.id, variantLabel, product.deployment)
 
     addToCart({
@@ -59,7 +73,16 @@ export function ProductPurchasePanel({ product }: ProductPurchasePanelProps) {
       productSlug: product.slug,
       deploymentLabel: product.deployment,
       variantLabel,
-      quantity,
+      quantity: sellsSubscription ? 1 : quantity,
+      ...(sellsSubscription
+        ? {
+            subscription: {
+              months: plan.months,
+              users: plan.users,
+              ...(confirmedQuote?.couponCode ? { couponCode: confirmedQuote.couponCode } : {}),
+            },
+          }
+        : {}),
       currency: "INR",
       deliveryEstimate: "24-48 Business Hours",
       image: resolvedImage || undefined,
@@ -70,7 +93,12 @@ export function ProductPurchasePanel({ product }: ProductPurchasePanelProps) {
     setIsAdded(true)
     setTimeout(() => setIsAdded(false), 2200)
 
-    const toast = () => showCartToast({ title: product.title, configuration: variantLabel, quantity })
+    const toast = () =>
+      showCartToast({
+        title: product.title,
+        configuration: sellsSubscription ? `${plan.months} month${plan.months === 1 ? "" : "s"} · ${plan.users} user${plan.users === 1 ? "" : "s"}` : variantLabel,
+        quantity: sellsSubscription ? 1 : quantity,
+      })
     const sourceEl = prefersReducedMotion || typeof document === "undefined" ? null : document.getElementById("product-hero-image")
 
     if (!sourceEl) {
@@ -98,9 +126,14 @@ export function ProductPurchasePanel({ product }: ProductPurchasePanelProps) {
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-              {display.hasAmount ? display.label ?? "Listed price" : "Commercial terms"}
+              {sellsSubscription ? "From" : display.hasAmount ? display.label ?? "Listed price" : "Commercial terms"}
             </span>
-            {display.hasAmount ? (
+            {sellsSubscription && subscription.unitAmount !== null ? (
+              <p className="mt-1 flex flex-wrap items-baseline gap-x-2">
+                <span className="text-[2rem] font-bold leading-none tracking-[-0.035em] text-ink">{price(subscription.unitAmount)?.text}</span>
+                <span className="text-[13px] font-medium text-muted-foreground">per user / month</span>
+              </p>
+            ) : display.hasAmount ? (
               <p className="mt-1 flex flex-wrap items-baseline gap-x-2">
                 {display.prefix && <span className="text-[13px] font-semibold text-muted-foreground">{display.prefix}</span>}
                 <span className="text-[2rem] font-bold leading-none tracking-[-0.035em] text-ink">{price(display.amountInBase)?.text}</span>
@@ -109,7 +142,7 @@ export function ProductPurchasePanel({ product }: ProductPurchasePanelProps) {
             ) : (
               <p className="mt-1 text-[1.375rem] font-bold leading-tight tracking-[-0.025em] text-ink">{display.callToAction}</p>
             )}
-            {display.taxAmountInBase !== null && (
+            {!sellsSubscription && display.taxAmountInBase !== null && (
               <p className="mt-1.5 text-[11.5px] text-muted-foreground">
                 {display.taxOverride ??
                   `${display.taxInclusive ? "Price incl." : "Plus"} GST (${display.taxRatePercent}%) ${price(display.taxAmountInBase)?.text}`}
@@ -121,88 +154,102 @@ export function ProductPurchasePanel({ product }: ProductPurchasePanelProps) {
             Available
           </Badge>
         </div>
-        {!display.hasAmount && (
+        {!sellsSubscription && !display.hasAmount && (
           <p className="mt-2.5 text-[12px] leading-relaxed text-muted-foreground">
             No price is published for this system. Tell us the landscape you need and we will confirm the commercials.
           </p>
         )}
       </div>
 
-      {/* Verified configuration options — shown only where the business publishes them. */}
-      {variants.length > 0 ? (
-        <fieldset className="space-y-2.5">
-          <legend className="flex w-full items-center justify-between text-xs font-bold uppercase tracking-wider text-ink">
-            <span>Access term</span>
-            <span className="text-[11px] font-normal normal-case tracking-normal text-muted-foreground">As listed by Saraswati</span>
-          </legend>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {variants.map((variant) => {
-              const isSelected = selectedVariant === variant.label
-              return (
-                <button
-                  key={variant.label}
-                  type="button"
-                  aria-pressed={isSelected}
-                  onClick={() => setSelectedVariant(variant.label)}
-                  className={cn(
-                    "flex flex-col items-start gap-0.5 rounded-xl border px-3 py-2.5 text-left transition-colors",
-                    isSelected ? "border-primary bg-primary/5 ring-1 ring-primary" : "border-border/80 bg-surface hover:bg-surface-soft"
-                  )}
-                >
-                  <span className={cn("text-[12px] font-semibold", isSelected ? "text-primary" : "text-ink")}>{variant.label}</span>
-                  <span className="text-[12.5px] font-bold tabular-nums text-ink">{price(variant.amount)?.text}</span>
-                  {variant.note && <span className="text-[10.5px] text-muted-foreground">{variant.note}</span>}
-                </button>
-              )
-            })}
-          </div>
-        </fieldset>
+      {sellsSubscription ? (
+        <SubscriptionConfigurator
+          productSlug={product.slug}
+          config={subscription}
+          value={plan}
+          onChange={setPlan}
+          taxRatePercent={pricing?.taxRatePercent ?? null}
+          taxInclusive={pricing?.taxInclusive ?? true}
+          onQuote={(quote, confirmed) => setConfirmedQuote(confirmed ? quote : null)}
+        />
       ) : (
-        <div className="flex items-center justify-between gap-3 rounded-xl border border-border/70 bg-surface-soft/60 px-3.5 py-2.5">
-          <span className="text-xs font-bold uppercase tracking-wider text-ink">Configuration</span>
-          <span className="text-[12.5px] font-semibold text-ink">{product.deployment} · standard</span>
-        </div>
-      )}
-
-      {/* Instance count */}
-      <div className="flex items-center justify-between border-y border-border/60 py-2">
-        <span className="text-xs font-bold uppercase tracking-wider text-ink">Instance count</span>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-            className="flex size-7 items-center justify-center rounded-lg border border-border text-xs font-bold text-ink hover:bg-surface"
-            aria-label="Decrease quantity"
-          >
-            -
-          </button>
-          <span className="w-8 text-center text-xs font-bold text-ink">{quantity}</span>
-          <button
-            type="button"
-            onClick={() => setQuantity((q) => Math.min(10, q + 1))}
-            className="flex size-7 items-center justify-center rounded-lg border border-border text-xs font-bold text-ink hover:bg-surface"
-            aria-label="Increase quantity"
-          >
-            +
-          </button>
-        </div>
-      </div>
-
-      {/* Total, and what the charge covers (the company's own published wording). */}
-      <div className="space-y-2 rounded-2xl border border-border/70 bg-surface-soft/60 p-4">
-        <div className="flex items-center justify-between gap-3 text-sm">
-          <span className="font-medium text-muted-foreground">{total === null ? "Total" : `Total for ${quantity} instance${quantity === 1 ? "" : "s"}`}</span>
-          <span className="font-bold tabular-nums text-ink">{total === null ? "On quote" : price(total)?.text}</span>
-        </div>
-        {/* The invoiced figure stays visible whenever a conversion is shown, so
-            the authoritative amount is never only an approximation. */}
-        {total !== null && currency.code !== base.code && (
-          <p className="text-[11px] font-medium text-muted-foreground">Invoiced as {basePrice(total)}</p>
+        <>
+        {/* Verified configuration options — shown only where the business publishes them. */}
+        {variants.length > 0 ? (
+          <fieldset className="space-y-2.5">
+            <legend className="flex w-full items-center justify-between text-xs font-bold uppercase tracking-wider text-ink">
+              <span>Access term</span>
+              <span className="text-[11px] font-normal normal-case tracking-normal text-muted-foreground">As listed by Saraswati</span>
+            </legend>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {variants.map((variant) => {
+                const isSelected = selectedVariant === variant.label
+                return (
+                  <button
+                    key={variant.label}
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={() => setSelectedVariant(variant.label)}
+                    className={cn(
+                      "flex flex-col items-start gap-0.5 rounded-xl border px-3 py-2.5 text-left transition-colors",
+                      isSelected ? "border-primary bg-primary/5 ring-1 ring-primary" : "border-border/80 bg-surface hover:bg-surface-soft"
+                    )}
+                  >
+                    <span className={cn("text-[12px] font-semibold", isSelected ? "text-primary" : "text-ink")}>{variant.label}</span>
+                    <span className="text-[12.5px] font-bold tabular-nums text-ink">{price(variant.amount)?.text}</span>
+                    {variant.note && <span className="text-[10.5px] text-muted-foreground">{variant.note}</span>}
+                  </button>
+                )
+              })}
+            </div>
+          </fieldset>
+        ) : (
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-border/70 bg-surface-soft/60 px-3.5 py-2.5">
+            <span className="text-xs font-bold uppercase tracking-wider text-ink">Configuration</span>
+            <span className="text-[12.5px] font-semibold text-ink">{product.deployment} · standard</span>
+          </div>
         )}
-        <p className="text-[11px] leading-relaxed text-muted-foreground">
-          Saraswati Technologies charges for the support services, not for the SAP system access itself. The bag is a scoping list — the team confirms every figure before anything is invoiced.
-        </p>
-      </div>
+
+        {/* Instance count */}
+        <div className="flex items-center justify-between border-y border-border/60 py-2">
+          <span className="text-xs font-bold uppercase tracking-wider text-ink">Instance count</span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+              className="flex size-7 items-center justify-center rounded-lg border border-border text-xs font-bold text-ink hover:bg-surface"
+              aria-label="Decrease quantity"
+            >
+              -
+            </button>
+            <span className="w-8 text-center text-xs font-bold text-ink">{quantity}</span>
+            <button
+              type="button"
+              onClick={() => setQuantity((q) => Math.min(10, q + 1))}
+              className="flex size-7 items-center justify-center rounded-lg border border-border text-xs font-bold text-ink hover:bg-surface"
+              aria-label="Increase quantity"
+            >
+              +
+            </button>
+          </div>
+        </div>
+
+        {/* Total, and what the charge covers (the company's own published wording). */}
+        <div className="space-y-2 rounded-2xl border border-border/70 bg-surface-soft/60 p-4">
+          <div className="flex items-center justify-between gap-3 text-sm">
+            <span className="font-medium text-muted-foreground">{total === null ? "Total" : `Total for ${quantity} instance${quantity === 1 ? "" : "s"}`}</span>
+            <span className="font-bold tabular-nums text-ink">{total === null ? "On quote" : price(total)?.text}</span>
+          </div>
+          {/* The invoiced figure stays visible whenever a conversion is shown, so
+              the authoritative amount is never only an approximation. */}
+          {total !== null && currency.code !== base.code && (
+            <p className="text-[11px] font-medium text-muted-foreground">Invoiced as {basePrice(total)}</p>
+          )}
+          <p className="text-[11px] leading-relaxed text-muted-foreground">
+            Saraswati Technologies charges for the support services, not for the SAP system access itself. The bag is a scoping list — the team confirms every figure before anything is invoiced.
+          </p>
+        </div>
+        </>
+      )}
 
       {/* Actions */}
       <div className="space-y-2.5 pt-1">
@@ -222,7 +269,7 @@ export function ProductPurchasePanel({ product }: ProductPurchasePanelProps) {
           ) : (
             <>
               <ShoppingCart className="size-4" />
-              Add to bag
+              {sellsSubscription ? "Add subscription to bag" : "Add to bag"}
             </>
           )}
         </Button>
@@ -253,24 +300,28 @@ export function ProductPurchasePanel({ product }: ProductPurchasePanelProps) {
         </div>
       </div>
 
-      {/* Trust badges */}
+      {/* Trust badges. A learning subscription gets what it actually includes —
+          the hosting badges below describe a provisioned server it has none of. */}
       <div className="grid grid-cols-2 gap-3 border-t border-border/60 pt-2 text-[11px] text-muted-foreground">
-        <div className="flex items-center gap-1.5">
-          <Clock className="size-3.5 shrink-0 text-primary" />
-          <span>24–48h SLA handover</span>
-        </div>
-        <div className="flex items-center gap-1.5">
-          <ShieldCheck className="size-3.5 shrink-0 text-primary" />
-          <span>Encrypted remote GUI</span>
-        </div>
-        <div className="flex items-center gap-1.5">
-          <Zap className="size-3.5 shrink-0 text-primary" />
-          <span>24x7 Basis monitoring</span>
-        </div>
-        <div className="flex items-center gap-1.5">
-          <ShieldCheck className="size-3.5 shrink-0 text-primary" />
-          <span>Daily backups included</span>
-        </div>
+        {(sellsSubscription
+          ? [
+              { icon: MonitorPlay, label: "Expert-led live sessions" },
+              { icon: BookOpen, label: "Hands-on practice systems" },
+              { icon: Award, label: "4 exam attempts a year" },
+              { icon: Users, label: "Per authorized user" },
+            ]
+          : [
+              { icon: Clock, label: "24–48h SLA handover" },
+              { icon: ShieldCheck, label: "Encrypted remote GUI" },
+              { icon: Zap, label: "24x7 Basis monitoring" },
+              { icon: ShieldCheck, label: "Daily backups included" },
+            ]
+        ).map(({ icon: Icon, label }) => (
+          <div key={label} className="flex items-center gap-1.5">
+            <Icon className="size-3.5 shrink-0 text-primary" />
+            <span>{label}</span>
+          </div>
+        ))}
       </div>
     </div>
   )

@@ -3,7 +3,7 @@ import { ArrowUpRight } from "lucide-react"
 import { Container } from "@/components/layout/container"
 import { SectionHeading } from "@/components/layout/section-heading"
 import { EditorialCarousel } from "@/components/carousel/editorial-carousel"
-import { ClientLogo, Rating, ReviewAttribution } from "@/components/reviews/review-card"
+import { TestimonialCard } from "@/components/reviews/testimonial-card"
 import { Button } from "@/components/ui/button"
 import { VERIFIED_TESTIMONIALS } from "@/data/mock/homepage-data"
 import { defaultPageContent, type PageContent } from "@/lib/cms/define"
@@ -14,7 +14,9 @@ const DEFAULTS = defaultPageContent(homePage).sections.testimonials.data
 
 /**
  * Heading copy comes from Page Content › Home › Testimonials. The reviews are
- * the published ones, reproduced verbatim beside each client's own logo.
+ * the published ones, reproduced verbatim beside each client's own logo — the
+ * card shows the opening of each and reveals the rest in place, so the section
+ * stays compact without a word being rewritten.
  */
 export function TestimonialsSection({ content = DEFAULTS }: { content?: TestimonialsContent } = {}) {
   return (
@@ -38,29 +40,14 @@ export function TestimonialsSection({ content = DEFAULTS }: { content?: Testimon
           }
         />
 
-        <div className="mt-10 sm:mt-14">
-          <EditorialCarousel label="Client testimonials" revealSlides="slideIn" slideClassName="basis-[88%] md:basis-[50%] xl:basis-[38%]">
+        <div className="mt-9 sm:mt-12">
+          <EditorialCarousel
+            label="Client testimonials"
+            revealSlides="slideIn"
+            slideClassName="basis-[86%] sm:basis-[58%] md:basis-[46%] lg:basis-[36%] xl:basis-[31%] 2xl:basis-[27%]"
+          >
             {VERIFIED_TESTIMONIALS.map((item) => (
-              <figure
-                key={item.id}
-                className="surface-card flex h-full flex-col justify-between rounded-[1.75rem] p-7 sm:p-9"
-              >
-                <div>
-                  <div className="flex items-center justify-between gap-4">
-                    <span aria-hidden="true" className="block font-serif text-6xl leading-[0.6] text-primary/25">&ldquo;</span>
-                    <Rating value={item.rating} />
-                  </div>
-                  <blockquote className="mt-5 space-y-3 text-[1.0125rem] font-medium leading-[1.65] tracking-[-0.01em] text-ink sm:text-[1.075rem]">
-                    {item.quote.map((paragraph, index) => (
-                      <p key={index}>{paragraph}</p>
-                    ))}
-                  </blockquote>
-                </div>
-                <figcaption className="mt-8 flex items-center gap-4 border-t border-border/70 pt-6">
-                  <ClientLogo logo={item.logo} />
-                  <ReviewAttribution item={item} />
-                </figcaption>
-              </figure>
+              <TestimonialCard key={item.id} item={item} />
             ))}
           </EditorialCarousel>
         </div>

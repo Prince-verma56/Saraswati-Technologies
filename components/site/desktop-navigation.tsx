@@ -25,7 +25,7 @@ export function DesktopNavigation() {
 
   return (
     <nav
-      className="hidden lg:flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface-soft/60 border border-border/70 shadow-xs"
+      className="hidden min-w-0 shrink items-center gap-0.5 rounded-full border border-border/70 bg-surface-soft/60 px-2 py-1.5 shadow-xs lg:flex min-[1441px]:gap-1.5 min-[1441px]:px-3"
       aria-label="Main Navigation"
     >
       {MAIN_NAVIGATION.map((item) => {
@@ -40,7 +40,7 @@ export function DesktopNavigation() {
                 delay={90}
                 closeDelay={140}
                 className={cn(
-                  "group/trigger inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium transition-all outline-none",
+                  "group/trigger inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1.5 text-xs font-medium outline-none transition-all min-[1441px]:gap-1.5 min-[1441px]:px-3.5",
                   "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 select-none",
                   active
                     ? "text-primary font-semibold bg-primary/10"
@@ -103,7 +103,7 @@ export function DesktopNavigation() {
             key={item.title}
             href={item.href}
             className={cn(
-              "px-3.5 py-1.5 rounded-full text-xs font-medium transition-all outline-none",
+              "shrink-0 whitespace-nowrap rounded-full px-2.5 py-1.5 text-xs font-medium outline-none transition-all min-[1441px]:px-3.5",
               "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 select-none",
               active
                 ? "bg-primary text-white font-semibold shadow-xs"

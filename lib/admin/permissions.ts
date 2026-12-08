@@ -42,6 +42,11 @@ export const PERMISSION_RESOURCES = {
     description: "Commercial information shown on product cards, detail pages and the cart.",
     actions: ["view", "edit"],
   },
+  coupons: {
+    label: "Coupons",
+    description: "Discount codes, their eligibility rules, validity window and redemption limits.",
+    actions: ["view", "create", "edit", "delete"],
+  },
   case_studies: {
     label: "Case Studies",
     description: "Client case studies and galleries.",

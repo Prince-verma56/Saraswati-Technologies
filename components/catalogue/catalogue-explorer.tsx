@@ -23,6 +23,7 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet"
 import { ProductCardBody, productCardClassName } from "@/components/catalogue/product-card"
+import { usePointerOrigin } from "@/hooks/use-pointer-origin"
 import { FilterPanel, type FilterGroup } from "@/components/catalogue/filter-panel"
 import { useQuickAdd } from "@/hooks/use-quick-add"
 import { useReducedMotion } from "@/hooks/use-reduced-motion"
@@ -74,6 +75,7 @@ export function CatalogueExplorer({
   const pathname = usePathname()
   const searchParams = useSearchParams()
   const onAdd = useQuickAdd()
+  const pointerOrigin = usePointerOrigin<HTMLElement>()
   const prefersReducedMotion = useReducedMotion()
   const searchInputRef = React.useRef<HTMLInputElement>(null)
   const resultsRef = React.useRef<HTMLDivElement>(null)
@@ -389,6 +391,7 @@ export function CatalogueExplorer({
                         animate={{ opacity: 1, y: 0, scale: 1, transition: { ...transition, delay: prefersReducedMotion ? 0 : Math.min(index, 8) * 0.035 } }}
                         exit={prefersReducedMotion ? undefined : { opacity: 0, scale: 0.94, transition: { duration: 0.22 } }}
                         transition={transition}
+                        {...pointerOrigin}
                         data-product-card={product.id}
                         className={productCardClassName}
                       >
@@ -417,18 +420,21 @@ export function CatalogueExplorer({
               </div>
             </LayoutGroup>
 
+            {/* On a narrow phone the page numbers are the part that gives way:
+                they scroll inside their own row so the two controls either side
+                keep their full size and nothing leaves the page. */}
             {queryResult.totalPages > 1 && (
-              <nav aria-label="Catalogue pages" className="mt-10 flex items-center justify-between gap-3 border-t border-border/70 pt-6">
+              <nav aria-label="Catalogue pages" className="mt-10 flex items-center justify-between gap-2 border-t border-border/70 pt-6 sm:gap-3">
                 <Button
                   variant="outline"
                   aria-label="Previous page"
-                  className="h-10 gap-1.5 rounded-full"
+                  className="h-10 shrink-0 gap-1.5 rounded-full px-3 sm:px-4"
                   disabled={queryResult.currentPage <= 1}
                   onClick={() => goToPage(queryResult.currentPage - 1)}
                 >
                   <ChevronLeft className="size-4" /> <span className="hidden sm:inline">Previous</span>
                 </Button>
-                <div className="flex items-center gap-1.5">
+                <div className="no-scrollbar flex min-w-0 items-center gap-1 overflow-x-auto sm:gap-1.5">
                   {Array.from({ length: queryResult.totalPages }, (_, i) => i + 1).map((page) => (
                     <button
                       key={page}
@@ -436,7 +442,7 @@ export function CatalogueExplorer({
                       onClick={() => goToPage(page)}
                       aria-current={page === queryResult.currentPage ? "page" : undefined}
                       className={cn(
-                        "size-10 rounded-full text-sm font-semibold tabular-nums transition-colors",
+                        "size-9 shrink-0 rounded-full text-sm font-semibold tabular-nums transition-colors sm:size-10",
                         page === queryResult.currentPage ? "bg-ink text-white" : "bg-white text-ink ring-1 ring-border hover:ring-primary/40"
                       )}
                     >
@@ -447,7 +453,7 @@ export function CatalogueExplorer({
                 <Button
                   variant="outline"
                   aria-label="Next page"
-                  className="h-10 gap-1.5 rounded-full"
+                  className="h-10 shrink-0 gap-1.5 rounded-full px-3 sm:px-4"
                   disabled={queryResult.currentPage >= queryResult.totalPages}
                   onClick={() => goToPage(queryResult.currentPage + 1)}
                 >

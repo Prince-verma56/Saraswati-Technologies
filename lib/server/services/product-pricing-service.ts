@@ -3,6 +3,7 @@ import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm"
 import { ALL_CATALOGUE_PRODUCTS } from "@/data/catalogue/products-data"
 import { VERIFIED_PRODUCT_PRICING, pricingSourceNote } from "@/data/catalogue/product-pricing-source"
 import type { ProductPricingData } from "@/lib/admin/validation/pricing"
+import { EMPTY_SUBSCRIPTION } from "@/lib/pricing/subscription"
 import { formatRupees, isPricingExpired, isoToday } from "@/lib/pricing/format"
 import type { PricingMode, ProductPricing, ProductPricingMap } from "@/lib/pricing/types"
 import { recordAudit } from "../audit"
@@ -34,6 +35,7 @@ function toPublic(row: PricingRow, today = isoToday()): ProductPricing {
     taxRatePercent: row.taxRatePercent,
     taxInclusive: row.taxInclusive,
     variants: row.variants,
+    subscription: row.subscription ?? EMPTY_SUBSCRIPTION,
     showPrice: row.showPrice && !isPricingExpired(row.validUntil, today),
     validUntil: row.validUntil,
   }
@@ -52,6 +54,7 @@ function toInput(row: PricingRow): ProductPricingData {
     taxInclusive: row.taxInclusive,
     pricingNotes: row.pricingNotes,
     variants: row.variants.map((variant) => ({ label: variant.label, amount: variant.amount, note: variant.note ?? "" })),
+    subscription: row.subscription ?? EMPTY_SUBSCRIPTION,
     showPrice: row.showPrice,
     validUntil: row.validUntil,
   }
@@ -72,6 +75,7 @@ export function builtInPricingInput(slug: string): ProductPricingData {
     taxInclusive: verified?.taxInclusive ?? true,
     pricingNotes: pricingSourceNote(slug),
     variants: (verified?.variants ?? []).map((variant) => ({ label: variant.label, amount: variant.amount, note: variant.note ?? "" })),
+    subscription: verified?.subscription ?? EMPTY_SUBSCRIPTION,
     showPrice: verified?.showPrice ?? true,
     validUntil: null,
   }
@@ -89,6 +93,7 @@ function columns(data: ProductPricingData) {
     taxInclusive: data.taxInclusive,
     pricingNotes: data.pricingNotes,
     variants: data.variants.filter((variant) => variant.label !== "").map((variant) => ({ label: variant.label, amount: variant.amount, ...(variant.note ? { note: variant.note } : {}) })),
+    subscription: data.subscription,
     showPrice: data.showPrice,
     validUntil: data.validUntil,
   }

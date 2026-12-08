@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import type { CartItem } from "@/types/cart"
+import type { CartItem, CartSubscription } from "@/types/cart"
 
 interface AddToCartInput {
   id?: string
@@ -16,6 +16,7 @@ interface AddToCartInput {
   deliveryEstimate?: string
   image?: string
   category?: string
+  subscription?: CartSubscription
 }
 
 interface CommerceContextValue {
@@ -24,6 +25,8 @@ interface CommerceContextValue {
   removeFromCart: (itemIdOrProductId: string) => void
   updateVariant: (itemIdOrProductId: string, variantLabel: string) => void
   updateQuantity: (itemIdOrProductId: string, quantity: number) => void
+  /** Changes a subscription line's term, user count or coupon in place. */
+  updateSubscription: (lineId: string, patch: Partial<CartSubscription>) => void
   clearCart: () => void
   cartCount: number
   favorites: string[] // slugs
@@ -128,12 +131,13 @@ export function CommerceProvider({ children }: { children: React.ReactNode }) {
     setCart((prev) => {
       const existingIdx = prev.findIndex((i) => i.id === lineId)
       if (existingIdx > -1) {
-        // Exact configuration already exists: increment its quantity
         const updated = [...prev]
-        updated[existingIdx] = {
-          ...updated[existingIdx],
-          quantity: updated[existingIdx].quantity + qtyToAdd,
-        }
+        // A subscription is replaced, not accumulated: adding "3 months for 4
+        // users" over "1 month for 2 users" means the newer choice, never two
+        // copies of the same entitlement.
+        updated[existingIdx] = input.subscription
+          ? { ...updated[existingIdx], subscription: input.subscription, quantity: 1 }
+          : { ...updated[existingIdx], quantity: updated[existingIdx].quantity + qtyToAdd }
         return updated
       }
 
@@ -150,6 +154,7 @@ export function CommerceProvider({ children }: { children: React.ReactNode }) {
         deliveryEstimate: input.deliveryEstimate || "24-48 Business Hours",
         image: input.image,
         category: input.category,
+        ...(input.subscription ? { subscription: input.subscription } : {}),
       }
       return [...prev, newItem]
     })
@@ -208,6 +213,16 @@ export function CommerceProvider({ children }: { children: React.ReactNode }) {
     )
   }, [removeFromCart])
 
+  const updateSubscription = React.useCallback((lineId: string, patch: Partial<CartSubscription>) => {
+    setCart((prev) =>
+      prev.map((item) =>
+        item.id === lineId && item.subscription
+          ? { ...item, quantity: 1, subscription: { ...item.subscription, ...patch } }
+          : item
+      )
+    )
+  }, [])
+
   const clearCart = React.useCallback(() => {
     setCart([])
   }, [])
@@ -237,6 +252,7 @@ export function CommerceProvider({ children }: { children: React.ReactNode }) {
       removeFromCart,
       updateVariant,
       updateQuantity,
+      updateSubscription,
       clearCart,
       cartCount,
       favorites,
@@ -255,6 +271,7 @@ export function CommerceProvider({ children }: { children: React.ReactNode }) {
       removeFromCart,
       updateVariant,
       updateQuantity,
+      updateSubscription,
       clearCart,
       cartCount,
       favorites,

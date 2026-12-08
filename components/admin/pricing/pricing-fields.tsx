@@ -3,6 +3,7 @@
 import * as React from "react"
 import type { FieldErrors } from "@/lib/admin/action-result"
 import { formatRupees, productPriceDisplay, taxLineFor } from "@/lib/pricing/format"
+import { EMPTY_SUBSCRIPTION } from "@/lib/pricing/subscription"
 import { PRICING_MODES, PRICING_MODE_HELP, PRICING_MODE_LABELS, type PricingMode } from "@/lib/pricing/types"
 import { SelectField, SwitchField, TextField } from "../ui/fields"
 
@@ -149,6 +150,7 @@ export function PricePreview({ values, variants = [] }: { values: CommercialValu
     taxRatePercent: values.taxRatePercent,
     taxInclusive: values.taxInclusive,
     variants,
+    subscription: EMPTY_SUBSCRIPTION,
     showPrice: values.showPrice,
     validUntil: null,
   })

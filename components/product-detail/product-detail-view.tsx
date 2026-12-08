@@ -1,6 +1,7 @@
 import * as React from "react"
 import Image from "next/image"
 import { CatalogueProduct } from "@/data/catalogue/products-data"
+import { LEARNING_HUB_OVERVIEW, isLearningProduct } from "@/data/catalogue/learning-products"
 import { Container } from "@/components/layout/container"
 import { ProductImage } from "@/components/media/product-image"
 import { ProductPurchasePanel } from "./product-purchase-panel"
@@ -15,17 +16,38 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb"
-import { CheckCircle2, ShieldCheck, Server, Sparkles } from "lucide-react"
+import { Award, CheckCircle2, GraduationCap, Languages, ShieldCheck, Server, Sparkles } from "lucide-react"
 
 interface ProductDetailViewProps {
   product: CatalogueProduct
   relatedProducts: CatalogueProduct[]
 }
 
+/**
+ * Chips under the artwork. They restate what the product actually is, so a
+ * learning subscription must not borrow the hosting chips: it has no kernel,
+ * no SSL session and no NOC watching it.
+ */
+function mediaChips(product: CatalogueProduct) {
+  if (isLearningProduct(product.slug)) {
+    return [
+      { icon: GraduationCap, label: "Expert-led live sessions" },
+      { icon: Award, label: "4 certification attempts a year" },
+      { icon: Languages, label: "9 languages" },
+    ]
+  }
+  return [
+    { icon: CheckCircle2, label: "Pre-configured SAP kernel" },
+    { icon: ShieldCheck, label: "SSL remote access" },
+    { icon: Server, label: "24x7 NOC telemetry" },
+  ]
+}
+
 export function ProductDetailView({
   product,
   relatedProducts,
 }: ProductDetailViewProps) {
+  const learning = isLearningProduct(product.slug)
   return (
     <div className="w-full pb-20 pt-6">
       <Container>
@@ -83,7 +105,7 @@ export function ProductDetailView({
               </h1>
 
               <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-body sm:text-base">
-                {product.shortDescription}
+                {learning ? LEARNING_HUB_OVERVIEW : product.shortDescription}
               </p>
             </div>
 
@@ -107,11 +129,7 @@ export function ProductDetailView({
                 </div>
               </div>
               <ul className="absolute inset-x-3 bottom-3 flex flex-wrap items-center justify-center gap-2 sm:inset-x-5 sm:bottom-5">
-                {[
-                  { icon: CheckCircle2, label: "Pre-configured SAP kernel" },
-                  { icon: ShieldCheck, label: "SSL remote access" },
-                  { icon: Server, label: "24x7 NOC telemetry" },
-                ].map(({ icon: Icon, label }) => (
+                {mediaChips(product).map(({ icon: Icon, label }) => (
                   <li
                     key={label}
                     className="inline-flex items-center gap-1.5 rounded-full border border-white/90 bg-white/75 px-3 py-1.5 text-[11.5px] font-semibold text-ink shadow-[0_8px_20px_-14px_rgba(16,43,117,0.5)] backdrop-blur-md"
@@ -138,7 +156,7 @@ export function ProductDetailView({
             never the purchase panel's sticky container. */}
         <div className="mt-12 grid gap-8 lg:grid-cols-12">
           <div className="lg:col-span-7 xl:col-span-8">
-            <ProductFaq />
+            <ProductFaq slug={product.slug} />
           </div>
         </div>
 

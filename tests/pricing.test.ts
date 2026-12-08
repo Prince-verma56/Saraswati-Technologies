@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm"
 import { VERIFIED_PRODUCT_PRICING } from "@/data/catalogue/product-pricing-source"
 import { ALL_CATALOGUE_PRODUCTS } from "@/data/catalogue/products-data"
 import { productPriceDisplay, resolveUnitPrice, taxLineFor } from "@/lib/pricing/format"
+import { EMPTY_SUBSCRIPTION } from "@/lib/pricing/subscription"
 import type { ProductPricing } from "@/lib/pricing/types"
 import { getDb } from "@/lib/server/db/client"
 import { auditLogs, productPricing } from "@/lib/server/db/schema"
@@ -27,6 +28,7 @@ const base = (overrides: Partial<ProductPricing> = {}): ProductPricing => ({
   taxRatePercent: null,
   taxInclusive: true,
   variants: [],
+  subscription: EMPTY_SUBSCRIPTION,
   showPrice: true,
   validUntil: null,
   ...overrides,

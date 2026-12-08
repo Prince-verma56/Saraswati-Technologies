@@ -5,7 +5,6 @@ import {
   enquiryReference,
   requisitionReference,
   requisitionSchema,
-  USE_CASE_LABELS,
   type EnquiryFilters,
   type EnquiryStatus,
   type PublicEnquiryInput,
@@ -14,7 +13,9 @@ import {
 } from "@/lib/admin/validation/enquiry"
 import { resolveUnitPrice } from "@/lib/pricing/format"
 import { formatRupees } from "@/lib/pricing/format"
+import { computeSubscriptionQuote } from "@/lib/pricing/subscription"
 import { readPricingForSlugs } from "./product-pricing-service"
+import { recordCouponRedemption, validateCoupon } from "./coupon-service"
 import { recordAudit } from "../audit"
 import { toCsv } from "../csv"
 import { getDb } from "../db/client"
@@ -120,7 +121,7 @@ export async function submitRequisition(
     stateCode = subdivision.code
   }
 
-  const summary = await requisitionSummary(data)
+  const { summary, couponCodes } = await requisitionSummary(data)
 
   return getDb().transaction(async (tx) => {
     const [row] = await tx
@@ -157,6 +158,10 @@ export async function submitRequisition(
       metadata: { sourcePage: "/checkout", sourceForm: "requisition", systems: data.lines.length, countryCode: country.code },
       request: { ip: null, userAgent: null },
     })
+    // Redemptions are counted when the request is stored, inside the same
+    // transaction, so a coupon's limit cannot be passed by two requests
+    // arriving together.
+    for (const code of new Set(couponCodes)) await recordCouponRedemption(tx, code)
     return { reference }
   })
 }
@@ -165,9 +170,13 @@ export async function submitRequisition(
  * The request written into the enquiry's message, so the team sees exactly
  * what was asked for without opening another record. Prices are the server's
  * own; a system with no published price is shown as "on quote" rather than
- * being given a number.
+ * being given a number, and a coupon the browser sent is revalidated here
+ * before it reduces anything.
+ *
+ * Returns the codes that actually earned a discount, so only those advance a
+ * redemption counter.
  */
-async function requisitionSummary(data: ReturnType<typeof requisitionSchema.parse>): Promise<string> {
+async function requisitionSummary(data: ReturnType<typeof requisitionSchema.parse>): Promise<{ summary: string; couponCodes: string[] }> {
   let pricing: Awaited<ReturnType<typeof readPricingForSlugs>> = {}
   try {
     pricing = await readPricingForSlugs(data.lines.map((line) => line.productSlug))
@@ -177,18 +186,79 @@ async function requisitionSummary(data: ReturnType<typeof requisitionSchema.pars
 
   let total = 0
   let quoted = 0
-  const lines = data.lines.map((line) => {
-    const unit = resolveUnitPrice(pricing[line.productSlug], line.variantLabel)
+  const couponCodes: string[] = []
+
+  const lines: string[] = []
+  for (const line of data.lines) {
+    const record = pricing[line.productSlug]
+    const config = record?.subscription
+
+    // A subscription line states its own terms and its own arithmetic, so the
+    // team can see exactly what was chosen and what it came to.
+    if (line.subscription && record?.showPrice && config?.enabled && config.unitAmount !== null) {
+      const bare = computeSubscriptionQuote({
+        config,
+        months: line.subscription.months,
+        users: line.subscription.users,
+        coupon: null,
+        taxRatePercent: record.taxRatePercent,
+        taxInclusive: record.taxInclusive,
+      })
+      if (bare) {
+        const check = line.subscription.couponCode
+          ? await validateCoupon({
+              code: line.subscription.couponCode,
+              productSlug: line.productSlug,
+              months: bare.months,
+              subtotal: bare.subtotal,
+            })
+          : null
+        const quote =
+          check?.ok === true
+            ? computeSubscriptionQuote({
+                config,
+                months: line.subscription.months,
+                users: line.subscription.users,
+                coupon: check.coupon,
+                taxRatePercent: record.taxRatePercent,
+                taxInclusive: record.taxInclusive,
+              }) ?? bare
+            : bare
+
+        total += quote.netAmount
+        if (quote.couponCode) couponCodes.push(quote.couponCode)
+
+        const parts = [
+          `• ${line.productTitle} — subscription`,
+          `    ${quote.months} month(s) × ${quote.users} authorised user(s) at ${formatRupees(quote.unitAmount)} per user per month = ${formatRupees(quote.subtotal)}`,
+        ]
+        if (quote.durationDiscount > 0) {
+          parts.push(`    Term discount (${quote.durationDiscountPercent}%): −${formatRupees(quote.durationDiscount)}`)
+        }
+        if (quote.couponDiscount > 0 && quote.couponCode) {
+          parts.push(`    Coupon ${quote.couponCode}: −${formatRupees(quote.couponDiscount)}`)
+        }
+        if (line.subscription.couponCode && check?.ok !== true) {
+          parts.push(`    Coupon ${line.subscription.couponCode}: not valid for this order, no discount applied`)
+        }
+        parts.push(`    Line total: ${formatRupees(quote.netAmount)}`)
+        lines.push(parts.join("\n"))
+        continue
+      }
+    }
+
+    const unit = resolveUnitPrice(record, line.variantLabel)
     const configuration = line.variantLabel ? ` · ${line.variantLabel}` : ""
     if (unit === null) {
       quoted += 1
-      return `• ${line.productTitle}${configuration} × ${line.quantity} — on quote`
+      lines.push(`• ${line.productTitle}${configuration} × ${line.quantity} — on quote`)
+      continue
     }
     total += unit * line.quantity
-    return `• ${line.productTitle}${configuration} × ${line.quantity} — ${formatRupees(unit * line.quantity)}`
-  })
+    lines.push(`• ${line.productTitle}${configuration} × ${line.quantity} — ${formatRupees(unit * line.quantity)}`)
+  }
 
-  return [
+  const summary = [
     "SAP ENVIRONMENT REQUEST",
     "",
     "Systems requested:",
@@ -196,15 +266,12 @@ async function requisitionSummary(data: ReturnType<typeof requisitionSchema.pars
     "",
     total > 0 ? `Listed total: ${formatRupees(total)}` : "Listed total: on quote",
     quoted > 0 ? `${quoted} system(s) have no published price and need quoting.` : "",
-    "",
-    "Requirements:",
-    `• People using the system: ${data.userCount}`,
-    `• Preferred hosting location: ${data.hostingRegion}`,
-    `• Intended use: ${USE_CASE_LABELS[data.useCase].title} (${data.useCase})`,
-    data.gstin ? `• GSTIN: ${data.gstin}` : "",
+    data.gstin ? `GSTIN: ${data.gstin}` : "",
   ]
     .filter((line) => line !== "")
     .join("\n")
+
+  return { summary, couponCodes }
 }
 
 function filterConditions(filters: Partial<EnquiryFilters>): SQL | undefined {

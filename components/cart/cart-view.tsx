@@ -4,6 +4,7 @@ import * as React from "react"
 import { AnimatePresence, motion } from "motion/react"
 import Link from "next/link"
 import { useCommerce } from "@/components/providers/commerce-provider"
+import { SubscriptionConfigurator } from "@/components/commerce/subscription-configurator"
 import { usePricingMap } from "@/components/providers/pricing-provider"
 import { useCartPricing } from "@/hooks/use-cart-pricing"
 import { useCurrency } from "@/components/providers/currency-provider"
@@ -23,10 +24,12 @@ import { useReducedMotion } from "@/hooks/use-reduced-motion"
 
 export function CartView() {
   const prefersReducedMotion = useReducedMotion()
-  const { cart, removeFromCart, updateVariant, updateQuantity, clearCart, cartCount } = useCommerce()
+  const { cart, removeFromCart, updateVariant, updateQuantity, updateSubscription, clearCart, cartCount } = useCommerce()
   const pricingMap = usePricingMap()
   const { lines, pricedTotal, quoteCount, everyLinePriced } = useCartPricing()
   const { price, basePrice, base, currency } = useCurrency()
+  /** Hosting assurances belong to hosted systems; a bag of subscriptions has none. */
+  const hasHostedSystem = lines.some((line) => !line.subscription)
 
   if (cart.length === 0) {
     return <CartEmpty />
@@ -119,87 +122,133 @@ export function CartView() {
                   </Link>
 
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                    <span>
-                      Estimated Handover:{" "}
-                      <strong className="text-ink">
-                        {item.deliveryEstimate || "24–48 Business Hours"}
-                      </strong>
-                    </span>
-                    <span>•</span>
-                    <span className="text-emerald-600 font-medium flex items-center gap-1">
-                      <span className="size-1.5 rounded-full bg-emerald-600 inline-block" />
-                      Pre-configured Kernel
-                    </span>
+                    {item.subscription ? (
+                      <>
+                        <span>
+                          Subscription:{" "}
+                          <strong className="text-ink">
+                            {item.subscription.months} month{item.subscription.months === 1 ? "" : "s"} ·{" "}
+                            {item.subscription.users} authorized user{item.subscription.users === 1 ? "" : "s"}
+                          </strong>
+                        </span>
+                        <span>•</span>
+                        <span className="text-emerald-600 font-medium flex items-center gap-1">
+                          <span className="size-1.5 rounded-full bg-emerald-600 inline-block" />
+                          Learning &amp; certification access
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <span>
+                          Estimated Handover:{" "}
+                          <strong className="text-ink">
+                            {item.deliveryEstimate || "24–48 Business Hours"}
+                          </strong>
+                        </span>
+                        <span>•</span>
+                        <span className="text-emerald-600 font-medium flex items-center gap-1">
+                          <span className="size-1.5 rounded-full bg-emerald-600 inline-block" />
+                          Pre-configured Kernel
+                        </span>
+                      </>
+                    )}
                   </div>
 
-                  {/* Controls Row: published configuration + instance stepper */}
-                  <div className="pt-3 mt-3 border-t border-border/60 flex flex-wrap items-center justify-between gap-4 text-xs">
-                    {/* Configuration: only the options the business publishes. */}
-                    <div className="flex items-center gap-2">
-                      <span className="text-muted-foreground font-medium">Configuration:</span>
-                      {(pricingMap[item.productSlug]?.variants.length ?? 0) > 1 ? (
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          {pricingMap[item.productSlug]!.variants.map((variant) => {
-                            const isSelected = (item.variantLabel ?? "") === variant.label
-                            return (
-                              <button
-                                key={variant.label}
-                                type="button"
-                                onClick={() => updateVariant(item.id, variant.label)}
-                                className={`px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition-all ${
-                                  isSelected
-                                    ? "bg-primary text-white border-primary shadow-xs"
-                                    : "bg-surface hover:bg-surface-soft border-border/80 text-ink"
-                                }`}
-                              >
-                                {variant.label}
-                              </button>
-                            )
-                          })}
-                        </div>
-                      ) : (
-                        <span className="font-semibold text-ink">{item.variantLabel || "Standard"}</span>
-                      )}
+                  {/* Controls. A subscription is configured by term and user
+                      count, so it gets the configurator instead of the
+                      configuration chips and the instance stepper — an
+                      "instance" of a learning entitlement means nothing. */}
+                  {item.subscription && pricingMap[item.productSlug]?.subscription.enabled ? (
+                    <div className="mt-3 border-t border-border/60 pt-3">
+                      <SubscriptionConfigurator
+                        variant="inline"
+                        productSlug={item.productSlug}
+                        config={pricingMap[item.productSlug]!.subscription}
+                        value={{
+                          months: item.subscription.months,
+                          users: item.subscription.users,
+                          couponCode: item.subscription.couponCode ?? null,
+                        }}
+                        onChange={(next) =>
+                          updateSubscription(item.id, {
+                            months: next.months,
+                            users: next.users,
+                            couponCode: next.couponCode ?? undefined,
+                          })
+                        }
+                        taxRatePercent={pricingMap[item.productSlug]?.taxRatePercent ?? null}
+                        taxInclusive={pricingMap[item.productSlug]?.taxInclusive ?? true}
+                      />
                     </div>
+                  ) : (
+                    <div className="pt-3 mt-3 border-t border-border/60 flex flex-wrap items-center justify-between gap-4 text-xs">
+                      {/* Configuration: only the options the business publishes. */}
+                      <div className="flex items-center gap-2">
+                        <span className="text-muted-foreground font-medium">Configuration:</span>
+                        {(pricingMap[item.productSlug]?.variants.length ?? 0) > 1 ? (
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {pricingMap[item.productSlug]!.variants.map((variant) => {
+                              const isSelected = (item.variantLabel ?? "") === variant.label
+                              return (
+                                <button
+                                  key={variant.label}
+                                  type="button"
+                                  onClick={() => updateVariant(item.id, variant.label)}
+                                  className={`px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition-all ${
+                                    isSelected
+                                      ? "bg-primary text-white border-primary shadow-xs"
+                                      : "bg-surface hover:bg-surface-soft border-border/80 text-ink"
+                                  }`}
+                                >
+                                  {variant.label}
+                                </button>
+                              )
+                            })}
+                          </div>
+                        ) : (
+                          <span className="font-semibold text-ink">{item.variantLabel || "Standard"}</span>
+                        )}
+                      </div>
 
-                    {/* Instance Count Stepper */}
-                    <div className="flex items-center gap-2">
-                      <span className="text-muted-foreground font-medium">Instances:</span>
-                      <div className="flex items-center gap-1 bg-surface-soft/80 p-0.5 rounded-lg border border-border/70">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            updateQuantity(item.id, Math.max(1, item.quantity - 1))
-                          }
-                          className="size-6 rounded-md bg-white border border-border flex items-center justify-center font-bold hover:bg-surface text-ink transition-colors"
-                          aria-label="Decrease quantity"
-                        >
-                          -
-                        </button>
-                        <span className="w-7 text-center font-bold text-xs text-ink">
-                          {item.quantity}
+                      {/* Instance Count Stepper */}
+                      <div className="flex items-center gap-2">
+                        <span className="text-muted-foreground font-medium">Instances:</span>
+                        <div className="flex items-center gap-1 bg-surface-soft/80 p-0.5 rounded-lg border border-border/70">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateQuantity(item.id, Math.max(1, item.quantity - 1))
+                            }
+                            className="size-6 rounded-md bg-white border border-border flex items-center justify-center font-bold hover:bg-surface text-ink transition-colors"
+                            aria-label="Decrease quantity"
+                          >
+                            -
+                          </button>
+                          <span className="w-7 text-center font-bold text-xs text-ink">
+                            {item.quantity}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateQuantity(item.id, Math.min(10, item.quantity + 1))
+                            }
+                            className="size-6 rounded-md bg-white border border-border flex items-center justify-center font-bold hover:bg-surface text-ink transition-colors"
+                            aria-label="Increase quantity"
+                          >
+                            +
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Line total, resolved from the published catalogue. */}
+                      <div className="ml-auto text-right">
+                        <span className="block text-[11px] text-muted-foreground">Line total</span>
+                        <span className="text-sm font-bold tabular-nums text-ink">
+                          {item.lineTotal === null ? "On quote" : price(item.lineTotal)?.text}
                         </span>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            updateQuantity(item.id, Math.min(10, item.quantity + 1))
-                          }
-                          className="size-6 rounded-md bg-white border border-border flex items-center justify-center font-bold hover:bg-surface text-ink transition-colors"
-                          aria-label="Increase quantity"
-                        >
-                          +
-                        </button>
                       </div>
                     </div>
-
-                    {/* Line total, resolved from the published catalogue. */}
-                    <div className="ml-auto text-right">
-                      <span className="block text-[11px] text-muted-foreground">Line total</span>
-                      <span className="text-sm font-bold tabular-nums text-ink">
-                        {item.lineTotal === null ? "On quote" : price(item.lineTotal)?.text}
-                      </span>
-                    </div>
-                  </div>
+                  )}
                 </div>
               </div>
             </motion.div>
@@ -236,14 +285,18 @@ export function CartView() {
                   <span className="font-bold text-ink">{quoteCount} system{quoteCount === 1 ? "" : "s"}</span>
                 </div>
               )}
-              <div className="flex items-center justify-between">
-                <span className="text-muted-foreground">24x7 Basis Support</span>
-                <span className="font-semibold text-emerald-600">Included</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-muted-foreground">Automated Daily Backups</span>
-                <span className="font-semibold text-emerald-600">Included</span>
-              </div>
+              {hasHostedSystem && (
+                <>
+                  <div className="flex items-center justify-between">
+                    <span className="text-muted-foreground">24x7 Basis Support</span>
+                    <span className="font-semibold text-emerald-600">Included</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-muted-foreground">Automated Daily Backups</span>
+                    <span className="font-semibold text-emerald-600">Included</span>
+                  </div>
+                </>
+              )}
               {pricedTotal > 0 && currency.code !== base.code && (
                 <div className="flex items-center justify-between">
                   <span className="text-muted-foreground">Invoiced in {base.name.toLowerCase()}s</span>
@@ -261,9 +314,11 @@ export function CartView() {
               <p className="leading-snug">
                 <strong className="text-ink">Listed prices</strong> are the amounts Saraswati Technologies publishes for each system. The team confirms the final invoice, including any applicable tax, before anything is charged.
               </p>
-              <p className="leading-snug">
-                All systems operate under SAP Non-Commercial Licensing (NCL) terms.
-              </p>
+              {hasHostedSystem && (
+                <p className="leading-snug">
+                  All hosted systems operate under SAP Non-Commercial Licensing (NCL) terms.
+                </p>
+              )}
             </div>
 
             <Button

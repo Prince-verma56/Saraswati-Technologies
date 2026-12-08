@@ -3,10 +3,12 @@
 import { z } from "zod"
 import type { ActionResult } from "@/lib/admin/action-result"
 import { resolveUnitPrice } from "@/lib/pricing/format"
+import { computeSubscriptionQuote } from "@/lib/pricing/subscription"
 import { toActionResult } from "@/lib/server/errors"
 import { getRequestMeta } from "@/lib/server/request-context"
 import { submitRequisition } from "@/lib/server/services/enquiry-service"
 import { readPricingForSlugs } from "@/lib/server/services/product-pricing-service"
+import { validateCoupon } from "@/lib/server/services/coupon-service"
 
 const linesSchema = z.object({
   lines: z
@@ -16,6 +18,13 @@ const linesSchema = z.object({
         productSlug: z.string().max(160),
         variantLabel: z.string().max(80).optional(),
         quantity: z.number().int().min(1).max(10),
+        subscription: z
+          .object({
+            months: z.number().int().min(1).max(60),
+            users: z.number().int().min(1).max(10_000),
+            couponCode: z.string().trim().toUpperCase().max(40).optional(),
+          })
+          .optional(),
       })
     )
     .max(50),
@@ -25,6 +34,15 @@ export interface QuotedLine {
   id: string
   unitPrice: number | null
   lineTotal: number | null
+  /** Set on a subscription line: what the term and coupon actually came to. */
+  subscription: {
+    months: number
+    users: number
+    subtotal: number
+    durationDiscount: number
+    couponCode: string | null
+    couponDiscount: number
+  } | null
 }
 
 export interface CartQuote {
@@ -54,10 +72,61 @@ export async function quoteCartAction(input: unknown): Promise<CartQuote> {
     // Without a database every line falls back to a quote rather than a guess.
   }
 
-  const quoted = lines.map<QuotedLine>((line) => {
-    const unitPrice = resolveUnitPrice(pricing[line.productSlug], line.variantLabel)
-    return { id: line.id, unitPrice, lineTotal: unitPrice === null ? null : unitPrice * line.quantity }
-  })
+  const quoted = await Promise.all(
+    lines.map<Promise<QuotedLine>>(async (line) => {
+      const record = pricing[line.productSlug]
+      const config = record?.subscription
+
+      // A subscription line is priced by its own terms, never by instance count.
+      if (line.subscription && record?.showPrice && config?.enabled && config.unitAmount !== null) {
+        const bare = computeSubscriptionQuote({
+          config,
+          months: line.subscription.months,
+          users: line.subscription.users,
+          coupon: null,
+          taxRatePercent: record.taxRatePercent,
+          taxInclusive: record.taxInclusive,
+        })
+        if (bare) {
+          const check = line.subscription.couponCode
+            ? await validateCoupon({
+                code: line.subscription.couponCode,
+                productSlug: line.productSlug,
+                months: bare.months,
+                subtotal: bare.subtotal,
+              })
+            : null
+          const final =
+            check?.ok === true
+              ? computeSubscriptionQuote({
+                  config,
+                  months: line.subscription.months,
+                  users: line.subscription.users,
+                  coupon: check.coupon,
+                  taxRatePercent: record.taxRatePercent,
+                  taxInclusive: record.taxInclusive,
+                }) ?? bare
+              : bare
+          return {
+            id: line.id,
+            unitPrice: final.unitAmount,
+            lineTotal: final.netAmount,
+            subscription: {
+              months: final.months,
+              users: final.users,
+              subtotal: final.subtotal,
+              durationDiscount: final.durationDiscount,
+              couponCode: final.couponCode,
+              couponDiscount: final.couponDiscount,
+            },
+          }
+        }
+      }
+
+      const unitPrice = resolveUnitPrice(record, line.variantLabel)
+      return { id: line.id, unitPrice, lineTotal: unitPrice === null ? null : unitPrice * line.quantity, subscription: null }
+    })
+  )
   const quoteCount = quoted.filter((line) => line.unitPrice === null).length
 
   return {

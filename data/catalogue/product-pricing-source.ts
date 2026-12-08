@@ -1,3 +1,4 @@
+import { DEFAULT_SUBSCRIPTION_TERMS, EMPTY_SUBSCRIPTION, type SubscriptionConfig } from "@/lib/pricing/subscription"
 import type { PriceVariant, ProductPricing } from "@/lib/pricing/types"
 
 /**
@@ -36,6 +37,8 @@ type SourceEntry = {
   /** Only when the store's own listing states it. */
   billingPeriod?: string
   variants?: PriceVariant[]
+  /** Duration × authorized-user terms, for a product the business sells that way. */
+  subscription?: SubscriptionConfig
   /** Why there is no amount, when there is none. */
   unlisted?: string
 }
@@ -121,6 +124,25 @@ const SOURCE: SourceEntry[] = [
     // configuration option reads "12 Months With 4 Certification Attempts",
     // but the duration is deliberately NOT published here: the entitlement is
     // for the owner to confirm with SAP first. See pricingSourceNote below.
+    //
+    // The subscription block below is the Saraswati commercial package the
+    // business asked for: 1, 3 and 6 months priced per authorized user. The
+    // per-user monthly figure is the published annual amount divided by twelve
+    // (106,200 / 12 = 8,850) — an arithmetic restatement of the business's own
+    // figure, not a new price. It is editable in Admin › Products › Pricing and
+    // MUST be confirmed by the owner, together with whether terms shorter than
+    // SAP's own 12–36-month contract may be resold at all.
+    subscription: {
+      enabled: true,
+      unitAmount: 8_850,
+      unitLabel: "authorized user",
+      minUsers: 1,
+      maxUsers: 100,
+      defaultUsers: 1,
+      terms: DEFAULT_SUBSCRIPTION_TERMS,
+      note:
+        "A Saraswati Technologies commercial package. SAP's own published subscription is sold per user per year on a 12–36 month contract; the monthly terms here are ours and are confirmed with you before anything is invoiced.",
+    },
   },
   { slug: "sap-mii-15-5-with-s-4hana", sourceTitle: "SAP MII 15.5 With & S/4HANA", amount: 8_260 },
   { slug: "sap-papm-3-0", sourceTitle: "SAP PAPM 3.0", amount: 8_260 },
@@ -167,6 +189,7 @@ function toPricing(entry: SourceEntry): ProductPricing {
       taxRatePercent: null,
       taxInclusive: true,
       variants: [],
+      subscription: entry.subscription ?? EMPTY_SUBSCRIPTION,
       showPrice: true,
       validUntil: null,
     }
@@ -185,6 +208,7 @@ function toPricing(entry: SourceEntry): ProductPricing {
     taxRatePercent: 18,
     taxInclusive: true,
     variants,
+    subscription: entry.subscription ?? EMPTY_SUBSCRIPTION,
     showPrice: true,
     validUntil: null,
   }

@@ -37,66 +37,104 @@ interface ServiceCallout {
   href: string
   icon: LucideIcon
   /**
-   * Anchor inside the artwork, in percent of the render. The art board always keeps
-   * the render's native aspect ratio, so these stay locked to the architecture:
-   * left of the glass tower, above the low wing, above the roof and beside its tip —
-   * never across the SAP mark (≈55–65 % x, 55–66 % y of the render).
+   * Position on the arc, in degrees measured anticlockwise from the right of
+   * the ellipse: 0° is the right shoulder, 90° the apex, 180° the left
+   * shoulder. The position is derived from it by `arcAnchor`, so the spacing
+   * is a property of the arc rather than five coordinates to keep in step.
    */
-  placement: string
-  /** Entrance offset (px): each label settles in from its own side of the building. */
+  angle: number
+  /** Entrance offset (px): each label settles in from its own side of the arc. */
   from: { x: number; y: number }
 }
 
+/**
+ * The labels sit on the luminous arc that sweeps over the building.
+ *
+ * The ellipse below is measured from the artwork itself, not estimated: in
+ * `HeroFinalImg.png` (1752 × 897) the arc's apex is at (1080, 148) and it
+ * passes through (700, 255) and (560, 430) on the left and (1566, 360) on the
+ * right. Fitting an ellipse to those gives centre (1080, 505) with radii 532
+ * and 357 — the percentages here — and that fit reproduces every sampled
+ * point to within about four pixels.
+ *
+ * `INSET` pulls the labels a little inside the band so they sit on its inner
+ * edge rather than straddling the light itself, which keeps the painted arc
+ * readable behind them and the apex clear of the header on short screens.
+ *
+ * Because the art board always keeps the render's native aspect ratio
+ * (`md:aspect-[1752/897]`, `object-center`), these percentages stay locked to
+ * the painted arc at every width — the ring scales with the picture instead of
+ * needing a breakpoint of its own.
+ */
+const ARC = { cx: 61.64, cy: 56.3, rx: 30.36, ry: 39.8 } as const
+const INSET = 0.94
+
+/**
+ * Where a label's CENTRE sits, in percent of the art board.
+ *
+ * `angle` is measured anticlockwise from the right of the ellipse: 0° is the
+ * right shoulder, 90° the apex, 180° the left shoulder.
+ */
+function arcAnchor(angle: number): { left: string; top: string } {
+  const radians = (angle * Math.PI) / 180
+  return {
+    left: `${(ARC.cx + ARC.rx * INSET * Math.cos(radians)).toFixed(2)}%`,
+    top: `${(ARC.cy - ARC.ry * INSET * Math.sin(radians)).toFixed(2)}%`,
+  }
+}
+
+/**
+ * Five labels, 32.5° apart between the arc's shoulders, with Managed SAP
+ * Hosting on the apex — the flagship service centred over the building, two
+ * descending each side. Even angular spacing is what makes the ring read as
+ * deliberate; the coordinates it replaced were picked one at a time, which
+ * left a wide gap on the upper right and crowded the pair on the left.
+ */
 const SERVICE_CALLOUTS: readonly ServiceCallout[] = [
+  {
+    title: "Enterprise Security",
+    lines: ["Enterprise", "Security"],
+    href: "/solutions#security-compliance",
+    icon: ShieldCheck,
+    // Left shoulder of the arc, over the low wing.
+    angle: 155,
+    from: { x: -30, y: 14 },
+  },
   {
     title: "Remote Access",
     lines: ["Remote", "Access"],
     href: "/solutions#remote-server-access",
     icon: MonitorSmartphone,
-    // Beside the top-left corner of the glass tower (tower top ≈ 33 %, left edge ≈ 50 %).
-    placement: "left-[37%] top-[29%]",
-    from: { x: -20, y: -28 },
+    // Rising on the left, beside the glass tower.
+    angle: 122.5,
+    from: { x: -20, y: -24 },
   },
   {
     title: "Managed SAP Hosting",
     lines: ["Managed", "SAP Hosting"],
     href: "/solutions#cloud-hosting",
     icon: Cloud,
-    // Above the roof, right of the tower top, under the light arc.
-    placement: "left-[72%] top-[23%]",
-    from: { x: 18, y: -32 },
-  },
-  {
-    title: "Enterprise Security",
-    lines: ["Enterprise", "Security"],
-    href: "/solutions#security-compliance",
-    icon: ShieldCheck,
-    // Left of the tower, above the low wing and its trees.
-    placement: "left-[31%] top-[45%]",
-    from: { x: -32, y: 12 },
+    // The apex, centred over the building under the light arc.
+    angle: 90,
+    from: { x: 0, y: -32 },
   },
   {
     title: "Backup & Recovery",
     lines: ["Backup &", "Recovery"],
     href: "/solutions#backup-dr",
     icon: DatabaseBackup,
-    // Beyond the roof tip, above the right-hand tree.
-    placement: "left-[82%] top-[37%]",
-    from: { x: 30, y: 14 },
+    // Falling on the right, beyond the roof tip.
+    angle: 57.5,
+    from: { x: 22, y: -22 },
   },
   {
-    // Fifth label: monitoring is one of the published services, so this adds
-    // no new claim. It balances the ring of labels around the building —
-    // two down the left, three down the right — instead of stacking a third
-    // on the left, where it crowded the headline column and the hero buttons.
     title: "System Monitoring",
     lines: ["System", "Monitoring"],
     href: "/services#monitoring-telemetry",
     icon: Gauge,
-    // Below Backup & Recovery, over the water right of the low wing. Clear of
-    // the SAP mark, of the roof tip and of the platforms bar beneath the art.
-    placement: "left-[78%] top-[57%]",
-    from: { x: 26, y: 20 },
+    // Right shoulder, over the water. Clear of the SAP mark.
+    angle: 25,
+    from: { x: 28, y: 16 },
   },
 ]
 
@@ -127,20 +165,22 @@ function CalloutLabel({ callout, compact = false }: { callout: ServiceCallout; c
       className={cn(
         "hero-callout group/callout pointer-events-auto flex items-center rounded-2xl outline-none",
         "focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-white",
-        compact ? "gap-2.5 px-3 py-2.5" : "gap-2.5 py-2.5 pl-3 pr-4 xl:gap-3 xl:py-3 xl:pl-3.5 xl:pr-5 2xl:pl-4 2xl:pr-6"
+        // Deliberately small: five of them ring one building, so each has to
+        // read as a marker on the arc rather than a card competing with it.
+        compact ? "gap-2 rounded-xl px-2.5 py-2" : "gap-2 rounded-xl py-1.5 pl-2 pr-2.5 xl:gap-2.5 xl:py-2 xl:pl-2.5 xl:pr-3 2xl:pr-3.5"
       )}
     >
       <Icon
         aria-hidden="true"
         color={`url(#${ICON_GRADIENT_ID})`}
         strokeWidth={1.75}
-        className={cn("hero-callout-icon shrink-0", compact ? "size-[22px]" : "size-6 xl:size-7 2xl:size-8")}
+        className={cn("hero-callout-icon shrink-0", compact ? "size-[18px]" : "size-[18px] xl:size-5 2xl:size-[22px]")}
       />
       <span
         aria-hidden="true"
         className={cn(
-          "font-semibold leading-[1.22] tracking-[-0.01em] text-ink",
-          compact ? "text-[12.5px]" : "text-[12px] xl:text-[13.5px] 2xl:text-[14.5px]"
+          "font-semibold leading-[1.2] tracking-[-0.005em] text-ink",
+          compact ? "text-[11.5px]" : "text-[10.75px] xl:text-[11.75px] 2xl:text-[12.75px]"
         )}
       >
         {callout.lines[0]}
@@ -180,10 +220,75 @@ export interface HomeHeroContent {
   secondaryCtaHref: string
 }
 
+/**
+ * Keeps the ring of labels clear of the fixed header.
+ *
+ * The art board is anchored to the bottom of the hero and its height follows
+ * its width, so on a wide screen the board — and with it the crown of the
+ * painted arc — extends above the top of the viewport. A label sitting on that
+ * crown then disappears behind the header, which is exactly what happened to
+ * "Managed SAP Hosting" at 1920 and at browser zoom.
+ *
+ * Rather than clamp each label (which flattens the top of the ring into a
+ * straight line) the whole ring is translated down by one shared offset, and
+ * only by as much as the crown actually needs. The curve keeps its shape and
+ * its even spacing; it simply rides a little lower on the arc. When the crown
+ * already clears the header the offset is zero and nothing moves.
+ */
+function useArcClearance(containerRef: React.RefObject<HTMLElement | null>) {
+  React.useEffect(() => {
+    const section = containerRef.current
+    if (!section) return
+    const board = section.querySelector<HTMLElement>("[data-hero-art]")
+    const ring = section.querySelector<HTMLElement>("[data-callout-ring]")
+    // The announcement ticker and the bar travel together in one fixed stack,
+    // so the bar's own height is not what a label has to clear — the stack's
+    // bottom edge is.
+    const headerStack = document.querySelector<HTMLElement>("[data-header-stack]")
+    if (!board || !ring) return
+
+    /**
+     * Clearance under the header. It covers the ±5 px idle drift and leaves
+     * visible air besides, so the crown reads as sitting below the bar rather
+     * than just missing it — including in a window with a bookmarks bar,
+     * where the viewport is shorter and the board rides higher.
+     */
+    const GAP = 30
+
+    const measure = () => {
+      const card = ring.querySelector<HTMLElement>("[data-callout-card]")
+      const shells = Array.from(ring.querySelectorAll<HTMLElement>("[data-callout]"))
+      if (shells.length === 0 || !card) return
+
+      // The shells are measured rather than derived from the board: a depth
+      // layer between the two carries its own scroll parallax, so the board's
+      // box does not predict where a label actually lands. The shift itself
+      // lives on an inner element, so it never feeds back into this reading.
+      const highest = Math.min(...shells.map((shell) => shell.getBoundingClientRect().top))
+      if (!Number.isFinite(highest)) return
+
+      const crownTop = highest - card.offsetHeight / 2
+      const safeTop = (headerStack?.getBoundingClientRect().bottom ?? 0) + GAP
+      ring.style.setProperty("--arc-shift", `${Math.max(0, Math.round(safeTop - crownTop))}px`)
+    }
+
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(board)
+    if (headerStack) observer.observe(headerStack)
+    window.addEventListener("resize", measure)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener("resize", measure)
+    }
+  }, [containerRef])
+}
+
 export function HomeHero({ content }: { content?: HomeHeroContent } = {}) {
   const headlineLines = content?.headline?.length ? content.headline : HEADLINE_LINES
   const containerRef = React.useRef<HTMLElement>(null)
   const prefersReducedMotion = useReducedMotion()
+  useArcClearance(containerRef)
 
   useGSAP(
     () => {
@@ -506,7 +611,11 @@ export function HomeHero({ content }: { content?: HomeHeroContent } = {}) {
           // curve and the box is shifted down by the water band (23 %), so the building's
           // base rests on the curve. Width is capped by viewport height so the upper
           // labels always clear the header on short screens.
-          "lg:absolute lg:bottom-[calc(var(--featured-overlap)+2.25rem)] lg:left-auto lg:right-0 lg:mt-0 lg:translate-y-[23%]",
+          // The board sits a little lower than it used to: the extra 1.25rem
+          // keeps the render — and the ring of labels on it — clear of the
+          // header without shrinking either. The featured panel below covers
+          // the hero's lower edge, so dropping the board shows no empty band.
+          "lg:absolute lg:bottom-[calc(var(--featured-overlap)+1rem)] lg:left-auto lg:right-0 lg:mt-0 lg:translate-y-[23%]",
           "lg:w-[min(86%,calc((100svh-25rem)*3.55))] xl:w-[min(90%,calc(50%+840px),calc((100svh-25rem)*3.55))]"
         )}
       >
@@ -528,11 +637,17 @@ export function HomeHero({ content }: { content?: HomeHeroContent } = {}) {
             </div>
           </div>
 
-          <ul aria-label="Core services" className="absolute inset-0 hidden md:block">
+          <ul data-callout-ring aria-label="Core services" className="absolute inset-0 hidden md:block">
             {SERVICE_CALLOUTS.map((callout) => (
-              <li key={callout.title} data-callout className={cn("absolute z-10", callout.placement)}>
-                <div data-callout-float>
-                  <CalloutLabel callout={callout} />
+              <li key={callout.title} data-callout className="absolute z-10" style={arcAnchor(callout.angle)}>
+                {/* Centring and the header clearance live on their own
+                    element: GSAP folds a CSS `translate` into the transform of
+                    any element it animates, so putting them on the shell or
+                    the float would freeze them at their first value. */}
+                <div className="hero-callout-anchor">
+                  <div data-callout-float>
+                    <CalloutLabel callout={callout} />
+                  </div>
                 </div>
               </li>
             ))}

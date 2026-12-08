@@ -12,6 +12,7 @@
  */
 import { boolean, date, index, integer, jsonb, pgTable, text, uniqueIndex, uuid, varchar } from "drizzle-orm/pg-core"
 import type { PriceVariant } from "@/lib/pricing/types"
+import { EMPTY_SUBSCRIPTION, type SubscriptionConfig } from "@/lib/pricing/subscription"
 import { createdAt, updatedAt } from "./columns"
 
 export const productPricing = pgTable(
@@ -34,6 +35,15 @@ export const productPricing = pgTable(
     /** Internal only — never served to the public site. */
     pricingNotes: text("pricing_notes").notNull().default(""),
     variants: jsonb("variants").$type<PriceVariant[]>().notNull().default([]),
+    /**
+     * Duration × authorized-user subscription configuration, for products sold
+     * that way (SAP Learning Hub). `enabled: false` — the default for every
+     * other product — means the ordinary purchase panel is used and nothing
+     * here is read. The per-user monthly amount is deliberately nullable: a
+     * product never shows a subscription total until an administrator has set
+     * a figure.
+     */
+    subscription: jsonb("subscription").$type<SubscriptionConfig>().notNull().default(EMPTY_SUBSCRIPTION),
     showPrice: boolean("show_price").notNull().default(true),
     validUntil: date("valid_until", { mode: "string" }),
     updatedById: uuid("updated_by_id"),

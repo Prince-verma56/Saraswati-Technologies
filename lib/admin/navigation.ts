@@ -20,6 +20,7 @@ export type AdminIconName =
   | "registration"
   | "health"
   | "currencies"
+  | "coupons"
 
 export interface AdminNavItem {
   label: string
@@ -56,6 +57,7 @@ export const ADMIN_NAVIGATION: AdminNavGroup[] = [
        */
       { label: "Products", href: "/admin/products", icon: "products", permissions: ["products.view", "pricing.view"], alsoMatches: ["/admin/pricing"] },
       { label: "Currencies", href: "/admin/currencies", icon: "currencies", permissions: ["currencies.view"] },
+      { label: "Coupons", href: "/admin/coupons", icon: "coupons", permissions: ["coupons.view"] },
       { label: "Case Studies", href: "/admin/case-studies", icon: "caseStudies", permissions: ["case_studies.view"] },
       { label: "Careers", href: "/admin/careers", icon: "careers", permissions: ["careers.view"], module: "careers" },
       { label: "Media Library", href: "/admin/media", icon: "media", permissions: ["media.view"] },

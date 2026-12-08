@@ -35,6 +35,12 @@ export const RATE_LIMIT_POLICIES = {
 
   /** Public contact form and quotation requests. */
   publicEnquiry: { limit: 5, windowSeconds: 10 * 60, blockSeconds: 30 * 60 },
+
+  /**
+   * Coupon code attempts from one address. Deliberately tight: without a limit
+   * the apply box is a free oracle for guessing codes.
+   */
+  couponAttempt: { limit: 20, windowSeconds: 10 * 60, blockSeconds: 20 * 60 },
 } as const satisfies Record<string, RateLimitRule>
 
 export type RateLimitPolicyName = keyof typeof RATE_LIMIT_POLICIES

@@ -28,64 +28,50 @@ export type PublicEnquiryInput = z.input<typeof publicEnquirySchema>
 /* ── SAP environment request (the /checkout flow) ──────────────────────────
  *
  * The requisition form is a quotation request, not a purchase: it captures who
- * is asking and what they need, and the team replies with options and a price.
- * It is stored as an enquiry with `source_form = 'requisition'`, so it lands in
- * the same inbox the team already works from rather than in a parallel system.
+ * is asking and what is in their bag, and the team replies with options and a
+ * price. It is stored as an enquiry with `source_form = 'requisition'`, so it
+ * lands in the same inbox the team already works from.
  *
- * The option values below are the ones the form has always submitted, kept
- * verbatim so the commercial meaning does not shift with the new wording.
+ * The form used to ask three sizing questions — user count, preferred hosting
+ * region and intended use — on a second step. They were never columns: they
+ * were written into the enquiry's message text, which is why removing them is
+ * backward compatible and historical requests still read exactly as submitted.
+ * A customer making a first enquiry should not have to specify deployment
+ * infrastructure; the team asks when it is relevant.
  */
-
-/** Named SAP user accounts, not simultaneous sessions. Ranges do not overlap. */
-export const USER_COUNT_OPTIONS = ["1-5 Users", "6-10 Users", "11-25 Users", "26+ Users"] as const
-export type UserCountOption = (typeof USER_COUNT_OPTIONS)[number]
-
-export const HOSTING_REGION_OPTIONS = [
-  "India (Mumbai / Pune)",
-  "Asia-Pacific (Singapore)",
-  "Europe (Frankfurt / London)",
-] as const
-export type HostingRegionOption = (typeof HOSTING_REGION_OPTIONS)[number]
-
-/** Stored values are unchanged; only the labels shown to customers are simpler. */
-export const USE_CASE_OPTIONS = [
-  "Development & Sandbox Testing",
-  "Client Demonstration & Practice",
-  "High-Availability Production Workload",
-] as const
-export type UseCaseOption = (typeof USE_CASE_OPTIONS)[number]
-
-export const USE_CASE_LABELS: Record<UseCaseOption, { title: string; description: string }> = {
-  "Development & Sandbox Testing": {
-    title: "Development & Testing",
-    description: "For development, technical work and testing.",
-  },
-  "Client Demonstration & Practice": {
-    title: "Training & Demonstrations",
-    description: "For learning, practice and client demonstrations.",
-  },
-  "High-Availability Production Workload": {
-    title: "Live Business Operations",
-    description: "For actual business operations and production workloads.",
-  },
-}
 
 export const requisitionLineSchema = z.object({
   productSlug: z.string().trim().max(160),
   productTitle: z.string().trim().max(200),
   variantLabel: z.string().trim().max(80).optional(),
   quantity: z.number().int().min(1).max(10),
+  /**
+   * Set only on a subscription line. The customer's choices only — the amount
+   * is resolved on the server from `product_pricing`, and the coupon is
+   * revalidated there before it is worth anything.
+   */
+  subscription: z
+    .object({
+      months: z.number().int().min(1).max(60),
+      users: z.number().int().min(1).max(10_000),
+      couponCode: z.string().trim().toUpperCase().max(40).optional(),
+    })
+    .optional(),
 })
 
 export const requisitionSchema = z.object({
   fullName: z.string().trim().min(2, "Please enter your name.").max(120, "Name is too long."),
   email: z.string().trim().toLowerCase().max(254).pipe(z.email("Please enter a valid e-mail address.")),
+  /**
+   * Optional. The business e-mail above is the contact of record; insisting on
+   * a phone number turns an enquiry away for no reason. A number that IS given
+   * still has to be a plausible one.
+   */
   phone: z
     .string()
     .trim()
-    .min(7, "Please enter your phone number.")
     .max(30)
-    .refine((value) => /^\+?[\d\s()-]{7,}$/.test(value), "Please enter a valid phone number."),
+    .refine((value) => value === "" || /^\+?[\d\s()-]{7,}$/.test(value), "Please enter a valid phone number."),
   company: z.string().trim().max(160),
   gstin: z.string().trim().toUpperCase().max(15),
 
@@ -95,10 +81,6 @@ export const requisitionSchema = z.object({
   country: z.string().trim().min(1, "Please choose your country.").max(80),
   stateCode: z.string().trim().toUpperCase().max(6),
   state: z.string().trim().min(1, "Please enter your state, province or region.").max(120),
-
-  userCount: z.enum(USER_COUNT_OPTIONS),
-  hostingRegion: z.enum(HOSTING_REGION_OPTIONS),
-  useCase: z.enum(USE_CASE_OPTIONS),
 
   lines: z.array(requisitionLineSchema).min(1, "Add at least one system to your request.").max(50),
   /** Honeypot: hidden from people; bots tend to fill it. */

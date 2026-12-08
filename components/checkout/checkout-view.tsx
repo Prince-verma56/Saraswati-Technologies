@@ -2,21 +2,7 @@
 
 import * as React from "react"
 import Link from "next/link"
-import {
-  ArrowLeft,
-  ArrowRight,
-  Building2,
-  Check,
-  CheckCircle2,
-  FlaskConical,
-  GraduationCap,
-  Loader2,
-  MapPin,
-  Rocket,
-  Send,
-  Server,
-  Users,
-} from "lucide-react"
+import { ArrowLeft, ArrowRight, Building2, Check, CheckCircle2, Loader2, Send, Server } from "lucide-react"
 import { quoteCartAction, submitRequisitionAction, type CartQuote } from "@/app/(site)/checkout/actions"
 import { SearchableSelect } from "@/components/checkout/searchable-select"
 import { useCommerce } from "@/components/providers/commerce-provider"
@@ -25,36 +11,21 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { COUNTRIES, DEFAULT_COUNTRY_CODE, hasSubdivisions, subdivisionsFor } from "@/data/geography/countries"
 import type { FieldErrors } from "@/lib/admin/action-result"
-import {
-  HOSTING_REGION_OPTIONS,
-  USE_CASE_LABELS,
-  USE_CASE_OPTIONS,
-  USER_COUNT_OPTIONS,
-  type HostingRegionOption,
-  type UseCaseOption,
-  type UserCountOption,
-} from "@/lib/admin/validation/enquiry"
 import { cn } from "@/lib/utils"
 
-type Step = 1 | 2 | 3
+/**
+ * Two steps. The form used to put a sizing questionnaire — user count, hosting
+ * region, intended use — between the contact details and the review, which
+ * asked a first-time visitor to specify deployment infrastructure before the
+ * team had spoken to them. Those questions now belong to the conversation that
+ * follows the request.
+ */
+type Step = 1 | 2
 
 const STEPS: { number: Step; label: string }[] = [
   { number: 1, label: "Your details" },
-  { number: 2, label: "Your SAP requirements" },
-  { number: 3, label: "Review & send" },
+  { number: 2, label: "Review & send" },
 ]
-
-const REGION_BLURB: Record<HostingRegionOption, string> = {
-  "India (Mumbai / Pune)": "Lowest latency for teams based in India.",
-  "Asia-Pacific (Singapore)": "Good for teams across South-East Asia.",
-  "Europe (Frankfurt / London)": "For European users and data residency.",
-}
-
-const USE_CASE_ICONS: Record<UseCaseOption, typeof FlaskConical> = {
-  "Development & Sandbox Testing": FlaskConical,
-  "Client Demonstration & Practice": GraduationCap,
-  "High-Availability Production Workload": Rocket,
-}
 
 /**
  * The SAP environment request.
@@ -102,11 +73,6 @@ export function CheckoutView() {
   const [stateCode, setStateCode] = React.useState("")
   const [stateText, setStateText] = React.useState("")
 
-  // Step 2 — what they need
-  const [userCount, setUserCount] = React.useState<UserCountOption>("1-5 Users")
-  const [hostingRegion, setHostingRegion] = React.useState<HostingRegionOption>("India (Mumbai / Pune)")
-  const [useCase, setUseCase] = React.useState<UseCaseOption>("Development & Sandbox Testing")
-
   const countryOptions = React.useMemo(() => COUNTRIES.map((entry) => ({ value: entry.code, label: entry.name })), [])
   const regions = subdivisionsFor(countryCode)
   const regionOptions = React.useMemo(() => regions.map((entry) => ({ value: entry.code, label: entry.name })), [regions])
@@ -129,7 +95,7 @@ export function CheckoutView() {
     const next: FieldErrors = {}
     if (fullName.trim().length < 2) next.fullName = ["Please enter your name."]
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())) next.email = ["Please enter a valid e-mail address."]
-    if (!/^\+?[\d\s()-]{7,}$/.test(phone.trim())) next.phone = ["Please enter a valid phone number."]
+    if (phone.trim() !== "" && !/^\+?[\d\s()-]{7,}$/.test(phone.trim())) next.phone = ["Please enter a valid phone number."]
     if (!countryCode) next.country = ["Please choose your country."]
     if (listedRegions ? !stateCode : stateText.trim() === "") {
       next.state = [listedRegions ? "Please choose your state or region." : "Please enter your state, province or region."]
@@ -151,14 +117,12 @@ export function CheckoutView() {
       country: countryName,
       stateCode: listedRegions ? stateCode : "",
       state: stateName,
-      userCount,
-      hostingRegion,
-      useCase,
       lines: cart.map((item) => ({
         productSlug: item.productSlug,
         productTitle: item.productTitle,
         variantLabel: item.variantLabel,
         quantity: item.quantity,
+        ...(item.subscription ? { subscription: item.subscription } : {}),
       })),
     })
     setSending(false)
@@ -308,7 +272,7 @@ export function CheckoutView() {
                 className="h-11 rounded-xl text-sm"
               />
             </Field>
-            <Field label="Phone number" required error={errorFor("phone")} id="req-phone">
+            <Field label="Phone number" error={errorFor("phone")} id="req-phone" hint="Optional">
               <Input
                 id="req-phone"
                 type="tel"
@@ -381,76 +345,7 @@ export function CheckoutView() {
               <ArrowLeft className="mr-1 size-3.5" />
               Back to bag
             </Button>
-            <Button type="submit" size="sm" className="gap-1.5 text-xs font-bold">
-              <span>Continue</span>
-              <ArrowRight className="size-3.5" />
-            </Button>
-          </div>
-        </form>
-      )}
-
-      {/* ── Step 2 ──────────────────────────────────────────────────────── */}
-      {step === 2 && (
-        <form
-          onSubmit={(event) => {
-            event.preventDefault()
-            setStep(3)
-          }}
-          className="animate-in fade-in slide-in-from-right-2 space-y-7 rounded-3xl border border-border/80 bg-white p-6 shadow-xs duration-200 sm:p-8"
-        >
-          <SectionHeading icon={Server} title="Your SAP requirements" description="Three quick questions so we can size your environment." />
-
-          <OptionGroup
-            legend="How many people will use your SAP system?"
-            help="Named user accounts, not people signed in at the same time."
-          >
-            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-              {USER_COUNT_OPTIONS.map((option) => (
-                <ChoiceCard key={option} selected={userCount === option} onSelect={() => setUserCount(option)} name="user-count">
-                  <Users aria-hidden="true" className="size-4" />
-                  <span className="text-[13px] font-bold">{option}</span>
-                </ChoiceCard>
-              ))}
-            </div>
-          </OptionGroup>
-
-          <OptionGroup
-            legend="Choose your preferred hosting location"
-            help="A preference, not a confirmed location. Our team may suggest a better fit once we have reviewed your requirements."
-          >
-            <div className="grid gap-2.5 sm:grid-cols-3">
-              {HOSTING_REGION_OPTIONS.map((option) => (
-                <ChoiceCard key={option} selected={hostingRegion === option} onSelect={() => setHostingRegion(option)} name="hosting-region" align="start">
-                  <MapPin aria-hidden="true" className="size-4" />
-                  <span className="text-[13px] font-bold leading-snug">{option}</span>
-                  <span className="text-[11.5px] font-normal leading-snug text-muted-foreground">{REGION_BLURB[option]}</span>
-                </ChoiceCard>
-              ))}
-            </div>
-          </OptionGroup>
-
-          <OptionGroup legend="What do you need SAP for?">
-            <div className="grid gap-2.5 sm:grid-cols-3">
-              {USE_CASE_OPTIONS.map((option) => {
-                const Icon = USE_CASE_ICONS[option]
-                const copy = USE_CASE_LABELS[option]
-                return (
-                  <ChoiceCard key={option} selected={useCase === option} onSelect={() => setUseCase(option)} name="use-case" align="start">
-                    <Icon aria-hidden="true" className="size-4" />
-                    <span className="text-[13px] font-bold leading-snug">{copy.title}</span>
-                    <span className="text-[11.5px] font-normal leading-snug text-muted-foreground">{copy.description}</span>
-                  </ChoiceCard>
-                )
-              })}
-            </div>
-          </OptionGroup>
-
-          <div className="flex items-center justify-between border-t border-border/60 pt-4">
-            <Button type="button" variant="outline" size="sm" className="text-xs font-semibold" onClick={() => setStep(1)}>
-              <ArrowLeft className="mr-1 size-3.5" />
-              Back
-            </Button>
-            <Button type="submit" size="sm" className="gap-1.5 text-xs font-bold">
+            <Button type="submit" size="sm" className="gap-1.5 whitespace-nowrap text-xs font-bold">
               <span>Review your request</span>
               <ArrowRight className="size-3.5" />
             </Button>
@@ -458,8 +353,8 @@ export function CheckoutView() {
         </form>
       )}
 
-      {/* ── Step 3 ──────────────────────────────────────────────────────── */}
-      {step === 3 && (
+      {/* ── Step 2 — review ──────────────────────────────────────────── */}
+      {step === 2 && (
         <div className="animate-in fade-in slide-in-from-right-2 space-y-6 rounded-3xl border border-border/80 bg-white p-6 shadow-xs duration-200 sm:p-8">
           <SectionHeading icon={Check} title="Review your requirements" description="Please review your information before sending your request." />
 
@@ -467,16 +362,10 @@ export function CheckoutView() {
             <SummaryRow label="Name" value={fullName} />
             <SummaryRow label="Company" value={company || "—"} />
             <SummaryRow label="E-mail" value={email} />
-            <SummaryRow label="Phone" value={phone} />
+            <SummaryRow label="Phone" value={phone || "—"} />
             <SummaryRow label="Country" value={countryName} />
             <SummaryRow label="State / region" value={stateName} />
             {gstin && <SummaryRow label="GSTIN" value={gstin} mono />}
-          </SummaryCard>
-
-          <SummaryCard title="Your SAP requirements" onEdit={() => setStep(2)}>
-            <SummaryRow label="Number of users" value={userCount} />
-            <SummaryRow label="Preferred hosting" value={hostingRegion} />
-            <SummaryRow label="Intended use" value={USE_CASE_LABELS[useCase].title} />
           </SummaryCard>
 
           {/* Systems and the listed total, priced by the server */}
@@ -532,7 +421,7 @@ export function CheckoutView() {
           </p>
 
           <div className="flex items-center justify-between border-t border-border/60 pt-4">
-            <Button type="button" variant="outline" size="sm" className="text-xs font-semibold" onClick={() => setStep(2)} disabled={sending}>
+            <Button type="button" variant="outline" size="sm" className="text-xs font-semibold" onClick={() => setStep(1)} disabled={sending}>
               <ArrowLeft className="mr-1 size-3.5" />
               Back
             </Button>
@@ -551,7 +440,7 @@ export function CheckoutView() {
 
 function Stepper({ current, onJump }: { current: Step; onJump: (step: Step) => void }) {
   return (
-    <ol className="grid grid-cols-3 gap-2">
+    <ol className="grid grid-cols-2 gap-2">
       {STEPS.map((entry) => {
         const done = entry.number < current
         const active = entry.number === current
@@ -638,53 +527,6 @@ function Field({
         <p className="text-[12.5px] text-muted-foreground">{hint}</p>
       ) : null}
     </div>
-  )
-}
-
-function OptionGroup({ legend, help, children }: { legend: string; help?: string; children: React.ReactNode }) {
-  return (
-    <fieldset className="space-y-2.5">
-      <legend className="text-[13.5px] font-bold text-ink">{legend}</legend>
-      {help && <p className="text-xs leading-relaxed text-muted-foreground">{help}</p>}
-      {children}
-    </fieldset>
-  )
-}
-
-/**
- * A radio in substance: a real input carries the state so the group is
- * keyboard-navigable and announced correctly; the card is its label.
- */
-function ChoiceCard({
-  selected,
-  onSelect,
-  name,
-  align = "center",
-  children,
-}: {
-  selected: boolean
-  onSelect: () => void
-  name: string
-  align?: "center" | "start"
-  children: React.ReactNode
-}) {
-  return (
-    <label
-      className={cn(
-        "relative flex cursor-pointer flex-col gap-1 rounded-xl border p-3 transition-[border-color,background-color,box-shadow]",
-        "has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-primary/20",
-        align === "center" ? "items-center text-center" : "items-start text-left",
-        selected ? "border-primary bg-primary/[0.06] text-ink shadow-[0_0_0_1px_var(--primary)]" : "border-border/80 bg-surface text-ink hover:border-primary/40 hover:bg-surface-soft"
-      )}
-    >
-      <input type="radio" name={name} checked={selected} onChange={onSelect} className="sr-only" />
-      <span className={cn("flex items-center gap-1.5", selected ? "text-primary" : "text-muted-foreground")}>{children}</span>
-      {selected && (
-        <span aria-hidden="true" className="absolute right-2 top-2 flex size-4 items-center justify-center rounded-full bg-primary text-white">
-          <Check className="size-2.5" />
-        </span>
-      )}
-    </label>
   )
 }
 

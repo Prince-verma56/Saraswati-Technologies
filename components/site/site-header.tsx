@@ -173,7 +173,10 @@ export function SiteHeader() {
           <Container
             fluid
             className={cn(
-              "site-header-bar mx-auto flex max-w-[1680px] items-center justify-between px-4 sm:px-8 md:px-10 lg:px-14 xl:px-16 2xl:px-20",
+              // Gutters narrow through the laptop band so the logo, the
+              // navigation and the action cluster all fit on one line before
+              // any of them has to shrink.
+              "site-header-bar mx-auto flex max-w-[1680px] items-center justify-between gap-2 px-4 sm:gap-3 sm:px-8 md:px-10 lg:px-10 xl:px-8 min-[1441px]:px-14 min-[1600px]:px-20",
               "motion-safe:transition-[height] motion-safe:duration-300 motion-safe:ease-out",
               // Height is the only dimension that moves, and only a little.
               compact ? "h-14 sm:h-16" : "h-16 sm:h-18"
@@ -184,13 +187,15 @@ export function SiteHeader() {
               <SiteBrand />
             </div>
 
-            {/* Center: Desktop Navigation (xl+ only) */}
-            <div className="mx-6 hidden flex-1 items-center justify-center xl:flex">
+            {/* Center: Desktop Navigation (xl+ only). `min-w-0` lets this
+                column absorb the squeeze instead of the CTA beside it. */}
+            <div className="hidden min-w-0 flex-1 items-center justify-center xl:flex">
               <DesktopNavigation />
             </div>
 
-            {/* Right: Actions & Mobile Drawer Trigger */}
-            <div className="flex items-center gap-2 sm:gap-3">
+            {/* Right: Actions & Mobile Drawer Trigger. Never shrinks: the
+                quote CTA is the one element that must stay whole. */}
+            <div className="flex shrink-0 items-center gap-2 sm:gap-3">
               <SiteActions />
               <MobileNavigation />
             </div>

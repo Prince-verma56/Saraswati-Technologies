@@ -31,8 +31,8 @@ export default async function HomePage() {
 
   // Hero and featured products share the first frame and are locked in place;
   // the remaining sections follow the published order and visibility.
-  // `services` is absent here because it is pinned directly under the featured
-  // four — see the swap note further down.
+  // `services` is absent here because the managed-services chapter is rendered
+  // where the published order reaches that key — see the note further down.
   const flowing: Record<string, () => ReactNode> = {
     explorer: () => <HomeProductExplorer eyebrow={sections.explorer.data.eyebrow} heading={sections.explorer.data.heading} />,
     about: () => (
@@ -65,21 +65,24 @@ export default async function HomePage() {
         <FeaturedSolutions content={sections.featured.data} />
       </div>
 
-      {/* 3. Hosting services: the managed-services story now follows the featured
-          four directly, taking the slot the platforms grid used to hold. */}
-      {sections.services.visible && (
-        <HostingServicesSection
-          content={sections.services.data}
-          image={pickImage(images, sections.services.data.image, "/images/services/services-sap-glass.png", "Layered glass SAP environment illustrating managed hosting")}
-        />
-      )}
+      {/* 3. Major SAP platforms: discovery follows the featured four directly,
+          so a visitor moves from four highlighted products straight into the
+          wider grid before the site starts explaining services. */}
+      <MajorProducts />
 
-      {/* 4+. The managed order, with the two swapped sections exchanged: where the
-          order reaches `services`, the major-platforms grid renders instead, so
-          discovery sits between the catalogue explorer and the about section.
-          The grid is not gated on the services section's visibility. */}
+      {/* 4+. The managed order. Where it reaches `services`, the managed-services
+          chapter renders — it keeps its published position and visibility, while
+          the platforms grid above is pinned and always shown. */}
       {content.order.map((key) => {
-        if (key === "services") return <MajorProducts key="major-products" />
+        if (key === "services") {
+          return sections.services.visible ? (
+            <HostingServicesSection
+              key="services"
+              content={sections.services.data}
+              image={pickImage(images, sections.services.data.image, "/images/services/services-sap-glass.png", "Layered glass SAP environment illustrating managed hosting")}
+            />
+          ) : null
+        }
         if (!(key in flowing) || !sections[key].visible) return null
         return <Fragment key={key}>{flowing[key]()}</Fragment>
       })}

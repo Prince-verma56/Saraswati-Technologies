@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { isLearningProduct } from "@/data/catalogue/learning-products"
 import {
   Accordion,
   AccordionContent,
@@ -8,7 +9,51 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion"
 
-const FAQ_ITEMS = [
+interface FaqItem {
+  id: string
+  question: string
+  answer: string
+}
+
+/**
+ * Learning Hub answers its own questions. Every one of the hosting answers
+ * below describes a provisioned server, which a learning subscription is not,
+ * so showing them on that page would contradict the specification sheet.
+ */
+const LEARNING_FAQ_ITEMS: FaqItem[] = [
+  {
+    id: "learn-1",
+    question: "Is a SAP system provisioned with this subscription?",
+    answer:
+      "No. SAP Learning Hub is a subscription to SAP's learning and enablement service. It gives your team expert-led sessions, hands-on practice systems inside SAP's own environment, certification attempts and learning analytics. It does not include a hosted SAP server, remote SAP GUI access or Basis administration — those are separate Saraswati Technologies offerings.",
+  },
+  {
+    id: "learn-2",
+    question: "How is access counted?",
+    answer:
+      "Per authorised user. SAP defines a user as any individual authorised to access the cloud service, so you buy one entitlement per named person rather than a pool of simultaneous sessions. Adding people later is a change to the subscription, not an extra login on an existing one.",
+  },
+  {
+    id: "learn-3",
+    question: "What does the certification entitlement cover?",
+    answer:
+      "SAP's published entitlement is four SAP certification exam attempts per year, together with access to enablement and assessment resources to help keep certifications valid.",
+  },
+  {
+    id: "learn-4",
+    question: "Which languages is the content available in?",
+    answer:
+      "SAP lists nine: English, French, German, Spanish, Brazilian Portuguese, Chinese, Japanese, Korean and Russian.",
+  },
+  {
+    id: "learn-5",
+    question: "How do the monthly terms relate to SAP's own contract?",
+    answer:
+      "SAP publishes this service per user per year, on a contract between 12 and 36 months with auto-renewal. The 1, 3 and 6-month terms shown on this page are a Saraswati Technologies commercial package, not SAP contract durations. Our team confirms the term, the entitlement and the final figure with you before anything is invoiced.",
+  },
+]
+
+const FAQ_ITEMS: FaqItem[] = [
   {
     id: "faq-1",
     question: "How quickly is a server provisioned?",
@@ -42,7 +87,8 @@ const FAQ_ITEMS = [
 ]
 
 /** Minimal FAQ: short questions on hairline dividers; answers open in place. */
-export function ProductFaq() {
+export function ProductFaq({ slug }: { slug?: string } = {}) {
+  const items = slug && isLearningProduct(slug) ? LEARNING_FAQ_ITEMS : FAQ_ITEMS
   return (
     <section aria-labelledby="faq-heading" data-motion="softReveal" className="px-1 sm:px-2">
       <p className="text-eyebrow text-primary">FAQ</p>
@@ -51,7 +97,7 @@ export function ProductFaq() {
       </h2>
 
       <Accordion className="mt-4 border-y border-[#e2e9f7]">
-        {FAQ_ITEMS.map((item) => (
+        {items.map((item) => (
           <AccordionItem key={item.id} value={item.id} className="border-[#e2e9f7]">
             <AccordionTrigger className="py-4 text-left text-[14px] font-semibold text-ink hover:text-primary hover:no-underline">
               {item.question}

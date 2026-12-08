@@ -23,6 +23,7 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet"
 import { ProductCardBody, productCardClassName } from "@/components/catalogue/product-card"
+import { usePointerOrigin } from "@/hooks/use-pointer-origin"
 import { FilterPanel, type FilterGroup } from "@/components/catalogue/filter-panel"
 import { useQuickAdd } from "@/hooks/use-quick-add"
 import { useReducedMotion } from "@/hooks/use-reduced-motion"
@@ -53,6 +54,7 @@ function toggle<T>(list: T[], value: T) {
 
 export function HomeProductExplorer({ eyebrow = "Our Products", heading = "Explore our SAP products" }: { eyebrow?: string; heading?: string } = {}) {
   const onAdd = useQuickAdd()
+  const pointerOrigin = usePointerOrigin<HTMLElement>()
   const prefersReducedMotion = useReducedMotion()
   const [searchQuery, setSearchQuery] = React.useState("")
   const [families, setFamilies] = React.useState<ProductCategory[]>([])
@@ -251,6 +253,7 @@ export function HomeProductExplorer({ eyebrow = "Our Products", heading = "Explo
                         animate={{ opacity: 1, y: 0, scale: 1, transition: { ...transition, delay: prefersReducedMotion ? 0 : Math.min(index, 5) * 0.04 } }}
                         exit={prefersReducedMotion ? undefined : { opacity: 0, scale: 0.94, transition: { duration: 0.22 } }}
                         transition={transition}
+                        {...pointerOrigin}
                         data-product-card={product.id}
                         className={cn(productCardClassName, "w-[80vw] max-w-[320px] shrink-0 snap-start sm:w-auto sm:max-w-none")}
                       >

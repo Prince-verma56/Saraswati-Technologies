@@ -39,10 +39,12 @@ export function SiteActions() {
   const { cartCount, openCartDrawer } = useCommerce()
 
   return (
-    <div className="flex items-center gap-2">
-      {/* On phones the glass pill is hidden, so the switcher stands on its own. */}
-      <CurrencySwitcher className="sm:hidden" />
-      <div className="hero-glass hidden h-11 items-center gap-0.5 rounded-full p-1 sm:flex">
+    <div className="flex shrink-0 items-center gap-1.5 xl:gap-2">
+      {/* On phones the glass pill is hidden, so the switcher stands on its own.
+          Below 400px even that does not fit beside the logo and the two
+          buttons, so it moves into the menu sheet instead of squeezing them. */}
+      <CurrencySwitcher className="hidden min-[401px]:flex sm:hidden" />
+      <div className="hero-glass hidden h-11 shrink-0 items-center gap-0.5 rounded-full p-1 sm:flex">
         <button
           type="button"
           onClick={openSearch}
@@ -72,7 +74,7 @@ export function SiteActions() {
           className="flex h-9 items-center gap-2 rounded-full pl-2.5 pr-1.5 text-[13px] font-semibold text-ink transition-colors hover:bg-white hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
           <ShoppingBag className="size-4" />
-          <span className="hidden lg:inline">Bag</span>
+          <span className="hidden lg:inline xl:hidden min-[1441px]:inline">Bag</span>
           <CartCount count={cartCount} />
         </button>
       </div>
@@ -92,15 +94,21 @@ export function SiteActions() {
         )}
       </button>
 
+      {/* The one element that must never wrap or clip: it is the primary
+          action, and a broken label is the first thing a visitor sees. It
+          keeps its own width (`shrink-0`, `whitespace-nowrap`) and takes a
+          slightly tighter inset through the laptop band rather than letting
+          the label break across two lines. */}
       <Link
         href={HEADER_ACTIONS.quote.href}
         className={cn(
-          "group hidden h-11 items-center gap-2.5 rounded-full bg-ink pl-5 pr-1.5 text-[13px] font-bold text-white shadow-[0_10px_24px_-12px_rgba(17,26,58,0.7)] transition-[background-color,transform] duration-300 hover:-translate-y-0.5 hover:bg-deep-blue sm:inline-flex",
+          "group hidden h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-full bg-ink pl-4 pr-1.5 text-[12.5px] font-bold leading-none text-white shadow-[0_10px_24px_-12px_rgba(17,26,58,0.7)] transition-[background-color,transform] duration-300 hover:-translate-y-0.5 hover:bg-deep-blue sm:inline-flex",
+          "min-[1441px]:gap-2.5 min-[1441px]:pl-5 min-[1441px]:text-[13px]",
           "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
         )}
       >
         Get a Quote
-        <span className="flex size-8 items-center justify-center rounded-full bg-white/15 transition-[background-color,transform] duration-500 group-hover:rotate-45 group-hover:bg-primary">
+        <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-white/15 transition-[background-color,transform] duration-500 group-hover:rotate-45 group-hover:bg-primary">
           <ArrowUpRight className="size-4" />
         </span>
       </Link>

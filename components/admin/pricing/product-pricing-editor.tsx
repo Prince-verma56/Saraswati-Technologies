@@ -11,6 +11,7 @@ import { Repeater } from "../ui/list-editors"
 import { Badge, Panel } from "../ui/primitives"
 import { useAdminAction } from "../ui/use-admin-action"
 import { CommercialFields, PricePreview, amountFromInput } from "./pricing-fields"
+import { SubscriptionFields } from "./subscription-fields"
 
 export interface ProductPricingEditorProps {
   product: { slug: string; title: string; category: string; deployment: string }
@@ -73,6 +74,17 @@ export function ProductPricingEditor({ product, initial, stored, canEdit }: Prod
                 </div>
               </>
             )}
+          />
+        </Panel>
+
+        <Panel
+          title="Subscription terms"
+          description="For a product sold by duration and authorized users rather than by instance. Leave the switch off for everything else."
+        >
+          <SubscriptionFields
+            values={values.subscription}
+            onChange={(patch) => patch && setValues((current) => ({ ...current, subscription: { ...current.subscription, ...patch } }))}
+            fieldErrors={fieldErrors}
           />
         </Panel>
 
