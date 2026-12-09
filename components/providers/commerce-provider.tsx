@@ -129,7 +129,17 @@ export function CommerceProvider({ children }: { children: React.ReactNode }) {
     setLastAddedLineId(lineId)
 
     setCart((prev) => {
-      const existingIdx = prev.findIndex((i) => i.id === lineId)
+      // One product is one line. An exact configuration match is the normal
+      // case; the fallback catches a bag saved before every entry point agreed
+      // on the product's default, where the same product could sit on two lines
+      // only because one of them carried no configuration at all.
+      const exactIdx = prev.findIndex((i) => i.id === lineId)
+      const existingIdx =
+        exactIdx > -1
+          ? exactIdx
+          : input.variantLabel
+            ? -1
+            : prev.findIndex((i) => i.productId === input.productId && i.deploymentLabel === deployment)
       if (existingIdx > -1) {
         const updated = [...prev]
         // A subscription is replaced, not accumulated: adding "3 months for 4
