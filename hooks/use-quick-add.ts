@@ -5,6 +5,7 @@ import { useCommerce, generateLineId } from "@/components/providers/commerce-pro
 import { usePricingMap } from "@/components/providers/pricing-provider"
 import { getProductImage } from "@/data/catalogue/product-images"
 import { publishedTerms } from "@/lib/pricing/subscription"
+import { defaultSelection, sellsByMatrix } from "@/lib/pricing/configuration"
 import { flyToCartDrawer } from "@/lib/fly-to-cart"
 import { showCartToast } from "@/components/cart/cart-toast"
 import { useReducedMotion } from "@/hooks/use-reduced-motion"
@@ -42,8 +43,20 @@ export function useQuickAdd() {
       const record = pricing[product.slug]
       const subscription = record?.subscription
       const sellsSubscription = Boolean(subscription?.enabled) && publishedTerms(subscription!).length > 0
-      const variantLabel = sellsSubscription ? undefined : record?.variants[0]?.label
-      const targetLineId = generateLineId(product.id, variantLabel, product.deployment)
+      const configuration = record?.configuration
+      const sellsMatrix = !sellsSubscription && sellsByMatrix(configuration)
+      // A grid product's default is the cheapest published cell — never the
+      // superseded fused variant list, which would disagree with the line's
+      // own configuration.
+      const matrixDefault = sellsMatrix && configuration ? defaultSelection(configuration) : null
+      const variantLabel = sellsSubscription
+        ? undefined
+        : sellsMatrix
+          ? matrixDefault
+            ? `${configuration!.durations.find((d) => d.months === matrixDefault.months)?.label ?? ""} · ${configuration!.userTiers.find((t) => t.users === matrixDefault.users)?.label ?? ""}`
+            : undefined
+          : record?.variants[0]?.label
+      const targetLineId = generateLineId(product.id, product.deployment)
 
       addToCart({
         id: targetLineId,
@@ -57,6 +70,16 @@ export function useQuickAdd() {
         deliveryEstimate: "24-48 Business Hours",
         image: resolvedImage || undefined,
         category: product.category,
+        ...(sellsMatrix && matrixDefault && configuration
+          ? {
+              config: {
+                months: matrixDefault.months,
+                monthsLabel: configuration.durations.find((d) => d.months === matrixDefault.months)?.label ?? "",
+                users: matrixDefault.users,
+                usersLabel: configuration.userTiers.find((t) => t.users === matrixDefault.users)?.label ?? "",
+              },
+            }
+          : {}),
         ...(sellsSubscription
           ? {
               subscription: {

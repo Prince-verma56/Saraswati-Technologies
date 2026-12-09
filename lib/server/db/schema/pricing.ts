@@ -44,6 +44,15 @@ export const productPricing = pgTable(
      * a figure.
      */
     subscription: jsonb("subscription").$type<SubscriptionConfig>().notNull().default(EMPTY_SUBSCRIPTION),
+    /**
+     * How this product is configured:
+     *   legacy  — the fused `variants` list (what every product used to do)
+     *   matrix  — the duration × users grid in `product_price_combinations`
+     *   formula — the `subscription` block above
+     *   flat    — one amount, nothing to choose
+     * Defaults to `legacy`, so adding the grid changed no existing product.
+     */
+    configurationMode: varchar("configuration_mode", { length: 16 }).notNull().default("legacy"),
     showPrice: boolean("show_price").notNull().default(true),
     validUntil: date("valid_until", { mode: "string" }),
     updatedById: uuid("updated_by_id"),

@@ -91,7 +91,7 @@ export async function submitRequisition(
   input: RequisitionInput,
   request: RequestMeta
 ): Promise<{ reference: string | null }> {
-  const data = requisitionSchema.parse(input)
+  let data = requisitionSchema.parse(input)
   if (data.website) return { reference: null }
 
   const settings = await readSystemSettings()
@@ -120,6 +120,19 @@ export async function submitRequisition(
     stateName = subdivision.name
     stateCode = subdivision.code
   }
+
+  // A product appears once per request. The bag enforces this, and so does
+  // this: two lines for one product in a crafted payload are folded together
+  // rather than quoted twice.
+  const collapsed = new Map<string, (typeof data.lines)[number]>()
+  for (const line of data.lines) {
+    const existing = collapsed.get(line.productSlug)
+    collapsed.set(
+      line.productSlug,
+      existing ? { ...existing, quantity: Math.min(100, existing.quantity + line.quantity) } : line
+    )
+  }
+  data = { ...data, lines: [...collapsed.values()] }
 
   const { summary, couponCodes } = await requisitionSummary(data)
 

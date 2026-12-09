@@ -15,6 +15,15 @@ import { cn } from "@/lib/utils"
 
 export function DesktopNavigation() {
   const pathname = usePathname()
+  /**
+   * Every submenu is positioned against the navigation bar rather than against
+   * its own trigger. Anchored to the trigger, the panel slid further right with
+   * each item — Solutions opened under "Solutions", Services a hundred-odd
+   * pixels along, overhanging the bar entirely — so the menu appeared to wander
+   * as you moved across it. One anchor means one place: the panel opens at the
+   * start of the navigation every time, and only its contents change.
+   */
+  const navRef = React.useRef<HTMLElement>(null)
 
   const isItemActive = (item: NavItem) => {
     if (item.href === "/") {
@@ -25,6 +34,7 @@ export function DesktopNavigation() {
 
   return (
     <nav
+      ref={navRef}
       className="hidden min-w-0 shrink items-center gap-0.5 rounded-full border border-border/70 bg-surface-soft/60 px-2 py-1.5 shadow-xs lg:flex min-[1441px]:gap-1.5 min-[1441px]:px-3"
       aria-label="Main Navigation"
     >
@@ -53,6 +63,7 @@ export function DesktopNavigation() {
               </DropdownMenuTrigger>
 
               <DropdownMenuContent
+                anchor={navRef}
                 align="start"
                 sideOffset={12}
                 className="nav-dropdown w-[22rem] rounded-2xl border border-white/80 bg-white/92 p-2.5 shadow-[0_30px_60px_-28px_rgba(16,43,117,0.45)] backdrop-blur-xl"

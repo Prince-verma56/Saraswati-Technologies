@@ -11,6 +11,18 @@ export interface CartSubscription {
   couponCode?: string
 }
 
+/**
+ * A matrix line's chosen configuration, kept structurally as well as in the
+ * human label. Orders, invoices and e-mails need the duration and the user
+ * count as separate values; `variantLabel` remains the wording shown.
+ */
+export interface CartConfiguration {
+  months: number
+  monthsLabel: string
+  users: number
+  usersLabel: string
+}
+
 export interface CartItem {
   /** Unique line ID combining productId, configuration and deployment. */
   id: string
@@ -35,6 +47,8 @@ export interface CartItem {
    * multiplier, and a second "instance" of a subscription means nothing.
    */
   subscription?: CartSubscription
+  /** Set for a product sold by the duration × users grid. */
+  config?: CartConfiguration
   currency: string
   quantity: number
   deliveryEstimate?: string

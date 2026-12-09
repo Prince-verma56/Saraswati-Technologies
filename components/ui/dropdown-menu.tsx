@@ -23,11 +23,17 @@ function DropdownMenuContent({
   side = "bottom",
   sideOffset = 4,
   className,
+  anchor,
   ...props
 }: MenuPrimitive.Popup.Props &
   Pick<
     MenuPrimitive.Positioner.Props,
-    "align" | "alignOffset" | "side" | "sideOffset"
+    /**
+     * `anchor` lets a menu position against something other than its own
+     * trigger — a whole navigation bar, say — so a row of menus can share one
+     * position instead of each sliding along under its own button.
+     */
+    "align" | "alignOffset" | "side" | "sideOffset" | "anchor"
   >) {
   return (
     <MenuPrimitive.Portal>
@@ -37,6 +43,7 @@ function DropdownMenuContent({
         alignOffset={alignOffset}
         side={side}
         sideOffset={sideOffset}
+        anchor={anchor}
       >
         <MenuPrimitive.Popup
           data-slot="dropdown-menu-content"

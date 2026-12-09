@@ -47,7 +47,13 @@ export function CheckoutView() {
 
   React.useEffect(() => {
     let cancelled = false
-    const lines = cart.map((item) => ({ id: item.id, productSlug: item.productSlug, variantLabel: item.variantLabel, quantity: item.quantity }))
+    const lines = cart.map((item) => ({
+      id: item.id,
+      productSlug: item.productSlug,
+      variantLabel: item.variantLabel,
+      quantity: item.quantity,
+      ...(item.config ? { config: { months: item.config.months, users: item.config.users } } : {}),
+    }))
     void (lines.length === 0 ? Promise.resolve(null) : quoteCartAction({ lines })).then((result) => {
       if (!cancelled) setQuote(result)
     })
@@ -122,6 +128,7 @@ export function CheckoutView() {
         productTitle: item.productTitle,
         variantLabel: item.variantLabel,
         quantity: item.quantity,
+        ...(item.config ? { config: item.config } : {}),
         ...(item.subscription ? { subscription: item.subscription } : {}),
       })),
     })
@@ -383,7 +390,12 @@ export function CheckoutView() {
                       <span className="block font-bold text-ink">{item.productTitle}</span>
                       <span className="text-[11px] text-muted-foreground">
                         {item.deploymentLabel}
-                        {item.variantLabel ? ` • ${item.variantLabel}` : ""} • {item.quantity} instance{item.quantity === 1 ? "" : "s"}
+                        {item.config
+                          ? ` • ${item.config.monthsLabel} • ${item.config.usersLabel}`
+                          : item.variantLabel
+                            ? ` • ${item.variantLabel}`
+                            : ""}{" "}
+                        • {item.quantity} instance{item.quantity === 1 ? "" : "s"}
                       </span>
                     </div>
                     <span className="shrink-0 text-xs font-bold tabular-nums text-ink">

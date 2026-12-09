@@ -39,3 +39,45 @@ export const fulfilmentStatus = pgEnum("fulfilment_status", [
 
 /** Optional card flash. `none` is the default so nothing is badged by accident. */
 export const productBadge = pgEnum("product_badge", ["none", "new", "popular", "best_seller"])
+
+/* ---------------------------------------------------------------------------
+ * Orders and payments
+ * ------------------------------------------------------------------------ */
+
+/**
+ * Whether real money was involved. Set by the server from configuration, never
+ * by a request, and carried on the order, the payment and the invoice's kind so
+ * a rehearsal can never be mistaken for a sale.
+ */
+export const orderMode = pgEnum("order_mode", ["demo", "live"])
+
+/**
+ * The order lifecycle. Transitions are enforced in the service: an order only
+ * becomes `paid` from a verified payment, and `cancelled`/`refunded` are
+ * terminal.
+ */
+export const orderStatus = pgEnum("order_status", [
+  "draft",
+  "pending_payment",
+  "payment_processing",
+  "paid",
+  "processing",
+  "provisioning",
+  "completed",
+  "failed",
+  "cancelled",
+  "refunded",
+])
+
+/** Mirrors the provider's own vocabulary, plus our pre-provider state. */
+export const paymentStatus = pgEnum("payment_status", [
+  "created",
+  "authorized",
+  "captured",
+  "failed",
+  "cancelled",
+  "refunded",
+  "simulated",
+])
+
+export const emailStatus = pgEnum("email_status", ["queued", "sent", "failed", "skipped"])

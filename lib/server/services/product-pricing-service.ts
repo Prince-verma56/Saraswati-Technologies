@@ -3,6 +3,7 @@ import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm"
 import { ALL_CATALOGUE_PRODUCTS } from "@/data/catalogue/products-data"
 import { VERIFIED_PRODUCT_PRICING, pricingSourceNote } from "@/data/catalogue/product-pricing-source"
 import type { ProductPricingData } from "@/lib/admin/validation/pricing"
+import { EMPTY_CONFIGURATION, type ConfigurationMode } from "@/lib/pricing/configuration"
 import { EMPTY_SUBSCRIPTION } from "@/lib/pricing/subscription"
 import { formatRupees, isPricingExpired, isoToday } from "@/lib/pricing/format"
 import type { PricingMode, ProductPricing, ProductPricingMap } from "@/lib/pricing/types"
@@ -10,6 +11,7 @@ import { recordAudit } from "../audit"
 import { CACHE_TAGS } from "../cache"
 import { getDb, type Executor } from "../db/client"
 import { productPricing } from "../db/schema"
+import { readAllConfigurations, readConfigurationsForSlugs } from "./product-configuration-service"
 import { invalidatePublicContent } from "../public-cache"
 import type { AdminContext } from "../auth/guards"
 
@@ -36,6 +38,9 @@ function toPublic(row: PricingRow, today = isoToday()): ProductPricing {
     taxInclusive: row.taxInclusive,
     variants: row.variants,
     subscription: row.subscription ?? EMPTY_SUBSCRIPTION,
+    // The grid is attached by the reader below; on its own a row knows only
+    // which mode it is in.
+    configuration: { ...EMPTY_CONFIGURATION, mode: (row.configurationMode as ConfigurationMode) ?? "legacy" },
     showPrice: row.showPrice && !isPricingExpired(row.validUntil, today),
     validUntil: row.validUntil,
   }
@@ -55,6 +60,7 @@ function toInput(row: PricingRow): ProductPricingData {
     pricingNotes: row.pricingNotes,
     variants: row.variants.map((variant) => ({ label: variant.label, amount: variant.amount, note: variant.note ?? "" })),
     subscription: row.subscription ?? EMPTY_SUBSCRIPTION,
+    configurationMode: (row.configurationMode as ConfigurationMode) ?? "legacy",
     showPrice: row.showPrice,
     validUntil: row.validUntil,
   }
@@ -76,6 +82,7 @@ export function builtInPricingInput(slug: string): ProductPricingData {
     pricingNotes: pricingSourceNote(slug),
     variants: (verified?.variants ?? []).map((variant) => ({ label: variant.label, amount: variant.amount, note: variant.note ?? "" })),
     subscription: verified?.subscription ?? EMPTY_SUBSCRIPTION,
+    configurationMode: "legacy",
     showPrice: verified?.showPrice ?? true,
     validUntil: null,
   }
@@ -94,6 +101,7 @@ function columns(data: ProductPricingData) {
     pricingNotes: data.pricingNotes,
     variants: data.variants.filter((variant) => variant.label !== "").map((variant) => ({ label: variant.label, amount: variant.amount, ...(variant.note ? { note: variant.note } : {}) })),
     subscription: data.subscription,
+    configurationMode: data.configurationMode,
     showPrice: data.showPrice,
     validUntil: data.validUntil,
   }
@@ -200,6 +208,13 @@ export async function readProductPricingMap(): Promise<ProductPricingMap> {
   const today = isoToday()
   const map: ProductPricingMap = { ...VERIFIED_PRODUCT_PRICING }
   for (const row of rows) map[row.productSlug] = toPublic(row, today)
+
+  // One query for every grid, rather than one per product.
+  const modes = Object.fromEntries(rows.map((row) => [row.productSlug, (row.configurationMode as ConfigurationMode) ?? "legacy"]))
+  const configurations = await readAllConfigurations(modes)
+  for (const [slug, configuration] of Object.entries(configurations)) {
+    if (map[slug]) map[slug] = { ...map[slug], configuration }
+  }
   return map
 }
 
@@ -219,6 +234,12 @@ export async function readPricingForSlugs(slugs: string[]): Promise<ProductPrici
   }
   const today = isoToday()
   for (const row of rows) map[row.productSlug] = toPublic(row, today)
+
+  const modes = Object.fromEntries(rows.map((row) => [row.productSlug, (row.configurationMode as ConfigurationMode) ?? "legacy"]))
+  const configurations = await readConfigurationsForSlugs(wanted, modes)
+  for (const [slug, configuration] of Object.entries(configurations)) {
+    if (map[slug]) map[slug] = { ...map[slug], configuration }
+  }
   return map
 }
 

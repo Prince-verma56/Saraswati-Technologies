@@ -3,6 +3,7 @@
 import { z } from "zod"
 import type { ActionResult } from "@/lib/admin/action-result"
 import { resolveUnitPrice } from "@/lib/pricing/format"
+import { findCell, sellsByMatrix } from "@/lib/pricing/configuration"
 import { computeSubscriptionQuote } from "@/lib/pricing/subscription"
 import { toActionResult } from "@/lib/server/errors"
 import { getRequestMeta } from "@/lib/server/request-context"
@@ -18,6 +19,10 @@ const linesSchema = z.object({
         productSlug: z.string().max(160),
         variantLabel: z.string().max(80).optional(),
         quantity: z.number().int().min(1).max(10),
+        /** The grid selection. Only the choice travels; the price does not. */
+        config: z
+          .object({ months: z.number().int().min(1).max(120), users: z.number().int().min(1).max(100_000) })
+          .optional(),
         subscription: z
           .object({
             months: z.number().int().min(1).max(60),
@@ -29,6 +34,19 @@ const linesSchema = z.object({
     )
     .max(50),
 })
+
+/** Folds duplicate products in a submitted bag into a single line. */
+function collapseLines<T extends { productSlug: string; quantity: number }>(lines: T[]): T[] {
+  const bySlug = new Map<string, T>()
+  for (const line of lines) {
+    const existing = bySlug.get(line.productSlug)
+    bySlug.set(
+      line.productSlug,
+      existing ? { ...existing, quantity: Math.min(100, existing.quantity + line.quantity) } : line
+    )
+  }
+  return [...bySlug.values()]
+}
 
 export interface QuotedLine {
   id: string
@@ -64,7 +82,10 @@ export async function quoteCartAction(input: unknown): Promise<CartQuote> {
   const parsed = linesSchema.safeParse(input)
   if (!parsed.success) return { lines: [], total: 0, quoteCount: 0, everyLinePriced: false }
 
-  const { lines } = parsed.data
+  // One line per product, enforced here too. The browser already keeps a bag
+  // that way, but a crafted payload must not be able to count a product twice:
+  // duplicates are folded together, with their instance counts added.
+  const { lines } = { lines: collapseLines(parsed.data.lines) }
   let pricing: Awaited<ReturnType<typeof readPricingForSlugs>> = {}
   try {
     pricing = await readPricingForSlugs(lines.map((line) => line.productSlug))
@@ -76,6 +97,19 @@ export async function quoteCartAction(input: unknown): Promise<CartQuote> {
     lines.map<Promise<QuotedLine>>(async (line) => {
       const record = pricing[line.productSlug]
       const config = record?.subscription
+
+      // A grid line is priced from the published cell for the chosen
+      // combination. A combination with no cell is not sold, so the line is
+      // returned unpriced rather than being given a computed figure.
+      if (line.config && record?.showPrice && sellsByMatrix(record.configuration)) {
+        const cell = findCell(record.configuration, line.config.months, line.config.users)
+        return {
+          id: line.id,
+          unitPrice: cell?.amount ?? null,
+          lineTotal: cell ? cell.amount * line.quantity : null,
+          subscription: null,
+        }
+      }
 
       // A subscription line is priced by its own terms, never by instance count.
       if (line.subscription && record?.showPrice && config?.enabled && config.unitAmount !== null) {

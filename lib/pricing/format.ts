@@ -1,3 +1,4 @@
+import { EMPTY_CONFIGURATION } from "./configuration"
 import { EMPTY_SUBSCRIPTION } from "./subscription"
 import type { PriceVariant, ProductPricing, ServicePricing } from "./types"
 
@@ -139,6 +140,7 @@ export function servicePriceDisplay(pricing: ServicePricing | undefined): PriceD
     taxInclusive: pricing.taxInclusive,
     variants: [],
     subscription: EMPTY_SUBSCRIPTION,
+    configuration: EMPTY_CONFIGURATION,
     showPrice: pricing.showPrice,
     validUntil: null,
   })

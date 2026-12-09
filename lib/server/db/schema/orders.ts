@@ -1,0 +1,242 @@
+/**
+ * Orders, payments and invoices.
+ *
+ * Two rules shape every table here.
+ *
+ * 1. **Demo and live are never confused.** `mode` is stored on the order, on
+ *    the payment and in the invoice's own kind, and it is set by the server
+ *    from configuration — a browser can never ask for one or the other. A demo
+ *    order is a rehearsal: no money moves, no provisioning is triggered, and
+ *    its document is watermarked and is not a tax invoice.
+ *
+ * 2. **Amounts are whole Indian rupees**, like every other figure in this
+ *    codebase. Razorpay works in paise, so the conversion (×100) happens at
+ *    that boundary and nowhere else.
+ *
+ * An order's lines carry a snapshot of what was bought — title, duration, user
+ * count, unit price — so a later catalogue or price edit never rewrites
+ * history.
+ */
+import { boolean, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid, varchar } from "drizzle-orm/pg-core"
+import { orderMode, orderStatus, paymentStatus } from "./enums"
+import { createdAt, updatedAt } from "./columns"
+
+export const orders = pgTable(
+  "orders",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** Monotonic per environment; the public number is derived from it. */
+    serial: integer("serial").generatedAlwaysAsIdentity(),
+    /** "ST-ORD-000001", or "ST-DEMO-000001" for a rehearsal. */
+    orderNumber: varchar("order_number", { length: 32 }).notNull(),
+    mode: orderMode("mode").notNull(),
+    status: orderStatus("status").notNull().default("pending_payment"),
+
+    // Who is buying. Guest checkout: the e-mail is the identity, and access to
+    // the order is granted by a signed token rather than a password.
+    customerName: varchar("customer_name", { length: 120 }).notNull(),
+    customerEmail: varchar("customer_email", { length: 254 }).notNull(),
+    customerPhone: varchar("customer_phone", { length: 30 }).notNull().default(""),
+    company: varchar("company", { length: 160 }).notNull().default(""),
+    gstin: varchar("gstin", { length: 15 }).notNull().default(""),
+
+    // Place of supply decides the tax treatment, so it is part of the order.
+    billingCountry: varchar("billing_country", { length: 80 }).notNull().default(""),
+    billingCountryCode: varchar("billing_country_code", { length: 2 }).notNull().default(""),
+    billingState: varchar("billing_state", { length: 120 }).notNull().default(""),
+    billingStateCode: varchar("billing_state_code", { length: 6 }).notNull().default(""),
+
+    currency: varchar("currency", { length: 3 }).notNull().default("INR"),
+    /** Sum of the lines, before discount and tax. */
+    subtotalAmount: integer("subtotal_amount").notNull().default(0),
+    discountAmount: integer("discount_amount").notNull().default(0),
+    /** Taxable value: subtotal − discount, with tax removed when inclusive. */
+    taxableAmount: integer("taxable_amount").notNull().default(0),
+    taxAmount: integer("tax_amount").notNull().default(0),
+    totalAmount: integer("total_amount").notNull().default(0),
+    /** intra_state (CGST+SGST) | inter_state (IGST) | export | exempt */
+    taxTreatment: varchar("tax_treatment", { length: 16 }).notNull().default("intra_state"),
+    taxRatePercent: integer("tax_rate_percent"),
+    couponCode: varchar("coupon_code", { length: 40 }).notNull().default(""),
+
+    /** Grants the buyer access to their own order without an account. */
+    accessToken: varchar("access_token", { length: 64 }).notNull(),
+
+    /** Internal only — never shown to the customer. */
+    adminNotes: text("admin_notes").notNull().default(""),
+
+    placedAt: timestamp("placed_at", { withTimezone: true }),
+    paidAt: timestamp("paid_at", { withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    uniqueIndex("orders_number_key").on(table.orderNumber),
+    uniqueIndex("orders_access_token_key").on(table.accessToken),
+    index("orders_email_idx").on(table.customerEmail),
+    index("orders_status_idx").on(table.status, table.createdAt),
+    index("orders_mode_idx").on(table.mode),
+  ]
+)
+
+export const orderItems = pgTable(
+  "order_items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orderId: uuid("order_id")
+      .notNull()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    position: integer("position").notNull().default(0),
+
+    // Snapshot of the product as sold.
+    productSlug: varchar("product_slug", { length: 160 }).notNull(),
+    productTitle: varchar("product_title", { length: 200 }).notNull(),
+    deployment: varchar("deployment", { length: 40 }).notNull().default(""),
+
+    /** Null for a product that is not sold by duration. */
+    durationMonths: integer("duration_months"),
+    durationLabel: varchar("duration_label", { length: 60 }).notNull().default(""),
+    /** Null for a product that is not sold by user count. */
+    userCount: integer("user_count"),
+    userLabel: varchar("user_label", { length: 60 }).notNull().default(""),
+    /** How many separate instances of this configuration. */
+    instanceQuantity: integer("instance_quantity").notNull().default(1),
+
+    /** Price of one instance of this configuration, as sold. */
+    unitAmount: integer("unit_amount").notNull(),
+    lineSubtotal: integer("line_subtotal").notNull(),
+    lineDiscount: integer("line_discount").notNull().default(0),
+
+    /** Everything else about how this line was priced, kept verbatim. */
+    configuration: jsonb("configuration").$type<Record<string, unknown>>().notNull().default({}),
+    createdAt: createdAt(),
+  },
+  (table) => [index("order_items_order_idx").on(table.orderId, table.position)]
+)
+
+/** Append-only history of an order's status, for the admin timeline. */
+export const orderEvents = pgTable(
+  "order_events",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orderId: uuid("order_id")
+      .notNull()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    fromStatus: varchar("from_status", { length: 32 }),
+    toStatus: varchar("to_status", { length: 32 }).notNull(),
+    note: text("note").notNull().default(""),
+    /** Null when the server made the change (a webhook, say). */
+    changedById: uuid("changed_by_id"),
+    changedByName: varchar("changed_by_name", { length: 160 }).notNull().default(""),
+    createdAt: createdAt(),
+  },
+  (table) => [index("order_events_order_idx").on(table.orderId, table.createdAt)]
+)
+
+export const payments = pgTable(
+  "payments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orderId: uuid("order_id")
+      .notNull()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    mode: orderMode("mode").notNull(),
+    provider: varchar("provider", { length: 16 }).notNull().default("razorpay"),
+    status: paymentStatus("status").notNull().default("created"),
+
+    /** Razorpay's order id, or a clearly-marked simulated one in demo mode. */
+    providerOrderId: varchar("provider_order_id", { length: 64 }),
+    providerPaymentId: varchar("provider_payment_id", { length: 64 }),
+    /** Kept so a verification can be re-checked later. Never a secret. */
+    providerSignature: varchar("provider_signature", { length: 160 }),
+
+    amount: integer("amount").notNull(),
+    currency: varchar("currency", { length: 3 }).notNull().default("INR"),
+    method: varchar("method", { length: 32 }).notNull().default(""),
+
+    errorCode: varchar("error_code", { length: 64 }).notNull().default(""),
+    errorDescription: text("error_description").notNull().default(""),
+
+    capturedAt: timestamp("captured_at", { withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    uniqueIndex("payments_provider_order_key").on(table.providerOrderId),
+    index("payments_order_idx").on(table.orderId),
+    index("payments_payment_id_idx").on(table.providerPaymentId),
+  ]
+)
+
+/**
+ * Every provider callback, verified or not.
+ *
+ * `providerEventId` is unique: that is what makes webhook handling idempotent.
+ * A retry of the same event cannot insert a second row, so it cannot advance an
+ * order twice or send a second e-mail.
+ */
+export const paymentEvents = pgTable(
+  "payment_events",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orderId: uuid("order_id").references(() => orders.id, { onDelete: "set null" }),
+    paymentId: uuid("payment_id").references(() => payments.id, { onDelete: "set null" }),
+    event: varchar("event", { length: 64 }).notNull(),
+    providerEventId: varchar("provider_event_id", { length: 128 }).notNull(),
+    signatureVerified: boolean("signature_verified").notNull().default(false),
+    /** The provider's payload. Never contains our keys. */
+    payload: jsonb("payload").$type<Record<string, unknown>>().notNull().default({}),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    uniqueIndex("payment_events_provider_event_key").on(table.providerEventId),
+    index("payment_events_order_idx").on(table.orderId, table.createdAt),
+  ]
+)
+
+/**
+ * An issued document. Immutable: there is no update path in the service, and a
+ * correction is a credit note, never a silent rewrite.
+ *
+ * `snapshot` holds everything the PDF renders — seller, buyer, lines, tax —
+ * frozen at issue, so re-rendering years later cannot pick up today's settings.
+ */
+export const invoices = pgTable(
+  "invoices",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orderId: uuid("order_id")
+      .notNull()
+      .references(() => orders.id, { onDelete: "restrict" }),
+    /** tax_invoice (a real, paid document) | demo (a watermarked rehearsal) */
+    kind: varchar("kind", { length: 16 }).notNull(),
+    invoiceNumber: varchar("invoice_number", { length: 32 }).notNull(),
+    serial: integer("serial").notNull(),
+    /** Indian financial year, e.g. "2026-27". Numbering restarts each year. */
+    financialYear: varchar("financial_year", { length: 9 }).notNull(),
+    issuedAt: timestamp("issued_at", { withTimezone: true }).notNull().defaultNow(),
+    snapshot: jsonb("snapshot").$type<Record<string, unknown>>().notNull(),
+    /** Where the rendered file lives, relative to the media root. */
+    pdfPath: varchar("pdf_path", { length: 500 }).notNull().default(""),
+    pdfBytes: integer("pdf_bytes").notNull().default(0),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    uniqueIndex("invoices_number_key").on(table.invoiceNumber),
+    uniqueIndex("invoices_order_key").on(table.orderId),
+    index("invoices_year_idx").on(table.financialYear, table.serial),
+  ]
+)
+
+/** Per financial year and kind, so demo numbering never consumes a real one. */
+export const invoiceSequences = pgTable(
+  "invoice_sequences",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    kind: varchar("kind", { length: 16 }).notNull(),
+    financialYear: varchar("financial_year", { length: 9 }).notNull(),
+    nextSerial: integer("next_serial").notNull().default(1),
+    updatedAt: updatedAt(),
+  },
+  (table) => [uniqueIndex("invoice_sequences_key").on(table.kind, table.financialYear)]
+)

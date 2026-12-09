@@ -21,6 +21,7 @@ export type AdminIconName =
   | "health"
   | "currencies"
   | "coupons"
+  | "email"
 
 export interface AdminNavItem {
   label: string
@@ -68,6 +69,7 @@ export const ADMIN_NAVIGATION: AdminNavGroup[] = [
     label: "Business",
     items: [
       { label: "Enquiries", href: "/admin/enquiries", icon: "enquiries", permissions: ["enquiries.view"] },
+      { label: "E-mail", href: "/admin/email", icon: "email", permissions: ["email.view"] },
       { label: "Company Information", href: "/admin/settings", icon: "company", permissions: ["contact_settings.view"] },
       { label: "Contact Details", href: "/admin/settings/contact", icon: "contact", permissions: ["contact_settings.view"] },
       { label: "Business Registration", href: "/admin/settings/business", icon: "registration", permissions: ["business_identity.view"] },

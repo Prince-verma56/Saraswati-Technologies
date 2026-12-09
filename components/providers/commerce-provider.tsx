@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import type { CartItem, CartSubscription } from "@/types/cart"
+import type { CartConfiguration, CartItem, CartSubscription } from "@/types/cart"
 
 interface AddToCartInput {
   id?: string
@@ -17,6 +17,14 @@ interface AddToCartInput {
   image?: string
   category?: string
   subscription?: CartSubscription
+  config?: CartConfiguration
+  /**
+   * True when the caller is submitting a configuration the customer has just
+   * chosen (the product page's panel), so it replaces whatever the line held.
+   * A plain "add this product" from a card leaves the existing configuration
+   * alone and raises the instance count instead.
+   */
+  replaceConfiguration?: boolean
 }
 
 interface CommerceContextValue {
@@ -27,6 +35,12 @@ interface CommerceContextValue {
   updateQuantity: (itemIdOrProductId: string, quantity: number) => void
   /** Changes a subscription line's term, user count or coupon in place. */
   updateSubscription: (lineId: string, patch: Partial<CartSubscription>) => void
+  /**
+   * Re-configures a grid line in place: the duration, the user count or both.
+   * The line's identity changes with its configuration, so this also merges
+   * into an existing line when the new configuration already sits in the bag.
+   */
+  updateConfiguration: (lineId: string, config: CartConfiguration, variantLabel: string) => void
   clearCart: () => void
   cartCount: number
   favorites: string[] // slugs
@@ -47,10 +61,42 @@ const CommerceContext = React.createContext<CommerceContextValue | null>(null)
 const CART_STORAGE_KEY = "saraswati_cart_items_v3"
 const FAVORITES_STORAGE_KEY = "saraswati_favorites_v1"
 
-/** One line per product + configuration + deployment. */
-export function generateLineId(productId: string, variantLabel: string | undefined, deployment: string): string {
-  const configuration = (variantLabel || "standard").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "")
-  return `${productId}-${configuration}-${deployment.toLowerCase().replace(/\s+/g, "-")}`
+/**
+ * One line per product. Full stop.
+ *
+ * The identity used to include the chosen configuration, so the same product
+ * at two different terms became two rows — and adding it again from a card
+ * made a third. A bag is a list of what you are buying, not of every way you
+ * considered buying it: re-adding a product keeps the single line and
+ * re-configuring it changes that line in place rather than opening another.
+ *
+ * Deployment stays in the key because it is a property of the product record,
+ * not something a customer picks.
+ */
+export function generateLineId(productId: string, deployment: string): string {
+  return `${productId}-${(deployment || "cloud").toLowerCase().replace(/\s+/g, "-")}`
+}
+
+/**
+ * Collapses a stored bag to one line per product.
+ *
+ * Bags saved before the rule above can hold several rows for one product.
+ * Their instance counts are added together and the first row's configuration
+ * is kept, which is what someone looking at two rows of the same product would
+ * expect to end up with.
+ */
+function collapseToOneLinePerProduct(items: CartItem[]): CartItem[] {
+  const byProduct = new Map<string, CartItem>()
+  for (const item of items) {
+    const key = generateLineId(item.productId, item.deploymentLabel || "cloud")
+    const existing = byProduct.get(key)
+    if (existing) {
+      byProduct.set(key, { ...existing, quantity: existing.quantity + item.quantity })
+      continue
+    }
+    byProduct.set(key, { ...item, id: key })
+  }
+  return [...byProduct.values()]
 }
 
 export function CommerceProvider({ children }: { children: React.ReactNode }) {
@@ -79,13 +125,9 @@ export function CommerceProvider({ children }: { children: React.ReactNode }) {
         const storedCart = localStorage.getItem(CART_STORAGE_KEY)
         if (storedCart) {
           const parsed = JSON.parse(storedCart) as CartItem[]
-          // Ensure each item has a valid stable ID
-          const normalized = parsed.map((item) => ({
-            ...item,
-            id: item.id || generateLineId(item.productId, item.variantLabel, item.deploymentLabel || "cloud"),
-            currency: item.currency || "INR",
-          }))
-          setCart(normalized)
+          // Re-key onto the current identity and fold away any duplicates a
+          // bag saved under the old, configuration-bearing key is carrying.
+          setCart(collapseToOneLinePerProduct(parsed.map((item) => ({ ...item, currency: item.currency || "INR" }))))
         }
         const storedFavs = localStorage.getItem(FAVORITES_STORAGE_KEY)
         if (storedFavs) {
@@ -122,36 +164,34 @@ export function CommerceProvider({ children }: { children: React.ReactNode }) {
 
   const addToCart = React.useCallback((input: AddToCartInput) => {
     const deployment = input.deploymentLabel || "Cloud"
-    const lineId = input.id || generateLineId(input.productId, input.variantLabel, deployment)
+    const lineId = generateLineId(input.productId, deployment)
     const qtyToAdd = input.quantity && input.quantity > 0 ? input.quantity : 1
 
     // Mark line so its thumbnail starts hidden until the flight animation completes
     setLastAddedLineId(lineId)
 
     setCart((prev) => {
-      // One product is one line. An exact configuration match is the normal
-      // case; the fallback catches a bag saved before every entry point agreed
-      // on the product's default, where the same product could sit on two lines
-      // only because one of them carried no configuration at all.
-      const exactIdx = prev.findIndex((i) => i.id === lineId)
-      const existingIdx =
-        exactIdx > -1
-          ? exactIdx
-          : input.variantLabel
-            ? -1
-            : prev.findIndex((i) => i.productId === input.productId && i.deploymentLabel === deployment)
+      // One product is one line: adding it again updates that line instead of
+      // opening another. A fresh configuration replaces the old one, because
+      // that is what the customer just chose; otherwise the instance count
+      // goes up.
+      const existingIdx = prev.findIndex((item) => item.id === lineId || item.productId === input.productId)
       if (existingIdx > -1) {
+        const existing = prev[existingIdx]
         const updated = [...prev]
-        // A subscription is replaced, not accumulated: adding "3 months for 4
-        // users" over "1 month for 2 users" means the newer choice, never two
-        // copies of the same entitlement.
-        updated[existingIdx] = input.subscription
-          ? { ...updated[existingIdx], subscription: input.subscription, quantity: 1 }
-          : { ...updated[existingIdx], quantity: updated[existingIdx].quantity + qtyToAdd }
+        updated[existingIdx] = input.replaceConfiguration
+          ? {
+              ...existing,
+              id: lineId,
+              variantLabel: input.variantLabel,
+              config: input.config,
+              subscription: input.subscription,
+              quantity: qtyToAdd,
+            }
+          : { ...existing, id: lineId, quantity: existing.quantity + qtyToAdd }
         return updated
       }
 
-      // New distinct configuration line
       const newItem: CartItem = {
         id: lineId,
         productId: input.productId,
@@ -165,6 +205,7 @@ export function CommerceProvider({ children }: { children: React.ReactNode }) {
         image: input.image,
         category: input.category,
         ...(input.subscription ? { subscription: input.subscription } : {}),
+        ...(input.config ? { config: input.config } : {}),
       }
       return [...prev, newItem]
     })
@@ -177,36 +218,14 @@ export function CommerceProvider({ children }: { children: React.ReactNode }) {
   }, [])
 
   const updateVariant = React.useCallback((itemIdOrProductId: string, variantLabel: string) => {
-    setCart((prev) => {
-      const targetIdx = prev.findIndex(
-        (i) => i.id === itemIdOrProductId || i.productId === itemIdOrProductId
+    // The line's identity no longer depends on its configuration, so changing
+    // the configuration is a straight update — nothing to merge, nothing to
+    // re-key.
+    setCart((prev) =>
+      prev.map((item) =>
+        item.id === itemIdOrProductId || item.productId === itemIdOrProductId ? { ...item, variantLabel } : item
       )
-      if (targetIdx === -1) return prev
-
-      const target = prev[targetIdx]
-      const newLineId = generateLineId(target.productId, variantLabel, target.deploymentLabel)
-
-      // Check if a line with this new configuration already exists
-      const existingIdx = prev.findIndex((i) => i.id === newLineId && i.id !== target.id)
-      if (existingIdx > -1) {
-        // Merge quantities into that existing line and remove target
-        const updated = [...prev]
-        updated[existingIdx] = {
-          ...updated[existingIdx],
-          quantity: updated[existingIdx].quantity + target.quantity,
-        }
-        return updated.filter((_, idx) => idx !== targetIdx)
-      }
-
-      // Otherwise simply update the configuration and ID of the target
-      const updated = [...prev]
-      updated[targetIdx] = {
-        ...target,
-        id: newLineId,
-        variantLabel,
-      }
-      return updated
-    })
+    )
   }, [])
 
   const updateQuantity = React.useCallback((itemIdOrProductId: string, quantity: number) => {
@@ -222,6 +241,10 @@ export function CommerceProvider({ children }: { children: React.ReactNode }) {
       )
     )
   }, [removeFromCart])
+
+  const updateConfiguration = React.useCallback((lineId: string, config: CartConfiguration, variantLabel: string) => {
+    setCart((prev) => prev.map((item) => (item.id === lineId ? { ...item, config, variantLabel } : item)))
+  }, [])
 
   const updateSubscription = React.useCallback((lineId: string, patch: Partial<CartSubscription>) => {
     setCart((prev) =>
@@ -263,6 +286,7 @@ export function CommerceProvider({ children }: { children: React.ReactNode }) {
       updateVariant,
       updateQuantity,
       updateSubscription,
+      updateConfiguration,
       clearCart,
       cartCount,
       favorites,
@@ -282,6 +306,7 @@ export function CommerceProvider({ children }: { children: React.ReactNode }) {
       updateVariant,
       updateQuantity,
       updateSubscription,
+      updateConfiguration,
       clearCart,
       cartCount,
       favorites,

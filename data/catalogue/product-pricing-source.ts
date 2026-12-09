@@ -1,3 +1,4 @@
+import { EMPTY_CONFIGURATION } from "@/lib/pricing/configuration"
 import { DEFAULT_SUBSCRIPTION_TERMS, EMPTY_SUBSCRIPTION, type SubscriptionConfig } from "@/lib/pricing/subscription"
 import type { PriceVariant, ProductPricing } from "@/lib/pricing/types"
 
@@ -190,6 +191,7 @@ function toPricing(entry: SourceEntry): ProductPricing {
       taxInclusive: true,
       variants: [],
       subscription: entry.subscription ?? EMPTY_SUBSCRIPTION,
+      configuration: EMPTY_CONFIGURATION,
       showPrice: true,
       validUntil: null,
     }
@@ -209,6 +211,7 @@ function toPricing(entry: SourceEntry): ProductPricing {
     taxInclusive: true,
     variants,
     subscription: entry.subscription ?? EMPTY_SUBSCRIPTION,
+    configuration: EMPTY_CONFIGURATION,
     showPrice: true,
     validUntil: null,
   }

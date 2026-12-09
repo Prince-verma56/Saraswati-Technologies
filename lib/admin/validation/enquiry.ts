@@ -45,6 +45,15 @@ export const requisitionLineSchema = z.object({
   productTitle: z.string().trim().max(200),
   variantLabel: z.string().trim().max(80).optional(),
   quantity: z.number().int().min(1).max(10),
+  /** Access duration and user count, as two separate values. */
+  config: z
+    .object({
+      months: z.number().int().min(1).max(120),
+      monthsLabel: z.string().trim().max(60),
+      users: z.number().int().min(1).max(100_000),
+      usersLabel: z.string().trim().max(60),
+    })
+    .optional(),
   /**
    * Set only on a subscription line. The customer's choices only — the amount
    * is resolved on the server from `product_pricing`, and the coupon is

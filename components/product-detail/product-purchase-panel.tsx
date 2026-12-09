@@ -15,7 +15,10 @@ import { flyToCartDrawer } from "@/lib/fly-to-cart"
 import { useCurrency } from "@/components/providers/currency-provider"
 import { productPriceDisplay, resolveUnitPrice } from "@/lib/pricing/format"
 import { EMPTY_SUBSCRIPTION, publishedTerms } from "@/lib/pricing/subscription"
+import { defaultSelection, findCell, lowestCellAmount, sellsByMatrix } from "@/lib/pricing/configuration"
+import { MatrixConfigurator, type MatrixSelection } from "@/components/commerce/matrix-configurator"
 import { SubscriptionConfigurator, type SubscriptionSelection } from "@/components/commerce/subscription-configurator"
+import { SalesQuoteLink } from "@/components/commerce/sales-quote-link"
 import type { SubscriptionQuote } from "@/lib/pricing/subscription"
 import { cn } from "@/lib/utils"
 
@@ -42,6 +45,17 @@ export function ProductPurchasePanel({ product }: ProductPurchasePanelProps) {
   const subscriptionTerms = publishedTerms(subscription)
   const sellsSubscription = subscription.enabled && subscriptionTerms.length > 0
 
+  // Duration × users, with every combination explicitly priced.
+  const configuration = pricing?.configuration
+  const sellsMatrix = !sellsSubscription && sellsByMatrix(configuration)
+  const matrixDefault = configuration ? defaultSelection(configuration) : null
+  const [matrix, setMatrix] = React.useState<MatrixSelection>({
+    months: matrixDefault?.months ?? 1,
+    users: matrixDefault?.users ?? 1,
+    instances: 1,
+  })
+  const matrixCell = sellsMatrix && configuration ? findCell(configuration, matrix.months, matrix.users) : null
+
   const [selectedVariant, setSelectedVariant] = React.useState<string>(variants[0]?.label ?? "")
   const [quantity, setQuantity] = React.useState(1)
   const [isAdded, setIsAdded] = React.useState(false)
@@ -63,8 +77,20 @@ export function ProductPurchasePanel({ product }: ProductPurchasePanelProps) {
 
   const handleAddToCart = () => {
     const resolvedImage = getProductImage(product.slug) || product.image || product.visualUrl
-    const variantLabel = sellsSubscription ? undefined : variants.length > 0 ? selectedVariant : undefined
-    const targetLineId = generateLineId(product.id, variantLabel, product.deployment)
+    const matrixLabel =
+      sellsMatrix && configuration && matrixCell
+        ? `${configuration.durations.find((d) => d.months === matrixCell.months)?.label ?? `${matrixCell.months} Months`} · ${
+            configuration.userTiers.find((t) => t.users === matrixCell.users)?.label ?? `${matrixCell.users} Users`
+          }`
+        : undefined
+    const variantLabel = sellsSubscription
+      ? undefined
+      : sellsMatrix
+        ? matrixLabel
+        : variants.length > 0
+          ? selectedVariant
+          : undefined
+    const targetLineId = generateLineId(product.id, product.deployment)
 
     addToCart({
       id: targetLineId,
@@ -72,8 +98,21 @@ export function ProductPurchasePanel({ product }: ProductPurchasePanelProps) {
       productTitle: product.title,
       productSlug: product.slug,
       deploymentLabel: product.deployment,
+      // The panel submits the configuration the customer is looking at, so it
+      // replaces whatever the line held rather than stacking onto it.
+      replaceConfiguration: true,
       variantLabel,
-      quantity: sellsSubscription ? 1 : quantity,
+      quantity: sellsSubscription ? 1 : sellsMatrix ? matrix.instances : quantity,
+      ...(sellsMatrix && matrixCell && configuration
+        ? {
+            config: {
+              months: matrixCell.months,
+              monthsLabel: configuration.durations.find((d) => d.months === matrixCell.months)?.label ?? "",
+              users: matrixCell.users,
+              usersLabel: configuration.userTiers.find((t) => t.users === matrixCell.users)?.label ?? "",
+            },
+          }
+        : {}),
       ...(sellsSubscription
         ? {
             subscription: {
@@ -97,7 +136,7 @@ export function ProductPurchasePanel({ product }: ProductPurchasePanelProps) {
       showCartToast({
         title: product.title,
         configuration: sellsSubscription ? `${plan.months} month${plan.months === 1 ? "" : "s"} · ${plan.users} user${plan.users === 1 ? "" : "s"}` : variantLabel,
-        quantity: sellsSubscription ? 1 : quantity,
+        quantity: sellsSubscription ? 1 : sellsMatrix ? matrix.instances : quantity,
       })
     const sourceEl = prefersReducedMotion || typeof document === "undefined" ? null : document.getElementById("product-hero-image")
 
@@ -126,9 +165,16 @@ export function ProductPurchasePanel({ product }: ProductPurchasePanelProps) {
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-              {sellsSubscription ? "From" : display.hasAmount ? display.label ?? "Listed price" : "Commercial terms"}
+              {sellsSubscription || sellsMatrix ? "From" : display.hasAmount ? display.label ?? "Listed price" : "Commercial terms"}
             </span>
-            {sellsSubscription && subscription.unitAmount !== null ? (
+            {sellsMatrix && lowestCellAmount(configuration) !== null ? (
+              <p className="mt-1 flex flex-wrap items-baseline gap-x-2">
+                <span className="text-[2rem] font-bold leading-none tracking-[-0.035em] text-ink">
+                  {price(lowestCellAmount(configuration)!)?.text}
+                </span>
+                <span className="text-[13px] font-medium text-muted-foreground">lowest listed configuration</span>
+              </p>
+            ) : sellsSubscription && subscription.unitAmount !== null ? (
               <p className="mt-1 flex flex-wrap items-baseline gap-x-2">
                 <span className="text-[2rem] font-bold leading-none tracking-[-0.035em] text-ink">{price(subscription.unitAmount)?.text}</span>
                 <span className="text-[13px] font-medium text-muted-foreground">per user / month</span>
@@ -142,7 +188,7 @@ export function ProductPurchasePanel({ product }: ProductPurchasePanelProps) {
             ) : (
               <p className="mt-1 text-[1.375rem] font-bold leading-tight tracking-[-0.025em] text-ink">{display.callToAction}</p>
             )}
-            {!sellsSubscription && display.taxAmountInBase !== null && (
+            {!sellsSubscription && !sellsMatrix && display.taxAmountInBase !== null && (
               <p className="mt-1.5 text-[11.5px] text-muted-foreground">
                 {display.taxOverride ??
                   `${display.taxInclusive ? "Price incl." : "Plus"} GST (${display.taxRatePercent}%) ${price(display.taxAmountInBase)?.text}`}
@@ -154,14 +200,24 @@ export function ProductPurchasePanel({ product }: ProductPurchasePanelProps) {
             Available
           </Badge>
         </div>
-        {!sellsSubscription && !display.hasAmount && (
+        {!sellsSubscription && !sellsMatrix && !display.hasAmount && (
           <p className="mt-2.5 text-[12px] leading-relaxed text-muted-foreground">
             No price is published for this system. Tell us the landscape you need and we will confirm the commercials.
           </p>
         )}
       </div>
 
-      {sellsSubscription ? (
+      {sellsMatrix && configuration ? (
+        <MatrixConfigurator
+          productTitle={product.title}
+          productSlug={product.slug}
+          config={configuration}
+          value={matrix}
+          onChange={setMatrix}
+          taxRatePercent={pricing?.taxRatePercent ?? null}
+          taxInclusive={pricing?.taxInclusive ?? true}
+        />
+      ) : sellsSubscription ? (
         <SubscriptionConfigurator
           productSlug={product.slug}
           config={subscription}
@@ -251,10 +307,25 @@ export function ProductPurchasePanel({ product }: ProductPurchasePanelProps) {
         </>
       )}
 
+      {/* The same standing offer on products that are not configured by grid:
+          the discount for a longer term or a larger team applies to the whole
+          catalogue, not only to the products with a duration × users menu. */}
+      {!sellsMatrix && (
+        <SalesQuoteLink
+          productTitle={product.title}
+          selection={
+            sellsSubscription
+              ? [`Subscription: ${plan.months} month(s)`, `Users: ${plan.users}`]
+              : [`Configuration: ${selectedVariant || "Standard"}`, `Instances: ${quantity}`]
+          }
+        />
+      )}
+
       {/* Actions */}
       <div className="space-y-2.5 pt-1">
         <Button
           size="lg"
+          disabled={sellsMatrix && matrixCell === null}
           onClick={handleAddToCart}
           className={cn(
             "h-12 w-full gap-2 text-sm font-bold transition-all",
@@ -269,7 +340,11 @@ export function ProductPurchasePanel({ product }: ProductPurchasePanelProps) {
           ) : (
             <>
               <ShoppingCart className="size-4" />
-              {sellsSubscription ? "Add subscription to bag" : "Add to bag"}
+              {sellsSubscription
+                ? "Add subscription to bag"
+                : sellsMatrix && matrixCell === null
+                  ? "Quoted by our sales team"
+                  : "Add to bag"}
             </>
           )}
         </Button>

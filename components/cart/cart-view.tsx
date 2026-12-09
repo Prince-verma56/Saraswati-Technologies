@@ -5,6 +5,8 @@ import { AnimatePresence, motion } from "motion/react"
 import Link from "next/link"
 import { useCommerce } from "@/components/providers/commerce-provider"
 import { SubscriptionConfigurator } from "@/components/commerce/subscription-configurator"
+import { MatrixConfigurator } from "@/components/commerce/matrix-configurator"
+import { findCell } from "@/lib/pricing/configuration"
 import { usePricingMap } from "@/components/providers/pricing-provider"
 import { useCartPricing } from "@/hooks/use-cart-pricing"
 import { useCurrency } from "@/components/providers/currency-provider"
@@ -24,7 +26,8 @@ import { useReducedMotion } from "@/hooks/use-reduced-motion"
 
 export function CartView() {
   const prefersReducedMotion = useReducedMotion()
-  const { cart, removeFromCart, updateVariant, updateQuantity, updateSubscription, clearCart, cartCount } = useCommerce()
+  const { cart, removeFromCart, updateVariant, updateQuantity, updateSubscription, updateConfiguration, clearCart, cartCount } =
+    useCommerce()
   const pricingMap = usePricingMap()
   const { lines, pricedTotal, quoteCount, everyLinePriced } = useCartPricing()
   const { price, basePrice, base, currency } = useCurrency()
@@ -122,7 +125,21 @@ export function CartView() {
                   </Link>
 
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                    {item.subscription ? (
+                    {item.config ? (
+                      <>
+                        <span>
+                          Access duration: <strong className="text-ink">{item.config.monthsLabel}</strong>
+                        </span>
+                        <span>•</span>
+                        <span>
+                          Users: <strong className="text-ink">{item.config.usersLabel}</strong>
+                        </span>
+                        <span>•</span>
+                        <span>
+                          Instances: <strong className="text-ink">{item.quantity}</strong>
+                        </span>
+                      </>
+                    ) : item.subscription ? (
                       <>
                         <span>
                           Subscription:{" "}
@@ -158,7 +175,38 @@ export function CartView() {
                       count, so it gets the configurator instead of the
                       configuration chips and the instance stepper — an
                       "instance" of a learning entitlement means nothing. */}
-                  {item.subscription && pricingMap[item.productSlug]?.subscription.enabled ? (
+                  {item.isMatrix && item.config && pricingMap[item.productSlug] ? (
+                    /* A grid line is re-configured in place: duration, users and
+                       instances are three independent controls, exactly as on
+                       the product page, and each change re-reads the published
+                       cell rather than scaling the old price. */
+                    <div className="mt-3 border-t border-border/60 pt-3">
+                      <MatrixConfigurator
+                        variant="inline"
+                        productTitle={item.productTitle}
+                        productSlug={item.productSlug}
+                        config={pricingMap[item.productSlug]!.configuration}
+                        value={{ months: item.config.months, users: item.config.users, instances: item.quantity }}
+                        onChange={(next) => {
+                          const configuration = pricingMap[item.productSlug]!.configuration
+                          const cell = findCell(configuration, next.months, next.users)
+                          if (!cell) return
+                          const monthsLabel = configuration.durations.find((d) => d.months === next.months)?.label ?? ""
+                          const usersLabel = configuration.userTiers.find((t) => t.users === next.users)?.label ?? ""
+                          if (next.months !== item.config!.months || next.users !== item.config!.users) {
+                            updateConfiguration(
+                              item.id,
+                              { months: next.months, monthsLabel, users: next.users, usersLabel },
+                              `${monthsLabel} · ${usersLabel}`
+                            )
+                          }
+                          if (next.instances !== item.quantity) updateQuantity(item.id, next.instances)
+                        }}
+                        taxRatePercent={pricingMap[item.productSlug]?.taxRatePercent ?? null}
+                        taxInclusive={pricingMap[item.productSlug]?.taxInclusive ?? true}
+                      />
+                    </div>
+                  ) : item.subscription && pricingMap[item.productSlug]?.subscription.enabled ? (
                     <div className="mt-3 border-t border-border/60 pt-3">
                       <SubscriptionConfigurator
                         variant="inline"

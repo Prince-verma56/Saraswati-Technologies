@@ -47,6 +47,11 @@ export const PERMISSION_RESOURCES = {
     description: "Discount codes, their eligibility rules, validity window and redemption limits.",
     actions: ["view", "create", "edit", "delete"],
   },
+  email: {
+    label: "E-mail",
+    description: "Transactional e-mail templates, the delivery log and test sends.",
+    actions: ["view", "edit", "manage"],
+  },
   case_studies: {
     label: "Case Studies",
     description: "Client case studies and galleries.",

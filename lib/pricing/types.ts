@@ -8,6 +8,7 @@
  * no stated duration and must never be rendered as "/month".
  */
 
+import { EMPTY_CONFIGURATION, type ProductConfiguration } from "./configuration"
 import { EMPTY_SUBSCRIPTION, type SubscriptionConfig } from "./subscription"
 
 export const PRICING_MODES = ["fixed", "from", "quote", "contact"] as const
@@ -66,6 +67,12 @@ export interface ProductPricing {
    * Disabled on every other product, in which case nothing reads it.
    */
   subscription: SubscriptionConfig
+  /**
+   * Access duration × user count, as two independent axes with explicitly
+   * published prices. Used when `configuration.mode` is "matrix"; otherwise the
+   * product keeps its single amount or its fused variant list.
+   */
+  configuration: ProductConfiguration
   /** Hides the price everywhere on the public site without losing the stored value. */
   showPrice: boolean
   /** ISO date; after it passes the price is treated as unverified and hidden. */
@@ -99,6 +106,7 @@ export const EMPTY_PRODUCT_PRICING = (slug: string): ProductPricing => ({
   taxInclusive: true,
   variants: [],
   subscription: EMPTY_SUBSCRIPTION,
+  configuration: EMPTY_CONFIGURATION,
   showPrice: true,
   validUntil: null,
 })

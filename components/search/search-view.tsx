@@ -68,7 +68,7 @@ export function SearchView() {
 
     const resolvedImage =
       getProductImage(product.slug) || product.image || product.visualUrl
-    const targetLineId = generateLineId(product.id, undefined, product.deployment)
+    const targetLineId = generateLineId(product.id, product.deployment)
 
     addToCart({
       id: targetLineId,

@@ -1,4 +1,5 @@
 import { z } from "zod"
+import { CONFIGURATION_MODES } from "@/lib/pricing/configuration"
 import { DEFAULT_SUBSCRIPTION_TERMS } from "@/lib/pricing/subscription"
 import { PRICING_MODES } from "@/lib/pricing/types"
 
@@ -127,6 +128,12 @@ export const productPricingInputSchema = z
     pricingNotes: trimmed(2000),
     variants: z.array(priceVariantSchema).max(12, "Add at most 12 configuration options."),
     subscription: subscriptionSchema,
+    /**
+     * How this product is configured. "legacy" keeps the fused variant list,
+     * "matrix" uses the duration × users grid, "formula" the subscription
+     * block, "flat" a single amount with nothing to choose.
+     */
+    configurationMode: z.enum(CONFIGURATION_MODES),
     validUntil: isoDate,
   })
   .superRefine(requireAmountForPricedModes)

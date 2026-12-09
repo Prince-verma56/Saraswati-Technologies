@@ -42,9 +42,38 @@ const envSchema = z.object({
   S3_BUCKET: optionalString,
   S3_ACCESS_KEY_ID: optionalString,
   S3_SECRET_ACCESS_KEY: optionalString,
-  MAIL_PROVIDER: z.enum(["none", "resend"]).default("none"),
+  /**
+   * "smtp" sends through Nodemailer (Gmail in development, the client's own
+   * mailbox later — only the variables change). "resend" is the original HTTP
+   * provider. "none" disables delivery without breaking anything: callers fall
+   * back to administrator-assisted delivery.
+   */
+  MAIL_PROVIDER: z.enum(["none", "resend", "smtp"]).default("none"),
   RESEND_API_KEY: optionalString,
   MAIL_FROM: optionalString,
+
+  // SMTP. The password is a Google App Password in development: it grants
+  // account access, so it is server-only and never logged.
+  SMTP_HOST: optionalString,
+  SMTP_PORT: z.coerce.number().int().min(1).max(65_535).default(465),
+  SMTP_SECURE: z
+    .string()
+    .optional()
+    .transform((value) => value !== "false")
+    .pipe(z.boolean()),
+  SMTP_USER: optionalString,
+  SMTP_PASSWORD: optionalString,
+  EMAIL_FROM_NAME: z.string().default("Saraswati Technologies"),
+  EMAIL_FROM_ADDRESS: optionalString,
+  /** Where internal notifications go. Falls back to the sender address. */
+  ADMIN_NOTIFICATION_EMAIL: optionalString,
+
+  /**
+   * Payments are simulated unless this is deliberately set to "live".
+   * Server-only: a request can never switch modes, and demo mode never
+   * contacts the payment provider nor moves money.
+   */
+  PAYMENT_MODE: z.enum(["demo", "live"]).default("demo"),
 })
 
 export type ServerEnv = z.infer<typeof envSchema>

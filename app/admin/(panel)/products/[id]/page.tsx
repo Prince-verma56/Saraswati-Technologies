@@ -2,6 +2,7 @@ import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { ExternalLink } from "lucide-react"
+import { EMPTY_CONFIGURATION } from "@/lib/pricing/configuration"
 import { ProductEditor } from "@/components/admin/products/product-editor"
 import { ProductActions } from "@/components/admin/products/product-actions"
 import { AccessDenied, Badge, PageHeader, StatusBadge } from "@/components/admin/ui/primitives"
@@ -116,6 +117,8 @@ function priceSummary(record: Awaited<ReturnType<typeof getProductPricing>>): st
     taxInclusive: pricing.taxInclusive,
     variants: pricing.variants,
     subscription: pricing.subscription,
+    // The admin summary line only needs the headline figure, never the grid.
+    configuration: EMPTY_CONFIGURATION,
     showPrice: pricing.showPrice,
     validUntil: pricing.validUntil,
   })

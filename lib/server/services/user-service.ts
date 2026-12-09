@@ -154,8 +154,8 @@ export async function inviteUser(admin: AdminContext, input: { name: string; ema
           subject: "You have been invited to the Saraswati Technologies admin panel",
           text: `Hello ${input.name},\n\nAn administrator account has been created for you. Set your password within 72 hours:\n${result.inviteUrl}\n`,
         })
-      : false
-    return { ...result, emailed }
+      : { ok: false }
+    return { ...result, emailed: emailed.ok }
   } catch (error) {
     if (isUniqueViolation(error)) throw new ActionError("conflict", "An administrator with this e-mail already exists.", { email: ["This e-mail is already registered."] })
     throw error
@@ -255,8 +255,8 @@ export async function issuePasswordResetLink(admin: AdminContext, userId: string
   })
   const emailed = isMailConfigured()
     ? await sendMail({ to: result.email, subject: "Reset your Saraswati Technologies admin password", text: `Hello ${result.name},\n\nUse this link within 60 minutes to choose a new password:\n${result.resetUrl}\n` })
-    : false
-  return { resetUrl: result.resetUrl, emailed }
+    : { ok: false }
+  return { resetUrl: result.resetUrl, emailed: emailed.ok }
 }
 
 export async function countAdministrators(): Promise<{ total: number; active: number }> {
