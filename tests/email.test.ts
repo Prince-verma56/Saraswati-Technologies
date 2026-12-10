@@ -1,14 +1,25 @@
 import assert from "node:assert/strict"
 import { after, describe, it } from "node:test"
 import { eq, like } from "drizzle-orm"
-import { DELIBERATELY_ABSENT, EMAIL_TEMPLATES, templateDefinition } from "@/lib/email/catalogue"
+import { blockedReason, DELIBERATELY_ABSENT, EMAIL_TEMPLATES, templateDefinition } from "@/lib/email/catalogue"
 import { escapeHtml, placeholdersUsed, renderEmail, substitute } from "@/lib/server/email/render"
 import { amountInWords, demoInvoiceSnapshot, demoPlaceholders } from "@/lib/server/email/samples"
 import { renderInvoicePdf } from "@/lib/server/invoice/pdf"
+import { applyDemoOverride } from "@/lib/server/mail"
+import { emailImageUrl, resolveEmailImages } from "@/lib/server/email/brand"
 import { getDb } from "@/lib/server/db/client"
 import { emailLog } from "@/lib/server/db/schema"
 
 const SELLER = { name: "Test Seller", addressLines: ["Line one"], gstin: "08BPSPK5020C1Z1" }
+const COMPANY = {
+  name: "Saraswati Technologies",
+  descriptor: "SAP hosting and managed Basis support",
+  address: "Jaipur, Rajasthan",
+  phone: "+91 00000 00000",
+  supportEmail: "support@example.com",
+  businessHours: "Mon-Sat, 9:30-18:30",
+  siteUrl: "https://example.com",
+}
 
 describe("the template catalogue", () => {
   it("has no duplicate keys", () => {
@@ -47,9 +58,23 @@ describe("the template catalogue", () => {
     for (const entry of DELIBERATELY_ABSENT) assert.ok(entry.reason.length > 20)
   })
 
-  it("only attaches the invoice to the invoice message", () => {
+  it("attaches the invoice only where a payment has actually completed", () => {
     const attaching = EMAIL_TEMPLATES.filter((template) => template.attachesInvoice).map((t) => t.key)
-    assert.deepEqual(attaching, ["invoice_issued"])
+    // The confirmation carries the invoice, so a paid order sends one message
+    // rather than two about the same event; `invoice_issued` covers a document
+    // genuinely raised later. Nothing else may carry a document: an unpaid or
+    // failed order has no invoice to send.
+    assert.deepEqual(attaching.sort(), ["invoice_issued", "payment_successful"])
+  })
+
+  it("never attaches a document to an unpaid, failed or cancelled order", () => {
+    for (const template of EMAIL_TEMPLATES) {
+      if (!template.attachesInvoice) continue
+      assert.ok(
+        !/pending|failed|cancelled|created/.test(template.key),
+        `${template.key} must not carry an invoice: nothing has been paid`
+      )
+    }
   })
 })
 
@@ -77,9 +102,7 @@ describe("rendering is substitution, never evaluation", () => {
       body: "First paragraph.\n\nSecond paragraph.",
       ctaLabel: "Open",
       ctaUrl: "https://example.com/x",
-      companyName: "Saraswati Technologies",
-      siteUrl: "https://example.com",
-      supportEmail: "support@example.com",
+      company: COMPANY,
     })
     assert.ok(rendered.html.includes("<!doctype html>"))
     assert.ok(rendered.text.includes("First paragraph."))
@@ -98,9 +121,7 @@ describe("rendering is substitution, never evaluation", () => {
       ctaUrl: "",
       demoNotice: "Simulated transaction.",
       redirectedFrom: "real.customer@example.com",
-      companyName: "C",
-      siteUrl: "https://example.com",
-      supportEmail: "s@example.com",
+      company: COMPANY,
     })
     assert.ok(rendered.html.includes("real.customer@example.com"))
     assert.ok(rendered.html.includes("Demo message."))
@@ -201,5 +222,305 @@ describe("sample data is obviously a rehearsal", () => {
       assert.ok(templateDefinition(template.key), `${template.key} is not resolvable`)
     }
     assert.equal(templateDefinition("not_a_template"), undefined)
+  })
+})
+
+describe("the demo recipient override", () => {
+  const CUSTOMER = "a.real.customer@some-other-domain.example"
+  const INBOX = "support@saraswatitechnologies.in"
+  const ON = { demo: true, inbox: INBOX }
+  const OFF = { demo: false, inbox: INBOX }
+
+  it("leaves a message untouched when demo mode is off", () => {
+    const { message, headers } = applyDemoOverride({ to: CUSTOMER, subject: "Your order", text: "Thank you." }, OFF)
+    assert.equal(message.to, CUSTOMER)
+    assert.equal(message.subject, "Your order")
+    assert.equal(headers, undefined)
+  })
+
+  it("redirects a customer message to the demo inbox", () => {
+    const { message } = applyDemoOverride({ to: CUSTOMER, subject: "Your order", text: "Thank you." }, ON)
+    assert.equal(message.to, INBOX)
+    assert.notEqual(message.to, CUSTOMER)
+  })
+
+  it("redirects a message that no template produced", () => {
+    // The administrator invitation and password reset call sendMail directly.
+    // They must meet the same gate, or they are a way around it.
+    const { message } = applyDemoOverride({ to: CUSTOMER, subject: "Reset your password", text: "Use this link." }, ON)
+    assert.equal(message.to, INBOX)
+    assert.ok(message.text.startsWith("[DEMO]"), "an untemplated message must still be labelled")
+    assert.ok(message.text.includes(CUSTOMER), "the body must say who it was meant for")
+  })
+
+  it("marks the subject once, however the message arrives", () => {
+    const fresh = applyDemoOverride({ to: CUSTOMER, subject: "Your order", text: "x" }, ON)
+    assert.equal(fresh.message.subject, "[DEMO] Your order")
+
+    const marked = applyDemoOverride({ to: CUSTOMER, subject: "[DEMO] Your order", text: "x", demoLabelled: true }, ON)
+    assert.equal(marked.message.subject, "[DEMO] Your order")
+  })
+
+  it("does not label a templated message twice", () => {
+    const { message } = applyDemoOverride(
+      { to: CUSTOMER, subject: "[DEMO] Your order", text: "Thank you.", demoLabelled: true },
+      ON
+    )
+    assert.equal(message.text, "Thank you.")
+  })
+
+  it("keeps the intended recipient as internal metadata only", () => {
+    const { headers } = applyDemoOverride({ to: CUSTOMER, subject: "Your order", text: "x" }, ON)
+    assert.equal(headers?.["X-Saraswati-Demo"], "true")
+    assert.equal(headers?.["X-Saraswati-Intended-Recipient"], CUSTOMER)
+  })
+
+  it("redirects an attachment along with its message", () => {
+    const { message } = applyDemoOverride(
+      {
+        to: CUSTOMER,
+        subject: "Your invoice",
+        text: "x",
+        attachments: [{ filename: "invoice.pdf", content: Buffer.from("%PDF"), contentType: "application/pdf" }],
+      },
+      ON
+    )
+    assert.equal(message.to, INBOX)
+    assert.equal(message.attachments?.length, 1)
+  })
+
+  it("refuses to deliver rather than fall through to the customer", () => {
+    // With no demo inbox configured, delivering as addressed would contact the
+    // real customer. An empty recipient makes sendMail fail instead.
+    const { message } = applyDemoOverride({ to: CUSTOMER, subject: "Your order", text: "x" }, { demo: true, inbox: "" })
+    assert.equal(message.to, "")
+  })
+})
+
+describe("the design system", () => {
+  const BASE = {
+    subject: "Payment received",
+    preheader: "Your payment is confirmed.",
+    heading: "Payment Successfully Received",
+    body: "Hello Demo Customer,\n\nWe have received your payment.",
+    ctaLabel: "View your order",
+    ctaUrl: "https://example.com/orders/token",
+    company: COMPANY,
+  }
+
+  const PRODUCTS = [
+    {
+      title: "SAP S/4HANA 2025 with Fiori (FAA)",
+      category: "Cloud · ERP Solutions",
+      imageUrl: "https://example.com/images/s4hana.png",
+      chips: [
+        { label: "Access duration", value: "1 Month" },
+        { label: "Users", value: "50 Users" },
+        { label: "Instances", value: "1" },
+      ],
+      lineTotal: "₹1,77,000",
+    },
+    {
+      title: "SAP ECC 6.0 EHP8 IDES",
+      chips: [{ label: "Instances", value: "2" }],
+      lineTotal: "₹7,080",
+    },
+  ]
+
+  const SUMMARY = {
+    lines: [
+      { label: "Taxable value", value: "₹1,56,000" },
+      { label: "GST @ 18%", value: "₹28,080" },
+      { label: "Coupon SAVE10", value: "−₹2,000", discount: true },
+    ],
+    total: { label: "Total", value: "₹1,84,080", note: "Listed prices include GST at 18%." },
+  }
+
+  it("keeps the content column at the 600px e-mail width", () => {
+    assert.match(renderEmail(BASE).html, /max-width:600px/)
+  })
+
+  it("builds the layout from tables, not flexbox or grid", () => {
+    const html = renderEmail(BASE).html
+    assert.ok(html.includes('role="presentation"'), "the layout tables must be marked presentational")
+    assert.ok(!/display:\s*(flex|grid)/.test(html), "flexbox and grid do not render in Outlook")
+  })
+
+  it("carries no script and no remote stylesheet", () => {
+    const html = renderEmail(BASE).html
+    assert.ok(!/<script/i.test(html))
+    assert.ok(!/<link\b/i.test(html))
+    assert.ok(!/\son[a-z]+=/i.test(html), "no inline event handlers")
+  })
+
+  it("renders a card per system, with its configuration as separate values", () => {
+    const html = renderEmail({ ...BASE, products: PRODUCTS }).html
+    assert.ok(html.includes("SAP S/4HANA 2025 with Fiori (FAA)"))
+    assert.ok(html.includes("SAP ECC 6.0 EHP8 IDES"))
+    for (const label of ["Access duration", "Users", "Instances"]) {
+      assert.ok(html.includes(label), `${label} must be shown as its own value`)
+    }
+    assert.ok(html.includes("1 Month") && html.includes("50 Users"))
+  })
+
+  it("falls back to a branded tile rather than a broken image", () => {
+    const html = renderEmail({ ...BASE, products: PRODUCTS }).html
+    // One product has an image, one has none: exactly one <img> for a product.
+    const sources = [...html.matchAll(/<img[^>]+src="([^"]*)"/g)].map((match) => match[1])
+    assert.ok(sources.includes("https://example.com/images/s4hana.png"))
+    assert.ok(!sources.some((src) => src.trim() === ""), "an empty src is a broken image")
+    // The second card shows its monogram instead.
+    assert.ok(html.includes(">EC<") || html.includes(">E6<"), "the fallback tile must carry a monogram")
+  })
+
+  it("never links an image it cannot guarantee will load", () => {
+    const html = renderEmail({
+      ...BASE,
+      products: [{ title: "SAP BTP", chips: [], lineTotal: "₹11,800" }],
+    }).html
+    assert.ok(!/<img[^>]+src="(?!cid:)[^"]*localhost/.test(html))
+  })
+
+  it("shows every pricing line and highlights the total", () => {
+    const html = renderEmail({ ...BASE, summary: SUMMARY }).html
+    for (const line of SUMMARY.lines) {
+      assert.ok(html.includes(line.label), `${line.label} is missing`)
+      assert.ok(html.includes(line.value), `${line.value} is missing`)
+    }
+    assert.ok(html.includes("₹1,84,080"))
+    assert.ok(html.includes("Listed prices include GST at 18%."))
+  })
+
+  it("states a discount in its own colour", () => {
+    const html = renderEmail({ ...BASE, summary: SUMMARY }).html
+    assert.match(html, /color:#0a6b45[^"]*">−₹2,000/)
+  })
+
+  it("shows status badges and never invents one", () => {
+    const html = renderEmail({
+      ...BASE,
+      tone: "success",
+      badges: [
+        { label: "Payment successful", tone: "success" as const },
+        { label: "Order confirmed", tone: "success" as const },
+      ],
+    }).html
+    assert.ok(html.includes("Payment successful"))
+    assert.ok(html.includes("Order confirmed"))
+  })
+
+  it("puts verified company detail in the footer", () => {
+    const html = renderEmail(BASE).html
+    assert.ok(html.includes(COMPANY.address))
+    assert.ok(html.includes(COMPANY.supportEmail))
+    assert.ok(html.includes(COMPANY.businessHours))
+  })
+
+  it("gives a flat colour before every gradient, for Outlook", () => {
+    const html = renderEmail(BASE).html
+    for (const match of html.matchAll(/style="([^"]*linear-gradient[^"]*)"/g)) {
+      assert.match(match[1], /background-color:#[0-9a-f]{6}/i)
+    }
+  })
+
+  it("repeats the whole message in plain text", () => {
+    const { text } = renderEmail({ ...BASE, products: PRODUCTS, summary: SUMMARY, meta: [{ label: "Order", value: "ST-DEMO-000042" }] })
+    assert.ok(text.includes("SAP S/4HANA 2025 with Fiori (FAA)"))
+    assert.ok(text.includes("Access duration: 1 Month"))
+    assert.ok(text.includes("Users: 50 Users"))
+    assert.ok(text.includes("Total: ₹1,84,080"))
+    assert.ok(text.includes("Order: ST-DEMO-000042"))
+    assert.ok(text.includes("https://example.com/orders/token"))
+    assert.ok(!text.includes("<"), "the text alternative must not contain markup")
+  })
+})
+
+describe("cart and browsing activity cannot be e-mailed", () => {
+  const CART_KEYS = ["cart_item_added", "cart_item_removed", "cart_updated", "checkout_opened", "product_viewed"]
+
+  it("refuses every blocked key, so no sender can resolve one", () => {
+    for (const key of CART_KEYS) {
+      assert.equal(templateDefinition(key), undefined, `${key} must not resolve to a template`)
+      assert.ok(blockedReason(key), `${key} must record why it is refused`)
+    }
+  })
+
+  it("keeps blocked keys out of the catalogue the admin panel lists", () => {
+    const listed = new Set(EMAIL_TEMPLATES.map((template) => template.key))
+    for (const key of CART_KEYS) assert.ok(!listed.has(key), `${key} must not be offered to an administrator`)
+  })
+
+  it("states a reason for every absence, so it reads as a decision", () => {
+    for (const entry of DELIBERATELY_ABSENT) assert.ok(entry.reason.length > 30, `${entry.key} needs a real reason`)
+  })
+})
+
+describe("every order message declares what it shows", () => {
+  it("gives the order templates the placeholders their cards need", () => {
+    for (const template of EMAIL_TEMPLATES.filter((item) => item.showsOrder)) {
+      assert.ok(
+        template.placeholders.includes("order_total") || template.placeholders.includes("order_number"),
+        `${template.key} shows an order but declares no order placeholders`
+      )
+    }
+  })
+
+  it("only attaches the invoice where the copy says it is attached", () => {
+    for (const template of EMAIL_TEMPLATES) {
+      if (!template.attachesInvoice) continue
+      assert.match(template.body + template.preheader, /attach/i, `${template.key} attaches a PDF without saying so`)
+    }
+  })
+})
+
+describe("product images always resolve to something that renders", () => {
+  it("passes an absolute URL and a site path through, and refuses a guess", () => {
+    assert.equal(emailImageUrl("https://cdn.example.com/a.png"), "https://cdn.example.com/a.png")
+    assert.equal(emailImageUrl("/images/generated/products/sap-ecc.png"), "/images/generated/products/sap-ecc.png")
+    // A media-library UUID is not a path: guessing one becomes a broken image.
+    assert.equal(emailImageUrl("0f9a2d64-1f2b-4a7e-9a1f-9f4a0c2b7a11"), undefined)
+    assert.equal(emailImageUrl(""), undefined)
+    assert.equal(emailImageUrl(null), undefined)
+  })
+
+  it("attaches a built thumbnail and references it by cid", async () => {
+    const { items, attachments } = await resolveEmailImages([
+      { imageUrl: "/images/generated/products/sap-ecc.png" },
+    ])
+    assert.equal(attachments.length, 1)
+    assert.equal(attachments[0].contentType, "image/png")
+    assert.ok(attachments[0].content.length > 0)
+    assert.equal(items[0].imageUrl, `cid:${attachments[0].cid}`)
+  })
+
+  it("attaches one copy of an image used twice", async () => {
+    const reference = "/images/generated/products/sap-btp.png"
+    const { items, attachments } = await resolveEmailImages([{ imageUrl: reference }, { imageUrl: reference }])
+    assert.equal(attachments.length, 1)
+    assert.equal(items[0].imageUrl, items[1].imageUrl)
+  })
+
+  it("drops a reference it cannot resolve, so the card falls back to its tile", async () => {
+    const { items, attachments } = await resolveEmailImages([{ imageUrl: "/images/does-not-exist.png" }])
+    assert.equal(attachments.length, 0)
+    assert.equal(items[0].imageUrl, undefined)
+  })
+
+  it("never reads outside the thumbnail folder", async () => {
+    const { attachments } = await resolveEmailImages([
+      { imageUrl: "/../../../../.env.local" },
+      { imageUrl: "/images/../../package.json" },
+    ])
+    assert.equal(attachments.length, 0, "a traversal attempt must resolve to nothing")
+  })
+
+  it("leaves an already-resolved source alone", async () => {
+    const { items, attachments } = await resolveEmailImages([
+      { imageUrl: "cid:already-attached" },
+      { imageUrl: "https://cdn.example.com/a.png" },
+    ])
+    assert.equal(attachments.length, 0)
+    assert.equal(items[0].imageUrl, "cid:already-attached")
+    assert.equal(items[1].imageUrl, "https://cdn.example.com/a.png")
   })
 })

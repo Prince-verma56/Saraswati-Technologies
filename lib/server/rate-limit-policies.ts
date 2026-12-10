@@ -36,6 +36,26 @@ export const RATE_LIMIT_POLICIES = {
   /** Public contact form and quotation requests. */
   publicEnquiry: { limit: 5, windowSeconds: 10 * 60, blockSeconds: 30 * 60 },
 
+  // ── Customer accounts ───────────────────────────────────────────────────
+  /** Customer registration from one address: stops bulk account creation. */
+  customerRegister: { limit: 5, windowSeconds: 60 * 60, blockSeconds: 60 * 60 },
+  /** Customer sign-in attempts from one address. */
+  customerLoginIp: { limit: 30, windowSeconds: 15 * 60, blockSeconds: 15 * 60 },
+  /** Failures for one customer account from one address. */
+  customerLoginAccount: { limit: 8, windowSeconds: 15 * 60, blockSeconds: 15 * 60 },
+  /**
+   * Verification e-mails for one address.
+   *
+   * Tight because the resend form is an e-mail cannon pointed at whoever is
+   * named: without a limit, anyone can have us deliver a stranger hundreds of
+   * messages, and our sending reputation pays for it.
+   */
+  customerVerifyResend: { limit: 3, windowSeconds: 60 * 60, blockSeconds: 60 * 60 },
+  /** Password-reset requests for one address. */
+  customerResetRequest: { limit: 3, windowSeconds: 60 * 60, blockSeconds: 60 * 60 },
+  /** Reset submissions from one address: stops token guessing. */
+  customerResetSubmit: { limit: 10, windowSeconds: 60 * 60, blockSeconds: 60 * 60 },
+
   /**
    * Coupon code attempts from one address. Deliberately tight: without a limit
    * the apply box is a free oracle for guessing codes.

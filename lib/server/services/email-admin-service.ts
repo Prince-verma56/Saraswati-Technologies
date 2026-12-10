@@ -5,8 +5,9 @@ import { recordAudit } from "../audit"
 import { getDb } from "../db/client"
 import { emailLog, emailTemplates } from "../db/schema"
 import { ActionError } from "../errors"
-import { adminNotificationAddress, isMailConfigured } from "../mail"
-import { demoInvoiceSnapshot, demoPlaceholders, DEMO_ORDER_ROWS } from "../email/samples"
+import { demoRecipient, emailDemoMode, isMailConfigured } from "../mail"
+import { BRAND_LOGO_PUBLIC_PATH } from "../email/brand"
+import { demoContentFor, demoInvoiceSnapshot, demoPlaceholders } from "../email/samples"
 import { ensureEmailTemplates, prepareTemplate, sendTemplate, unknownPlaceholders } from "../email/service"
 import { renderInvoicePdf } from "../invoice/pdf"
 import { readBusinessIdentity, readCompanySettings } from "./settings-service"
@@ -66,18 +67,30 @@ export async function listEmailTemplates(): Promise<EmailTemplateRow[]> {
   })
 }
 
-/** Renders a template against the demo data, without sending anything. */
+/**
+ * Renders a template against the demo data, without sending anything.
+ *
+ * It goes through `prepareTemplate`, the same function a real send uses, so
+ * the preview is the message — product cards, chips, pricing summary, status
+ * badges, footer and all — rather than a sketch of it. The only difference is
+ * the brand mark: a real send carries it as an inline attachment, which a
+ * browser cannot resolve, so the preview points at the same file on the site.
+ */
 export async function previewTemplateForAdmin(key: string) {
+  const definition = templateDefinition(key)
+  if (!definition) throw new ActionError("not_found", "That template does not exist.")
   const prepared = await prepareTemplate(key, demoPlaceholders(), {
-    rows: showsOrderRows(key) ? DEMO_ORDER_ROWS : undefined,
+    content: orderContentFor(definition),
     demoNotice: "Preview rendered with sample data. No message has been sent.",
+    logoSrc: BRAND_LOGO_PUBLIC_PATH,
   })
   if (!prepared) throw new ActionError("not_found", "That template does not exist.")
   return { subject: prepared.subject, html: prepared.html, text: prepared.text }
 }
 
-function showsOrderRows(key: string): boolean {
-  return key.startsWith("order") || key.startsWith("payment") || key === "invoice_issued" || key === "requisition_received"
+/** The sample content, for the templates that show an order or a request. */
+function orderContentFor(definition: { showsOrder?: boolean; key: string; audience: string }) {
+  return demoContentFor(definition)
 }
 
 /** Sends one template to an address the administrator typed. */
@@ -116,7 +129,7 @@ export async function sendTestEmail(admin: AdminContext, key: string, to: string
     key,
     to,
     data: demoPlaceholders(),
-    rows: showsOrderRows(key) ? DEMO_ORDER_ROWS : undefined,
+    content: orderContentFor(definition),
     attachments,
     demoNotice: "Test message sent from the admin panel with sample data. No order exists and no payment was taken.",
     // A test send is always allowed through, however many times it is repeated.
@@ -228,9 +241,7 @@ export async function listDeliveryLog(limit = 50): Promise<DeliveryLogRow[]> {
 
 /** Whether delivery is configured, for the admin banner. Reveals no secret. */
 export function mailStatus(): { configured: boolean; demoMode: boolean; demoRecipient: string } {
-  return {
-    configured: isMailConfigured(),
-    demoMode: process.env.EMAIL_DEMO_MODE === "true",
-    demoRecipient: process.env.EMAIL_DEMO_RECIPIENT || adminNotificationAddress(),
-  }
+  // Read through the same helpers the sender uses, so the banner can never
+  // claim live delivery while the gate is redirecting everything.
+  return { configured: isMailConfigured(), demoMode: emailDemoMode(), demoRecipient: demoRecipient() }
 }

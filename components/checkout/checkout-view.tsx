@@ -2,8 +2,9 @@
 
 import * as React from "react"
 import Link from "next/link"
-import { ArrowLeft, ArrowRight, Building2, Check, CheckCircle2, Loader2, Send, Server } from "lucide-react"
+import { ArrowLeft, ArrowRight, Building2, Check, CheckCircle2, CreditCard, Loader2, Send, Server } from "lucide-react"
 import { quoteCartAction, submitRequisitionAction, type CartQuote } from "@/app/(site)/checkout/actions"
+import { PaymentPanel } from "@/components/checkout/payment-panel"
 import { SearchableSelect } from "@/components/checkout/searchable-select"
 import { useCommerce } from "@/components/providers/commerce-provider"
 import { useCurrency } from "@/components/providers/currency-provider"
@@ -20,11 +21,24 @@ import { cn } from "@/lib/utils"
  * team had spoken to them. Those questions now belong to the conversation that
  * follows the request.
  */
-type Step = 1 | 2
+type Step = 1 | 2 | 3
 
-const STEPS: { number: Step; label: string }[] = [
+/**
+ * The third step appears only when the bag can actually be bought.
+ *
+ * A bag containing anything the business has not published a price for cannot
+ * be paid for — there is no figure to charge — so that bag keeps the two-step
+ * quotation flow instead of being shown a payment screen it would fail at.
+ */
+const REQUEST_STEPS: { number: Step; label: string }[] = [
   { number: 1, label: "Your details" },
   { number: 2, label: "Review & send" },
+]
+
+const PURCHASE_STEPS: { number: Step; label: string }[] = [
+  { number: 1, label: "Your details" },
+  { number: 2, label: "Review" },
+  { number: 3, label: "Payment" },
 ]
 
 /**
@@ -75,9 +89,18 @@ export function CheckoutView() {
   const [phone, setPhone] = React.useState("")
   const [company, setCompany] = React.useState("")
   const [gstin, setGstin] = React.useState("")
+  const [addressLine, setAddressLine] = React.useState("")
+  const [city, setCity] = React.useState("")
+  const [postalCode, setPostalCode] = React.useState("")
   const [countryCode, setCountryCode] = React.useState(DEFAULT_COUNTRY_CODE)
   const [stateCode, setStateCode] = React.useState("")
   const [stateText, setStateText] = React.useState("")
+
+  /**
+   * Whether this bag can be paid for now. Decided by the server's quote, never
+   * by anything the browser worked out for itself.
+   */
+  const payable = quote !== null && quote.everyLinePriced && quote.total > 0
 
   const countryOptions = React.useMemo(() => COUNTRIES.map((entry) => ({ value: entry.code, label: entry.name })), [])
   const regions = subdivisionsFor(countryCode)
@@ -105,6 +128,13 @@ export function CheckoutView() {
     if (!countryCode) next.country = ["Please choose your country."]
     if (listedRegions ? !stateCode : stateText.trim() === "") {
       next.state = [listedRegions ? "Please choose your state or region." : "Please enter your state, province or region."]
+    }
+    // A billing address is needed to raise an invoice, so it is required for a
+    // purchase and optional for a quotation request.
+    if (payable) {
+      if (addressLine.trim().length < 4) next.addressLine = ["Please enter your billing address."]
+      if (city.trim() === "") next.city = ["Please enter your city."]
+      if (postalCode.trim().length < 3) next.postalCode = ["Please enter your postal code."]
     }
     setErrors(next)
     return Object.keys(next).length === 0
@@ -209,20 +239,29 @@ export function CheckoutView() {
     <div className="mx-auto max-w-3xl space-y-7 text-left">
       {/* Heading */}
       <div className="space-y-2">
-        <h1 className="text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">Request your SAP environment</h1>
+        <h1 className="text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
+          {payable ? "Complete your order" : "Request your SAP environment"}
+        </h1>
         <p className="max-w-xl text-sm leading-relaxed text-muted-foreground">
-          Tell us a little about your requirements. Our team will review your request and help you choose the right SAP environment.
+          {payable
+            ? "Confirm your billing details and choose how to pay. Your environment is prepared once the payment is confirmed."
+            : "Tell us a little about your requirements. Our team will review your request and help you choose the right SAP environment."}
         </p>
       </div>
 
-      <Stepper current={step} onJump={(target) => target < step && setStep(target)} />
+      <Stepper
+        current={step}
+        steps={payable ? PURCHASE_STEPS : REQUEST_STEPS}
+        onJump={(target) => target < step && setStep(target)}
+      />
 
       {/* What happens next */}
       <div className="rounded-2xl border border-border/70 bg-surface-soft/70 p-4">
         <p className="text-[13px] font-bold text-ink">What happens next?</p>
         <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-          Once you submit your request, our team will review your requirements and contact you with the appropriate SAP hosting
-          options and quotation. No online payment is required at this stage.
+          {payable
+            ? "Your order is created when you pay. We e-mail your confirmation and invoice straight away, and our team begins preparing your environment and sends the access details."
+            : "Once you submit your request, our team will review your requirements and contact you with the appropriate SAP hosting options and quotation. No online payment is required at this stage."}
         </p>
       </div>
 
@@ -293,6 +332,53 @@ export function CheckoutView() {
               />
             </Field>
 
+            {payable && (
+              <>
+                <Field
+                  label="Billing address"
+                  required
+                  error={errorFor("addressLine")}
+                  id="req-address"
+                  className="sm:col-span-2"
+                >
+                  <Input
+                    id="req-address"
+                    value={addressLine}
+                    onChange={(event) => {
+                      setAddressLine(event.target.value)
+                      clearError("addressLine")
+                    }}
+                    placeholder="Street address"
+                    className="h-11 rounded-xl text-sm"
+                  />
+                </Field>
+                <Field label="City" required error={errorFor("city")} id="req-city">
+                  <Input
+                    id="req-city"
+                    value={city}
+                    onChange={(event) => {
+                      setCity(event.target.value)
+                      clearError("city")
+                    }}
+                    placeholder="City"
+                    className="h-11 rounded-xl text-sm"
+                  />
+                </Field>
+                <Field label="Postal code" required error={errorFor("postalCode")} id="req-postal">
+                  <Input
+                    id="req-postal"
+                    value={postalCode}
+                    onChange={(event) => {
+                      setPostalCode(event.target.value)
+                      clearError("postalCode")
+                    }}
+                    placeholder="302001"
+                    className="h-11 rounded-xl text-sm"
+                  />
+                </Field>
+              </>
+            )}
+
             <SearchableSelect
               id="req-country"
               label="Country"
@@ -353,7 +439,7 @@ export function CheckoutView() {
               Back to bag
             </Button>
             <Button type="submit" size="sm" className="gap-1.5 whitespace-nowrap text-xs font-bold">
-              <span>Review your request</span>
+              <span>{payable ? "Review your order" : "Review your request"}</span>
               <ArrowRight className="size-3.5" />
             </Button>
           </div>
@@ -363,7 +449,15 @@ export function CheckoutView() {
       {/* ── Step 2 — review ──────────────────────────────────────────── */}
       {step === 2 && (
         <div className="animate-in fade-in slide-in-from-right-2 space-y-6 rounded-3xl border border-border/80 bg-white p-6 shadow-xs duration-200 sm:p-8">
-          <SectionHeading icon={Check} title="Review your requirements" description="Please review your information before sending your request." />
+          <SectionHeading
+            icon={Check}
+            title={payable ? "Review your order" : "Review your requirements"}
+            description={
+              payable
+                ? "Please check these details before you pay. The amounts are confirmed on our server."
+                : "Please review your information before sending your request."
+            }
+          />
 
           <SummaryCard title="Your details" onEdit={() => setStep(1)}>
             <SummaryRow label="Name" value={fullName} />
@@ -378,7 +472,7 @@ export function CheckoutView() {
           {/* Systems and the listed total, priced by the server */}
           <div className="overflow-hidden rounded-2xl border border-border/70 text-xs">
             <div className="flex items-center justify-between border-b border-border/70 bg-surface p-3">
-              <span className="font-bold text-ink">Systems requested</span>
+              <span className="font-bold text-ink">{payable ? "Your order" : "Systems requested"}</span>
               <span className="text-[11px] text-muted-foreground">{cartCount} item(s)</span>
             </div>
             <div className="divide-y divide-border/60">
@@ -429,7 +523,9 @@ export function CheckoutView() {
           </div>
 
           <p className="text-[11.5px] leading-relaxed text-muted-foreground">
-            These are our listed prices. Our team confirms the final figure, including any applicable tax, before anything is charged.
+            {payable
+              ? "These figures come from our own price list, read on the server. Applicable tax is shown on your invoice."
+              : "These are our listed prices. Our team confirms the final figure, including any applicable tax, before anything is charged."}
           </p>
 
           <div className="flex items-center justify-between border-t border-border/60 pt-4">
@@ -437,11 +533,99 @@ export function CheckoutView() {
               <ArrowLeft className="mr-1 size-3.5" />
               Back
             </Button>
-            <Button type="button" size="sm" className="gap-1.5 text-xs font-bold" onClick={() => void send()} disabled={sending}>
-              {sending ? <Loader2 className="size-3.5 animate-spin" /> : <Send className="size-3.5" />}
-              <span>{sending ? "Sending…" : "Send my request"}</span>
-            </Button>
+            {payable ? (
+              <Button type="button" size="sm" className="gap-1.5 text-xs font-bold" onClick={() => setStep(3)}>
+                <CreditCard className="size-3.5" />
+                <span>Continue to payment</span>
+              </Button>
+            ) : (
+              <Button type="button" size="sm" className="gap-1.5 text-xs font-bold" onClick={() => void send()} disabled={sending}>
+                {sending ? <Loader2 className="size-3.5 animate-spin" /> : <Send className="size-3.5" />}
+                <span>{sending ? "Sending…" : "Send my request"}</span>
+              </Button>
+            )}
           </div>
+        </div>
+      )}
+
+      {/* ── Step 3 — payment ─────────────────────────────────────────── */}
+      {step === 3 && payable && (
+        <div className="animate-in fade-in slide-in-from-right-2 grid gap-6 duration-200 lg:grid-cols-[1fr_20rem] lg:items-start">
+          <div className="space-y-5 rounded-3xl border border-border/80 bg-white p-6 shadow-xs sm:p-8">
+            <SectionHeading
+              icon={CreditCard}
+              title="Payment"
+              description="Choose how you would like to pay. You will be taken to the provider's own secure page."
+            />
+            <PaymentPanel
+              countryCode={countryCode}
+              total={quote?.total ?? 0}
+              formatTotal={price(quote?.total ?? 0)?.text ?? ""}
+              onBack={() => setStep(2)}
+              buildOrder={(provider) => ({
+                fullName,
+                email,
+                phone,
+                company,
+                gstin,
+                addressLine,
+                city,
+                postalCode,
+                countryCode,
+                country: countryName,
+                stateCode: listedRegions ? stateCode : "",
+                state: stateName,
+                provider,
+                lines: cart.map((item) => ({
+                  productSlug: item.productSlug,
+                  variantLabel: item.variantLabel,
+                  quantity: item.quantity,
+                  ...(item.config ? { config: { months: item.config.months, users: item.config.users } } : {}),
+                  ...(item.subscription ? { subscription: item.subscription } : {}),
+                })),
+              })}
+            />
+          </div>
+
+          {/* The summary sits beside the payment on a wide screen and above it
+              on a narrow one, so the amount is always in view when paying. */}
+          <aside className="order-first space-y-3 rounded-3xl border border-border/80 bg-surface/50 p-5 lg:order-last lg:sticky lg:top-24">
+            <h3 className="text-[11px] font-bold uppercase tracking-[0.12em] text-muted-foreground">Order summary</h3>
+            <ul className="space-y-2.5 text-xs">
+              {cart.map((item) => {
+                const line = quote?.lines.find((entry) => entry.id === item.id)
+                return (
+                  <li key={item.id} className="flex items-start justify-between gap-3">
+                    <span className="min-w-0">
+                      <span className="block font-semibold leading-snug text-ink">{item.productTitle}</span>
+                      <span className="text-[11px] text-muted-foreground">
+                        {item.config ? `${item.config.monthsLabel} · ${item.config.usersLabel} · ` : ""}
+                        {item.quantity} instance{item.quantity === 1 ? "" : "s"}
+                      </span>
+                    </span>
+                    <span className="shrink-0 font-semibold tabular-nums text-ink">
+                      {line?.lineTotal != null ? price(line.lineTotal)?.text : "—"}
+                    </span>
+                  </li>
+                )
+              })}
+            </ul>
+            <div className="flex items-baseline justify-between border-t border-border/70 pt-3">
+              <span className="text-xs font-bold text-ink">Total</span>
+              <span className="text-lg font-extrabold tracking-tight tabular-nums text-ink">
+                {price(quote?.total ?? 0)?.text}
+              </span>
+            </div>
+            {currency.code !== base.code && quote && quote.total > 0 && (
+              <p className="flex items-center justify-between text-[11px] text-muted-foreground">
+                <span>Invoiced in {base.name.toLowerCase()}s</span>
+                <span className="font-semibold tabular-nums text-ink">{basePrice(quote.total)}</span>
+              </p>
+            )}
+            <p className="text-[11px] leading-relaxed text-muted-foreground">
+              The final amount is recalculated on our server from the published price list before anything is charged.
+            </p>
+          </aside>
         </div>
       )}
     </div>
@@ -450,10 +634,18 @@ export function CheckoutView() {
 
 /* ── Pieces ──────────────────────────────────────────────────────────────── */
 
-function Stepper({ current, onJump }: { current: Step; onJump: (step: Step) => void }) {
+function Stepper({
+  current,
+  steps,
+  onJump,
+}: {
+  current: Step
+  steps: { number: Step; label: string }[]
+  onJump: (step: Step) => void
+}) {
   return (
-    <ol className="grid grid-cols-2 gap-2">
-      {STEPS.map((entry) => {
+    <ol className={cn("grid gap-2", steps.length === 3 ? "grid-cols-3" : "grid-cols-2")}>
+      {steps.map((entry) => {
         const done = entry.number < current
         const active = entry.number === current
         return (

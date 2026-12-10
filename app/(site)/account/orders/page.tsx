@@ -1,22 +1,15 @@
-import type { Metadata } from "next"
-import { Container } from "@/components/layout/container"
-import { AccountNav } from "@/components/account/account-nav"
-import { AccountOrders } from "@/components/account/account-orders"
+import { redirect } from "next/navigation"
 
-export const metadata: Metadata = {
-  title: "Orders & Provisioned Systems | Customer Account Portal",
-  description: "Review active SAP server configurations, contract durations, and download GST proforma invoices.",
-}
-
+/**
+ * Kept as a route because it was linked and bookmarked, but it no longer has a
+ * page of its own.
+ *
+ * It used to render a hardcoded list of invented orders — mock data presented
+ * as somebody's real purchase history. The account dashboard now shows the
+ * real ones, read from the database for the signed-in customer, so this
+ * forwards there rather than keeping a second, fictional answer to the same
+ * question.
+ */
 export default function AccountOrdersPage() {
-  return (
-    <div className="w-full py-10 sm:py-14 bg-background">
-      <Container>
-        <div className="max-w-5xl mx-auto space-y-8">
-          <AccountNav />
-          <AccountOrders />
-        </div>
-      </Container>
-    </div>
-  )
+  redirect("/account")
 }

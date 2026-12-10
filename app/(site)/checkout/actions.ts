@@ -187,3 +187,111 @@ export async function submitRequisitionAction(input: unknown): Promise<ActionRes
     return toActionResult(error)
   }
 }
+
+/* ────────────────────────────────────────────────────────────────────────────
+ * Paying for an order.
+ *
+ * Three actions, and the shape of them is the security model: the browser may
+ * ask for an order to be created, ask for a payment to be started, and report
+ * that the customer came back. It may not state an amount, choose a mode, or
+ * assert that a payment succeeded. Every one of those is decided on the server.
+ * ──────────────────────────────────────────────────────────────────────────── */
+
+/** Which payment methods this billing country may use, and why not otherwise. */
+export async function paymentOptionsAction(countryCode: unknown): Promise<{
+  options: { id: string; available: boolean; note?: string }[]
+  demoMode: boolean
+}> {
+  const code = typeof countryCode === "string" ? countryCode.slice(0, 2).toUpperCase() : ""
+  const { availabilityForCountry } = await import("@/lib/server/payments")
+  const { paymentMode } = await import("@/lib/server/env")
+  return {
+    options: availabilityForCountry(code).map((entry) => ({
+      id: entry.id,
+      available: entry.available,
+      note: entry.note,
+    })),
+    demoMode: paymentMode() === "demo",
+  }
+}
+
+export interface PlacedOrderResult {
+  orderNumber: string
+  /** The customer's key to their own order. Not a secret the server keeps. */
+  token: string
+  provider: string
+  clientConfig: Record<string, string | number>
+  providerOrderId: string
+  amountMinor: number
+  currency: string
+}
+
+/**
+ * Creates the order and starts the payment.
+ *
+ * One action rather than two so there is no window in which an order exists
+ * with no payment attempt against it — the state a dashboard shows as an
+ * abandoned order that nobody can explain.
+ */
+export async function placeOrderAction(input: unknown): Promise<ActionResult<PlacedOrderResult>> {
+  try {
+    const { placeOrder } = await import("@/lib/server/services/order-service")
+    const { startPayment, announceNewOrder } = await import("@/lib/server/services/payment-service")
+
+    const order = await placeOrder(input, await getRequestMeta())
+    const payment = await startPayment(order.id)
+    // The team hears about the order whether or not it is ever paid.
+    await announceNewOrder(order.id)
+
+    return {
+      ok: true,
+      data: {
+        orderNumber: order.orderNumber,
+        token: order.accessToken,
+        provider: payment.provider,
+        clientConfig: payment.clientConfig,
+        providerOrderId: payment.providerOrderId,
+        amountMinor: payment.amountMinor,
+        currency: payment.currency,
+      },
+    }
+  } catch (error) {
+    return toActionResult(error)
+  }
+}
+
+/**
+ * Reports that the customer came back from the gateway.
+ *
+ * This does not complete the payment; it asks the provider what happened. A
+ * browser calling it with invented values gets a verification failure, not a
+ * paid order.
+ */
+export async function completePaymentAction(input: unknown): Promise<
+  ActionResult<{ status: "paid" | "pending" | "failed" | "cancelled"; message?: string }>
+> {
+  try {
+    const parsed = z
+      .object({
+        token: z.string().trim().min(10).max(64),
+        providerPaymentId: z.string().trim().max(64).optional(),
+        signature: z.string().trim().max(160).optional(),
+      })
+      .parse(input)
+
+    const { readOrderByToken } = await import("@/lib/server/services/order-service")
+    const { completePayment } = await import("@/lib/server/services/payment-service")
+
+    const found = await readOrderByToken(parsed.token)
+    if (!found) return { ok: false, error: "That order could not be found." }
+
+    const result = await completePayment({
+      orderId: found.order.id,
+      providerPaymentId: parsed.providerPaymentId,
+      signature: parsed.signature,
+    })
+    return { ok: true, data: result }
+  } catch (error) {
+    return toActionResult(error)
+  }
+}

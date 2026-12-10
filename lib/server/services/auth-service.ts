@@ -8,7 +8,8 @@ import { getDb } from "../db/client"
 import { adminRecoveryRequests, adminTokens, adminUsers } from "../db/schema"
 import { getAppUrl, getEnv } from "../env"
 import { ActionError } from "../errors"
-import { isMailConfigured, sendMail } from "../mail"
+import { isMailConfigured } from "../mail"
+import { sendTemplate } from "../email/service"
 import { clearRateLimit, hitRateLimit, peekRateLimit, pruneRateLimits } from "../rate-limit"
 import { RATE_LIMIT_POLICIES } from "../rate-limit-policies"
 import type { RequestMeta } from "../request-context"
@@ -326,12 +327,16 @@ export async function requestPasswordReset(email: string, request: RequestMeta):
 
   if (isMailConfigured()) {
     const issued = await db.transaction((tx) => issueToken(tx, user.id, "password_reset", null))
-    const sent = await sendMail({
+    const sent = await sendTemplate({
+      key: "admin_password_reset",
       to: user.email,
-      subject: "Reset your Saraswati Technologies admin password",
-      text: `Hello ${user.name},\n\nUse this link within ${RESET_TTL_MINUTES} minutes to choose a new password:\n${issued.url}\n\nIf you did not request this, you can ignore this message.`,
+      data: { customer_name: user.name, action_url: issued.url },
+      dedupeKey: `admin-reset-self:${user.id}:${Date.now()}`,
     })
-    if (sent) {
+    // `sent` is a result object, not a boolean: a failed delivery must fall
+    // through to the administrator-assisted queue below, not be recorded as
+    // an e-mail the user never received.
+    if (sent.ok) {
       await recordAudit(db, {
         actor: null,
         action: "auth.password_reset_requested",

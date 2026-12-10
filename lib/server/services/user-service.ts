@@ -5,7 +5,8 @@ import { recordAudit } from "../audit"
 import { getDb, type Executor } from "../db/client"
 import { adminRecoveryRequests, adminRoles, adminSessions, adminUsers } from "../db/schema"
 import { ActionError, isUniqueViolation } from "../errors"
-import { isMailConfigured, sendMail } from "../mail"
+import { isMailConfigured } from "../mail"
+import { sendTemplate } from "../email/service"
 import type { AdminContext } from "../auth/guards"
 import { assertCanAssignRole, assertCanManageTarget, assertNotLastSuperAdmin } from "../auth/policy"
 import { deleteUserSessions, loadPermissions } from "../auth/session"
@@ -148,11 +149,14 @@ export async function inviteUser(admin: AdminContext, input: { name: string; ema
       })
       return { userId: user.id, inviteUrl: invite.url }
     })
+    // Through the template service, like every other message: the branded
+    // layout, the demo redirect and the delivery log all come with it.
     const emailed = isMailConfigured()
-      ? await sendMail({
+      ? await sendTemplate({
+          key: "admin_invite",
           to: input.email,
-          subject: "You have been invited to the Saraswati Technologies admin panel",
-          text: `Hello ${input.name},\n\nAn administrator account has been created for you. Set your password within 72 hours:\n${result.inviteUrl}\n`,
+          data: { customer_name: input.name, action_url: result.inviteUrl },
+          dedupeKey: `admin-invite:${result.userId}:${Date.now()}`,
         })
       : { ok: false }
     return { ...result, emailed: emailed.ok }
@@ -254,7 +258,12 @@ export async function issuePasswordResetLink(admin: AdminContext, userId: string
     return { resetUrl: reset.url, email: target.user.email, name: target.user.name }
   })
   const emailed = isMailConfigured()
-    ? await sendMail({ to: result.email, subject: "Reset your Saraswati Technologies admin password", text: `Hello ${result.name},\n\nUse this link within 60 minutes to choose a new password:\n${result.resetUrl}\n` })
+    ? await sendTemplate({
+        key: "admin_password_reset",
+        to: result.email,
+        data: { customer_name: result.name, action_url: result.resetUrl },
+        dedupeKey: `admin-reset:${userId}:${Date.now()}`,
+      })
     : { ok: false }
   return { resetUrl: result.resetUrl, emailed: emailed.ok }
 }

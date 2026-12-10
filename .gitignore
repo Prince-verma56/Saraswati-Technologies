@@ -48,3 +48,4 @@ next-env.d.ts
 # local runtime data: uploaded media (storage/) and legacy local database files (.data/)
 /.data/
 /storage/
+.preview/

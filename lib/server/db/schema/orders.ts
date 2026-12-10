@@ -17,7 +17,8 @@
  * count, unit price — so a later catalogue or price edit never rewrites
  * history.
  */
-import { boolean, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid, varchar } from "drizzle-orm/pg-core"
+import { boolean, index, integer, jsonb, numeric, pgTable, text, timestamp, uniqueIndex, uuid, varchar } from "drizzle-orm/pg-core"
+import { customers } from "./customers"
 import { orderMode, orderStatus, paymentStatus } from "./enums"
 import { createdAt, updatedAt } from "./columns"
 
@@ -34,6 +35,15 @@ export const orders = pgTable(
 
     // Who is buying. Guest checkout: the e-mail is the identity, and access to
     // the order is granted by a signed token rather than a password.
+    /**
+     * The account that placed it, when there was one.
+     *
+     * Nullable on purpose: guest checkout stays supported, and an order placed
+     * before the buyer had an account must not be orphaned when they make one.
+     * `set null` on delete keeps the order — a sale is a business record and
+     * outlives the account that made it.
+     */
+    customerId: uuid("customer_id").references(() => customers.id, { onDelete: "set null" }),
     customerName: varchar("customer_name", { length: 120 }).notNull(),
     customerEmail: varchar("customer_email", { length: 254 }).notNull(),
     customerPhone: varchar("customer_phone", { length: 30 }).notNull().default(""),
@@ -41,11 +51,15 @@ export const orders = pgTable(
     gstin: varchar("gstin", { length: 15 }).notNull().default(""),
 
     // Place of supply decides the tax treatment, so it is part of the order.
+    billingAddress: text("billing_address").notNull().default(""),
+    billingCity: varchar("billing_city", { length: 120 }).notNull().default(""),
+    billingPostalCode: varchar("billing_postal_code", { length: 20 }).notNull().default(""),
     billingCountry: varchar("billing_country", { length: 80 }).notNull().default(""),
     billingCountryCode: varchar("billing_country_code", { length: 2 }).notNull().default(""),
     billingState: varchar("billing_state", { length: 120 }).notNull().default(""),
     billingStateCode: varchar("billing_state_code", { length: 6 }).notNull().default(""),
 
+    /** The canonical pricing currency. Always INR: every figure below is rupees. */
     currency: varchar("currency", { length: 3 }).notNull().default("INR"),
     /** Sum of the lines, before discount and tax. */
     subtotalAmount: integer("subtotal_amount").notNull().default(0),
@@ -58,6 +72,38 @@ export const orders = pgTable(
     taxTreatment: varchar("tax_treatment", { length: 16 }).notNull().default("intra_state"),
     taxRatePercent: integer("tax_rate_percent"),
     couponCode: varchar("coupon_code", { length: 40 }).notNull().default(""),
+
+    /**
+     * What the customer is actually charged, which is not always what the
+     * order is priced in.
+     *
+     * INR is canonical and `total_amount` above is the figure of record. A
+     * provider that cannot take INR from this buyer is paid in
+     * `payment_currency` instead, and then all three of these are stored
+     * together: a later question about why a customer was charged $X must be
+     * answerable from the order alone, without re-deriving a rate that has
+     * since changed. `payment_amount_minor` is in the payment currency's
+     * minor unit (cents, paise) because that is what every provider's API
+     * speaks, and rounding once, here, beats rounding at each boundary.
+     */
+    paymentCurrency: varchar("payment_currency", { length: 3 }).notNull().default("INR"),
+    paymentAmountMinor: integer("payment_amount_minor").notNull().default(0),
+    /** Units of payment currency per one rupee, as published when the order was placed. */
+    exchangeRate: numeric("exchange_rate", { precision: 20, scale: 10 }),
+    /** Where that rate came from: "owner" or "external_unverified". Never guessed. */
+    exchangeRateProvenance: varchar("exchange_rate_provenance", { length: 24 }).notNull().default(""),
+    exchangeRateEffectiveAt: timestamp("exchange_rate_effective_at", { withTimezone: true }),
+
+    /**
+     * Everything the total was computed from, frozen at placement: the tax
+     * treatment, the per-line arithmetic, the coupon, the rate. The order rows
+     * are the record; this is the working. A pricing change next month must
+     * not make last month's order unexplainable.
+     */
+    pricingSnapshot: jsonb("pricing_snapshot").$type<Record<string, unknown>>().notNull().default({}),
+
+    /** Which gateway the customer chose. Set before the provider is contacted. */
+    paymentProvider: varchar("payment_provider", { length: 16 }).notNull().default(""),
 
     /** Grants the buyer access to their own order without an account. */
     accessToken: varchar("access_token", { length: 64 }).notNull(),
@@ -74,6 +120,7 @@ export const orders = pgTable(
     uniqueIndex("orders_number_key").on(table.orderNumber),
     uniqueIndex("orders_access_token_key").on(table.accessToken),
     index("orders_email_idx").on(table.customerEmail),
+    index("orders_customer_idx").on(table.customerId, table.createdAt),
     index("orders_status_idx").on(table.status, table.createdAt),
     index("orders_mode_idx").on(table.mode),
   ]
@@ -141,6 +188,7 @@ export const payments = pgTable(
       .notNull()
       .references(() => orders.id, { onDelete: "cascade" }),
     mode: orderMode("mode").notNull(),
+    /** "razorpay" | "paypal" | "demo". Kept as text: a provider is configuration, not schema. */
     provider: varchar("provider", { length: 16 }).notNull().default("razorpay"),
     status: paymentStatus("status").notNull().default("created"),
 
@@ -150,14 +198,23 @@ export const payments = pgTable(
     /** Kept so a verification can be re-checked later. Never a secret. */
     providerSignature: varchar("provider_signature", { length: 160 }),
 
+    /** In the payment currency's minor unit, as the provider states it. */
     amount: integer("amount").notNull(),
     currency: varchar("currency", { length: 3 }).notNull().default("INR"),
     method: varchar("method", { length: 32 }).notNull().default(""),
+
+    /**
+     * Refunded so far, in the same minor unit. A partial refund is normal, so
+     * this is an amount rather than a flag; `status` only becomes "refunded"
+     * once it reaches `amount`.
+     */
+    refundedAmount: integer("refunded_amount").notNull().default(0),
 
     errorCode: varchar("error_code", { length: 64 }).notNull().default(""),
     errorDescription: text("error_description").notNull().default(""),
 
     capturedAt: timestamp("captured_at", { withTimezone: true }),
+    refundedAt: timestamp("refunded_at", { withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -181,9 +238,18 @@ export const paymentEvents = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     orderId: uuid("order_id").references(() => orders.id, { onDelete: "set null" }),
     paymentId: uuid("payment_id").references(() => payments.id, { onDelete: "set null" }),
+    /** Which gateway sent it, so one log serves both. */
+    provider: varchar("provider", { length: 16 }).notNull().default("razorpay"),
     event: varchar("event", { length: 64 }).notNull(),
     providerEventId: varchar("provider_event_id", { length: 128 }).notNull(),
+    /**
+     * False means the signature did not check out. Such a row is stored and
+     * then ignored: an unverified callback is evidence of something, but never
+     * grounds to advance an order.
+     */
     signatureVerified: boolean("signature_verified").notNull().default(false),
+    /** Set once the event has been acted on, so a replay is a no-op. */
+    processedAt: timestamp("processed_at", { withTimezone: true }),
     /** The provider's payload. Never contains our keys. */
     payload: jsonb("payload").$type<Record<string, unknown>>().notNull().default({}),
     createdAt: createdAt(),

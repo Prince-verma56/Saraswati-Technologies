@@ -3,7 +3,7 @@
 import * as React from "react"
 import { Percent, Save, Wand2 } from "lucide-react"
 import { applyDefaultTaxRateAction, updateCommerceSettingsAction } from "@/app/admin/_actions/pricing"
-import type { CommerceSettings } from "@/lib/admin/validation/commerce"
+import { TAX_PRESENTATION_LABELS, type CommerceSettings } from "@/lib/admin/validation/commerce"
 import { formatRupees, taxLineFor } from "@/lib/pricing/format"
 
 import { Button } from "@/components/ui/button"
@@ -68,6 +68,38 @@ export function CommerceSettingsForm({
                 error={fieldErrors.taxLabel?.[0]}
                 hint="The wording shown beside a price."
               />
+            </div>
+
+            <div className="grid gap-2">
+              <span className="text-[12.5px] font-semibold text-ink">How the tax is shown on orders and invoices</span>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {(["single", "split"] as const).map((option) => (
+                  <label
+                    key={option}
+                    className={`flex cursor-pointer items-start gap-2.5 rounded-xl border px-3.5 py-3 transition-colors ${
+                      values.taxPresentation === option
+                        ? "border-primary bg-primary/[0.05]"
+                        : "border-[#dde5f3] bg-white hover:border-primary/40"
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="tax-presentation"
+                      value={option}
+                      checked={values.taxPresentation === option}
+                      onChange={() => set("taxPresentation")(option)}
+                      className="mt-0.5 size-3.5 accent-[var(--color-primary)]"
+                    />
+                    <span className="text-[12px] leading-relaxed text-ink">{TAX_PRESENTATION_LABELS[option]}</span>
+                  </label>
+                ))}
+              </div>
+              <p className="text-[11.5px] leading-relaxed text-muted-foreground">
+                Presentation only — the amount collected is identical, and each order still records whether the supply
+                was intra-state, inter-state or an export. A GST tax invoice for an intra-state supply is normally
+                expected to show CGST and SGST separately; check with your accountant before issuing live tax invoices
+                as a single line.
+              </p>
             </div>
 
             <SwitchField

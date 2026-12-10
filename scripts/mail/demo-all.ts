@@ -21,7 +21,7 @@ process.env.EMAIL_DEMO_MODE = "true"
 
 async function main() {
   const { EMAIL_TEMPLATES, DELIBERATELY_ABSENT } = await import("@/lib/email/catalogue")
-  const { demoInvoiceSnapshot, demoPlaceholders, DEMO_ORDER_ROWS } = await import("@/lib/server/email/samples")
+  const { demoContentFor, demoInvoiceSnapshot, demoPlaceholders } = await import("@/lib/server/email/samples")
   const { ensureEmailTemplates, sendTemplate, demoRecipient } = await import("@/lib/server/email/service")
   const { renderInvoicePdf } = await import("@/lib/server/invoice/pdf")
   const { readBusinessIdentity, readCompanySettings } = await import("@/lib/server/services/settings-service")
@@ -73,9 +73,7 @@ async function main() {
       // message says so in its own banner.
       to: template.audience === "admin" ? "team@example.com" : "demo.customer@example.com",
       data: demoPlaceholders(),
-      rows: template.key.startsWith("order") || template.key.startsWith("payment") || template.key === "invoice_issued" || template.key === "requisition_received"
-        ? DEMO_ORDER_ROWS
-        : undefined,
+      content: demoContentFor(template),
       attachments: template.attachesInvoice ? [attachment] : undefined,
       // A fresh key per run, so repeated runs are not swallowed as duplicates.
       dedupeKey: `demo-run:${template.key}:${Date.now()}`,

@@ -1,6 +1,8 @@
 import "server-only"
 import { formatRupees } from "@/lib/pricing/format"
 import type { InvoiceSnapshot } from "../invoice/pdf"
+import { emailImageUrl } from "./brand"
+import type { EmailContent } from "./service"
 
 /**
  * Sample data for the e-mail test runner.
@@ -16,10 +18,15 @@ import type { InvoiceSnapshot } from "../invoice/pdf"
  */
 
 const DEMO_ORDER_NUMBER = "ST-DEMO-000042"
+const DEMO_REQUEST_NUMBER = "ST-REQ-DEMO-0042"
 const DEMO_INVOICE_NUMBER = "DEMO/2026-27/0042"
 const DEMO_TOKEN = "demo-access-token"
 
-/** 1 Month x 50 Users on a dedicated server, plus a single-user 3-month line. */
+/**
+ * Three systems with genuinely different shapes — a large single instance, a
+ * multi-instance line, and a long-term single user — so a layout that only
+ * works for one neat row is caught by the rehearsal rather than by a customer.
+ */
 const LINES = [
   {
     description: "SAP S/4HANA 2025 with Fiori (FAA)",
@@ -29,6 +36,9 @@ const LINES = [
     sacCode: "998315",
     unitAmount: 177_000,
     lineTotal: 177_000,
+    image: "/images/generated/products/sap-s4hana.png",
+    category: "Cloud Server · Dedicated",
+    blurb: "S/4HANA environment with Fiori front-end access.",
   },
   {
     description: "SAP ECC 6.0 EHP8 IDES",
@@ -38,6 +48,21 @@ const LINES = [
     sacCode: "998315",
     unitAmount: 3_540,
     lineTotal: 7_080,
+    image: "/images/generated/products/sap-ecc.png",
+    category: "Cloud Server · Shared",
+    blurb: "IDES training and practice environment.",
+  },
+  {
+    description: "SAP BTP",
+    durationLabel: "12 Months",
+    userLabel: "5 Users",
+    instances: 1,
+    sacCode: "998315",
+    unitAmount: 11_800,
+    lineTotal: 11_800,
+    image: "/images/generated/products/sap-btp.png",
+    category: "Cloud Server · Platform",
+    blurb: "Business Technology Platform access for extension development.",
   },
 ]
 
@@ -45,37 +70,123 @@ const SUBTOTAL = LINES.reduce((sum, line) => sum + line.lineTotal, 0)
 /** The published prices include GST at 18%, as the company's own store states. */
 const TAXABLE = Math.round(SUBTOTAL / 1.18)
 const TAX_TOTAL = SUBTOTAL - TAXABLE
-const HALF = Math.round(TAX_TOTAL / 2)
 
-export const DEMO_PRODUCT_SUMMARY =
-  "SAP S/4HANA 2025 with Fiori (FAA) — 1 Month · 50 Users · 1 instance; SAP ECC 6.0 EHP8 IDES — 3 Months · 1 User · 2 instances"
+export const DEMO_PRODUCT_SUMMARY = LINES.map(
+  (line) => `${line.description} — ${line.durationLabel} · ${line.userLabel} · ${line.instances} instance${line.instances === 1 ? "" : "s"}`
+).join("; ")
 
-/** Rows rendered as the detail table under the message body. */
-export const DEMO_ORDER_ROWS = [
-  { label: "SAP S/4HANA 2025 with Fiori (FAA)", value: formatRupees(177_000) },
-  { label: "    Access duration", value: "1 Month" },
-  { label: "    Users", value: "50 Users" },
-  { label: "    Instances", value: "1" },
-  { label: "SAP ECC 6.0 EHP8 IDES", value: formatRupees(7_080) },
-  { label: "    Access duration", value: "3 Months" },
-  { label: "    Users", value: "1 User" },
-  { label: "    Instances", value: "2" },
-  { label: "Taxable value", value: formatRupees(TAXABLE) },
-  { label: "CGST @ 9%", value: formatRupees(HALF) },
-  { label: "SGST @ 9%", value: formatRupees(TAX_TOTAL - HALF) },
-  { label: "Total", value: formatRupees(SUBTOTAL) },
-]
+/**
+ * The demo order as the design system renders it: a card per system with its
+ * configuration shown as separate chips, then the pricing summary.
+ *
+ * Product thumbnails are linked only when the configured origin is publicly
+ * reachable; against a development `localhost` the renderer draws its branded
+ * fallback tile instead of a broken image.
+ */
+export function demoOrderContent(options: { showPaymentStatus?: boolean } = {}): EmailContent {
+  return {
+    meta: [
+      { label: "Order reference", value: DEMO_ORDER_NUMBER },
+      { label: "Order date", value: today() },
+      { label: "Customer", value: "Demo Customer · demo.customer@example.com" },
+      ...(options.showPaymentStatus
+        ? [{ label: "Payment status", value: "Paid — simulated, no money moved" }]
+        : [{ label: "Place of supply", value: "Rajasthan (08)" }]),
+    ],
+    products: LINES.map((line) => ({
+      title: line.description,
+      description: line.blurb,
+      category: line.category,
+      imageUrl: emailImageUrl(line.image),
+      chips: [
+        { label: "Access duration", value: line.durationLabel },
+        { label: "Users", value: line.userLabel },
+        { label: "Instances", value: String(line.instances) },
+      ],
+      lineTotal: formatRupees(line.lineTotal),
+    })),
+    summary: {
+      lines: [
+        { label: "Subtotal", value: formatRupees(SUBTOTAL) },
+        { label: "Taxable value", value: formatRupees(TAXABLE) },
+        // One combined line, matching the business's own presentation setting.
+        { label: "GST @ 18%", value: formatRupees(TAX_TOTAL) },
+      ],
+      total: {
+        label: "Total",
+        value: formatRupees(SUBTOTAL),
+        note: "Listed prices include GST at 18%.",
+      },
+    },
+  }
+}
+
+/**
+ * The demo SAP environment request, shaped exactly as `notifyRequisition`
+ * builds a real one — contact detail in the facts grid, no payment status,
+ * and a listed total that is explicitly not a charge.
+ *
+ * Kept faithful on purpose: a preview that shows order fields for a request
+ * would hide the one mistake this message must never make, which is reading
+ * like a completed purchase.
+ */
+export function demoRequestContent(options: { forTeam?: boolean } = {}): EmailContent {
+  const order = demoOrderContent()
+  return {
+    meta: options.forTeam
+      ? [
+          { label: "Request reference", value: DEMO_REQUEST_NUMBER },
+          { label: "Submitted", value: today() },
+          { label: "Customer", value: "Demo Customer" },
+          { label: "Company", value: "Sample Buyer Pvt Ltd" },
+          { label: "E-mail", value: "demo.customer@example.com" },
+          { label: "Phone", value: "+91 98765 43210" },
+          { label: "Country and state", value: "Rajasthan, India" },
+          { label: "Requested service", value: `SAP environment · ${LINES.length} systems` },
+        ]
+      : [
+          { label: "Your reference", value: DEMO_REQUEST_NUMBER },
+          { label: "Submitted", value: today() },
+        ],
+    products: order.products,
+    summary: {
+      lines: [{ label: "Systems requested", value: String(LINES.length) }],
+      total: {
+        label: "Listed total",
+        value: formatRupees(SUBTOTAL),
+        note: "Listed prices include GST at 18%. Nothing has been charged.",
+      },
+    },
+  }
+}
+
+/**
+ * The right sample content for a template: a request looks like a request and
+ * an order looks like an order. One chooser, used by the admin preview, the
+ * file preview and the demo runner, so all three show the same thing.
+ */
+export function demoContentFor(template: { key: string; showsOrder?: boolean }): EmailContent | undefined {
+  if (!template.showsOrder) return undefined
+  if (template.key.startsWith("requisition")) return demoRequestContent({ forTeam: template.key.endsWith("_admin") })
+  return demoOrderContent({
+    showPaymentStatus: template.key.startsWith("payment") || template.key === "invoice_issued",
+  })
+}
+
+function today(): string {
+  return new Date().toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" })
+}
 
 /** Values for the {{placeholders}} in every template. */
 export function demoPlaceholders(overrides: Record<string, string> = {}): Record<string, string> {
   return {
     customer_name: "Demo Customer",
     customer_email: "demo.customer@example.com",
-    reference: "ST-DEMO-000042",
+    reference: DEMO_REQUEST_NUMBER,
     interest: "SAP S/4HANA hosting",
     order_number: DEMO_ORDER_NUMBER,
     order_token: DEMO_TOKEN,
-    order_date: new Date().toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" }),
+    order_date: today(),
     order_total: formatRupees(SUBTOTAL),
     order_status: "Paid (simulated)",
     product_summary: DEMO_PRODUCT_SUMMARY,
@@ -84,8 +195,13 @@ export function demoPlaceholders(overrides: Record<string, string> = {}): Record
     failure_reason: "The bank declined the transaction. This is a simulated failure.",
     status_note: "Your environment is being prepared. We will send access details shortly.",
     invoice_number: DEMO_INVOICE_NUMBER,
-    invoice_date: new Date().toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" }),
+    invoice_date: today(),
+    customer_phone: "+91 98765 43210",
+    customer_company: "Sample Buyer Pvt Ltd",
+    customer_location: "Jaipur, Rajasthan, India",
+    submitted_at: today(),
     action_url: "https://example.com/demo-link-not-valid",
+    expires_in: "30 minutes",
     ...overrides,
   }
 }
@@ -115,10 +231,7 @@ export function demoInvoiceSnapshot(seller: InvoiceSnapshot["seller"]): InvoiceS
     subtotal: SUBTOTAL,
     discount: 0,
     taxableValue: TAXABLE,
-    taxLines: [
-      { label: "CGST", ratePercent: 9, amount: HALF },
-      { label: "SGST", ratePercent: 9, amount: TAX_TOTAL - HALF },
-    ],
+    taxLines: [{ label: "GST", ratePercent: 18, amount: TAX_TOTAL }],
     total: SUBTOTAL,
     amountInWords: amountInWords(SUBTOTAL),
     currencySymbol: "Rs.",

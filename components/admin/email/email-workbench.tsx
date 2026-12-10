@@ -44,6 +44,9 @@ export function EmailWorkbench({
   const [selectedKey, setSelectedKey] = React.useState(templates[0]?.key ?? "")
   const [draft, setDraft] = React.useState<EmailTemplateRow | null>(templates[0] ?? null)
   const [preview, setPreview] = React.useState<{ subject: string; html: string } | null>(null)
+  // The redesign is responsive, so the preview can be checked at both widths
+  // without sending anything to a phone first.
+  const [previewWidth, setPreviewWidth] = React.useState<"desktop" | "mobile">("desktop")
   const [testTo, setTestTo] = React.useState(status.demoRecipient)
   const [attachInvoice, setAttachInvoice] = React.useState(false)
   const { run, pending, fieldErrors, formError } = useAdminAction()
@@ -280,14 +283,36 @@ export function EmailWorkbench({
 
               {preview && (
                 <Panel title="Preview" description={`Subject: ${preview.subject}`}>
+                  <div className="mb-3 flex items-center gap-1.5">
+                    {(["desktop", "mobile"] as const).map((width) => (
+                      <button
+                        key={width}
+                        type="button"
+                        onClick={() => setPreviewWidth(width)}
+                        aria-pressed={previewWidth === width}
+                        className={`rounded-lg border px-3 py-1.5 text-[12px] font-medium capitalize transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
+                          previewWidth === width
+                            ? "border-[#c9dcff] bg-[#eef4ff] text-[#12328f]"
+                            : "border-[#e3e8f2] bg-white text-muted-foreground hover:text-ink"
+                        }`}
+                      >
+                        {width === "desktop" ? "Desktop" : "Mobile (390px)"}
+                      </button>
+                    ))}
+                  </div>
                   {/* Sandboxed: the preview is rendered markup, so it is shown
                       without scripts and without access to this page. */}
-                  <iframe
-                    title="E-mail preview"
-                    sandbox=""
-                    srcDoc={preview.html}
-                    className="h-[560px] w-full rounded-xl border border-[#e3e8f2] bg-white"
-                  />
+                  <div className="flex justify-center rounded-xl bg-[#eef2fa] p-3">
+                    <iframe
+                      title="E-mail preview"
+                      sandbox=""
+                      srcDoc={preview.html}
+                      style={previewWidth === "mobile" ? { width: 390 } : undefined}
+                      className={`h-[680px] rounded-lg border border-[#e3e8f2] bg-white ${
+                        previewWidth === "mobile" ? "shrink-0" : "w-full"
+                      }`}
+                    />
+                  </div>
                 </Panel>
               )}
             </>

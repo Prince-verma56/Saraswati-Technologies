@@ -1,5 +1,5 @@
 import "server-only"
-import { and, asc, count, desc, eq, gte, ilike, lt, or, sql, type SQL } from "drizzle-orm"
+import { and, asc, count, desc, eq, gte, ilike, inArray, lt, or, sql, type SQL } from "drizzle-orm"
 import { countryByCode, hasSubdivisions, subdivisionByCode } from "@/data/geography/countries"
 import {
   enquiryReference,
@@ -17,9 +17,12 @@ import { computeSubscriptionQuote } from "@/lib/pricing/subscription"
 import { readPricingForSlugs } from "./product-pricing-service"
 import { recordCouponRedemption, validateCoupon } from "./coupon-service"
 import { recordAudit } from "../audit"
+import { emailImageUrl } from "../email/brand"
+import { sendTemplate, type EmailContent } from "../email/service"
+import { adminNotificationAddress } from "../mail"
 import { toCsv } from "../csv"
 import { getDb } from "../db/client"
-import { enquiries, enquiryNotes, enquiryStatusEvents } from "../db/schema"
+import { enquiries, enquiryNotes, enquiryStatusEvents, products } from "../db/schema"
 import { ActionError } from "../errors"
 import { hitRateLimit } from "../rate-limit"
 import { RATE_LIMIT_POLICIES } from "../rate-limit-policies"
@@ -134,9 +137,9 @@ export async function submitRequisition(
   }
   data = { ...data, lines: [...collapsed.values()] }
 
-  const { summary, couponCodes } = await requisitionSummary(data)
+  const { summary, couponCodes, cards, total, quoted } = await requisitionSummary(data)
 
-  return getDb().transaction(async (tx) => {
+  const stored = await getDb().transaction(async (tx) => {
     const [row] = await tx
       .insert(enquiries)
       .values({
@@ -177,6 +180,119 @@ export async function submitRequisition(
     for (const code of new Set(couponCodes)) await recordCouponRedemption(tx, code)
     return { reference }
   })
+
+  // Delivery happens after the transaction commits, and cannot undo it: the
+  // request is saved whether or not the mail server is reachable. A failure
+  // is recorded in the delivery log for the admin panel, never raised at the
+  // customer, who has already been told their request was received.
+  await notifyRequisition({
+    reference: stored.reference,
+    data,
+    country: country.name,
+    stateName,
+    cards,
+    total,
+    quoted,
+  }).catch(() => undefined)
+
+  return stored
+}
+
+/**
+ * The two messages a submitted request produces: the team's notification and
+ * the customer's confirmation.
+ *
+ * This is the only automatic e-mail the public site sends. Nothing about
+ * browsing, adding to a bag, changing a quantity or opening the checkout
+ * sends anything — see DELIBERATELY_ABSENT in the catalogue, which refuses
+ * those keys outright.
+ */
+async function notifyRequisition(input: {
+  reference: string
+  data: ReturnType<typeof requisitionSchema.parse>
+  country: string
+  stateName: string
+  cards: { title: string; category?: string; image?: string; chips: { label: string; value: string }[]; lineTotal: string }[]
+  total: number
+  quoted: number
+}): Promise<void> {
+  const { data, reference } = input
+  const submittedAt = new Date().toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })
+  const location = [input.stateName, input.country].filter(Boolean).join(", ")
+  const totalLabel = input.total > 0 ? formatRupees(input.total) : "On quote"
+
+  const productCards: EmailContent["products"] = input.cards.map((card) => ({
+    title: card.title,
+    category: card.category,
+    imageUrl: emailImageUrl(card.image),
+    chips: card.chips,
+    lineTotal: card.lineTotal,
+  }))
+
+  const summary: EmailContent["summary"] = {
+    lines: [
+      { label: "Systems requested", value: String(input.cards.length) },
+      ...(input.quoted > 0 ? [{ label: "Awaiting a quoted price", value: String(input.quoted) }] : []),
+    ],
+    total: {
+      label: "Listed total",
+      value: totalLabel,
+      note:
+        input.quoted > 0
+          ? "Some systems have no published price. The final quotation follows from our team."
+          : "Listed prices include GST at 18%. Nothing has been charged.",
+    },
+  }
+
+  const placeholders = {
+    customer_name: data.fullName,
+    customer_email: data.email,
+    customer_phone: data.phone || "Not provided",
+    customer_company: data.company || "Not provided",
+    customer_location: location,
+    reference,
+    submitted_at: submittedAt,
+    product_summary: input.cards.map((card) => card.title).join("; "),
+    order_total: totalLabel,
+  }
+
+  await Promise.all([
+    sendTemplate({
+      key: "requisition_admin",
+      to: adminNotificationAddress(),
+      data: placeholders,
+      content: {
+        meta: [
+          { label: "Request reference", value: reference },
+          { label: "Submitted", value: submittedAt },
+          { label: "Customer", value: data.fullName },
+          { label: "Company", value: data.company || "Not provided" },
+          { label: "E-mail", value: data.email },
+          { label: "Phone", value: data.phone || "Not provided" },
+          { label: "Country and state", value: location },
+          { label: "Requested service", value: `SAP environment · ${input.cards.length} system${input.cards.length === 1 ? "" : "s"}` },
+          ...(data.gstin ? [{ label: "GSTIN", value: data.gstin }] : []),
+        ],
+        products: productCards,
+        summary,
+      },
+      dedupeKey: `requisition:${reference}:admin`,
+    }),
+    sendTemplate({
+      key: "requisition_received",
+      to: data.email,
+      data: placeholders,
+      content: {
+        meta: [
+          { label: "Your reference", value: reference },
+          { label: "Submitted", value: submittedAt },
+        ],
+        products: productCards,
+        summary,
+      },
+      dedupeKey: `requisition:${reference}:customer`,
+    }),
+  ])
 }
 
 /**
@@ -189,7 +305,9 @@ export async function submitRequisition(
  * Returns the codes that actually earned a discount, so only those advance a
  * redemption counter.
  */
-async function requisitionSummary(data: ReturnType<typeof requisitionSchema.parse>): Promise<{ summary: string; couponCodes: string[] }> {
+async function requisitionSummary(
+  data: ReturnType<typeof requisitionSchema.parse>
+): Promise<{ summary: string; couponCodes: string[]; cards: RequisitionCard[]; total: number; quoted: number }> {
   let pricing: Awaited<ReturnType<typeof readPricingForSlugs>> = {}
   try {
     pricing = await readPricingForSlugs(data.lines.map((line) => line.productSlug))
@@ -202,9 +320,16 @@ async function requisitionSummary(data: ReturnType<typeof requisitionSchema.pars
   const couponCodes: string[] = []
 
   const lines: string[] = []
+  // The same lines again, structured, for the e-mail's system cards. Built
+  // here rather than re-derived later so the message and the stored summary
+  // can never disagree about what was asked for.
+  const cards: RequisitionCard[] = []
+  const catalogue = await readProductCards(data.lines.map((line) => line.productSlug))
+
   for (const line of data.lines) {
     const record = pricing[line.productSlug]
     const config = record?.subscription
+    const listing = catalogue[line.productSlug]
 
     // A subscription line states its own terms and its own arithmetic, so the
     // team can see exactly what was chosen and what it came to.
@@ -256,19 +381,42 @@ async function requisitionSummary(data: ReturnType<typeof requisitionSchema.pars
         }
         parts.push(`    Line total: ${formatRupees(quote.netAmount)}`)
         lines.push(parts.join("\n"))
+        cards.push({
+          title: line.productTitle,
+          category: listing?.category,
+          image: listing?.image,
+          chips: [
+            { label: "Access duration", value: `${quote.months} month${quote.months === 1 ? "" : "s"}` },
+            { label: "Users", value: `${quote.users} user${quote.users === 1 ? "" : "s"}` },
+            ...(quote.couponCode ? [{ label: "Coupon", value: quote.couponCode }] : []),
+          ],
+          lineTotal: formatRupees(quote.netAmount),
+        })
         continue
       }
     }
 
     const unit = resolveUnitPrice(record, line.variantLabel)
     const configuration = line.variantLabel ? ` · ${line.variantLabel}` : ""
+    const chips = [
+      ...(line.variantLabel ? [{ label: "Configuration", value: line.variantLabel }] : []),
+      { label: "Instances", value: String(line.quantity) },
+    ]
     if (unit === null) {
       quoted += 1
       lines.push(`• ${line.productTitle}${configuration} × ${line.quantity} — on quote`)
+      cards.push({ title: line.productTitle, category: listing?.category, image: listing?.image, chips, lineTotal: "On quote" })
       continue
     }
     total += unit * line.quantity
     lines.push(`• ${line.productTitle}${configuration} × ${line.quantity} — ${formatRupees(unit * line.quantity)}`)
+    cards.push({
+      title: line.productTitle,
+      category: listing?.category,
+      image: listing?.image,
+      chips,
+      lineTotal: formatRupees(unit * line.quantity),
+    })
   }
 
   const summary = [
@@ -284,7 +432,33 @@ async function requisitionSummary(data: ReturnType<typeof requisitionSchema.pars
     .filter((line) => line !== "")
     .join("\n")
 
-  return { summary, couponCodes }
+  return { summary, couponCodes, cards, total, quoted }
+}
+
+interface RequisitionCard {
+  title: string
+  category?: string
+  image?: string
+  chips: { label: string; value: string }[]
+  lineTotal: string
+}
+
+/** Category and thumbnail for the requested systems, in one query. */
+async function readProductCards(slugs: string[]): Promise<Record<string, { category: string; image: string }>> {
+  if (slugs.length === 0) return {}
+  try {
+    const rows = await getDb()
+      .select({ slug: products.slug, category: products.category, deployment: products.deployment, image: products.primaryImage })
+      .from(products)
+      .where(inArray(products.slug, [...new Set(slugs)]))
+    return Object.fromEntries(
+      rows.map((row) => [row.slug, { category: [row.deployment, row.category].filter(Boolean).join(" · "), image: row.image }])
+    )
+  } catch {
+    // The request matters more than its illustration: without the catalogue
+    // the cards simply fall back to the branded monogram tile.
+    return {}
+  }
 }
 
 function filterConditions(filters: Partial<EnquiryFilters>): SQL | undefined {

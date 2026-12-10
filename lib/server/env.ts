@@ -43,17 +43,17 @@ const envSchema = z.object({
   S3_ACCESS_KEY_ID: optionalString,
   S3_SECRET_ACCESS_KEY: optionalString,
   /**
-   * "smtp" sends through Nodemailer (Gmail in development, the client's own
-   * mailbox later — only the variables change). "resend" is the original HTTP
-   * provider. "none" disables delivery without breaking anything: callers fall
-   * back to administrator-assisted delivery.
+   * "smtp" sends through Nodemailer — Gmail SMTP on the business mailbox,
+   * support@saraswatitechnologies.in. "resend" is the original HTTP provider.
+   * "none" disables delivery without breaking anything: callers fall back to
+   * administrator-assisted delivery.
    */
   MAIL_PROVIDER: z.enum(["none", "resend", "smtp"]).default("none"),
   RESEND_API_KEY: optionalString,
   MAIL_FROM: optionalString,
 
-  // SMTP. The password is a Google App Password in development: it grants
-  // account access, so it is server-only and never logged.
+  // SMTP. The password is a Google App Password for the business mailbox: it
+  // grants access to that account, so it is server-only and never logged.
   SMTP_HOST: optionalString,
   SMTP_PORT: z.coerce.number().int().min(1).max(65_535).default(465),
   SMTP_SECURE: z
@@ -62,11 +62,41 @@ const envSchema = z.object({
     .transform((value) => value !== "false")
     .pipe(z.boolean()),
   SMTP_USER: optionalString,
-  SMTP_PASSWORD: optionalString,
+  /**
+   * Google shows an App Password as four groups of four ("abcd efgh ijkl
+   * mnop"); the spaces are presentation, not part of the secret. Stripping
+   * them here means a value pasted straight off that screen authenticates
+   * instead of failing with an opaque "Username and Password not accepted".
+   */
+  SMTP_PASSWORD: z
+    .string()
+    .trim()
+    .transform((value) => value.replace(/\s+/g, ""))
+    .transform((value) => (value === "" ? undefined : value))
+    .optional(),
   EMAIL_FROM_NAME: z.string().default("Saraswati Technologies"),
   EMAIL_FROM_ADDRESS: optionalString,
-  /** Where internal notifications go. Falls back to the sender address. */
+  /**
+   * Where internal notifications go. Falls back to the sender address, but is
+   * a separate variable on purpose: the mailbox that *sends* and the mailbox
+   * that is *notified* can be changed independently later.
+   */
   ADMIN_NOTIFICATION_EMAIL: optionalString,
+
+  /**
+   * Demo delivery. With this on, every outgoing message — whatever addressed
+   * it, templated or not — is redirected to EMAIL_DEMO_RECIPIENT, prefixed
+   * "[DEMO]" and labelled a simulation. No real customer can be contacted.
+   * Enforced in `lib/server/mail.ts`, the single exit from the application, so
+   * no pathway can opt out of it.
+   */
+  EMAIL_DEMO_MODE: z
+    .string()
+    .optional()
+    .transform((value) => value === "true")
+    .pipe(z.boolean()),
+  /** The inbox demo mode delivers to. Falls back to ADMIN_NOTIFICATION_EMAIL. */
+  EMAIL_DEMO_RECIPIENT: optionalString,
 
   /**
    * Payments are simulated unless this is deliberately set to "live".
@@ -74,6 +104,46 @@ const envSchema = z.object({
    * contacts the payment provider nor moves money.
    */
   PAYMENT_MODE: z.enum(["demo", "live"]).default("demo"),
+  /**
+   * The second lock on real money.
+   *
+   * Two independent switches, both of which must be thrown, because a single
+   * flag is one careless copy of an environment file away from charging
+   * somebody. `PAYMENT_MODE=live` says which code path; this says that live
+   * charging has actually been authorised. Either one left alone keeps every
+   * transaction simulated.
+   */
+  ENABLE_LIVE_PAYMENTS: z
+    .string()
+    .optional()
+    .transform((value) => value === "true")
+    .pipe(z.boolean()),
+
+  // ── Razorpay. Server-only: none of these may ever be NEXT_PUBLIC_. The
+  // browser receives the key id from the server at checkout time; the secret
+  // never leaves this process.
+  RAZORPAY_KEY_ID: optionalString,
+  RAZORPAY_KEY_SECRET: optionalString,
+  /** Verified against the RAW webhook body, so it must match byte for byte. */
+  RAZORPAY_WEBHOOK_SECRET: optionalString,
+
+  // ── PayPal. Sandbox and live credentials are separate variables rather than
+  // one pair switched by mode: a live secret must never be reachable from a
+  // simulated run, and keeping both lets sandbox testing continue after live
+  // is enabled.
+  PAYPAL_SANDBOX_CLIENT_ID: optionalString,
+  PAYPAL_SANDBOX_CLIENT_SECRET: optionalString,
+  PAYPAL_SANDBOX_WEBHOOK_ID: optionalString,
+  PAYPAL_LIVE_CLIENT_ID: optionalString,
+  PAYPAL_LIVE_CLIENT_SECRET: optionalString,
+  PAYPAL_LIVE_WEBHOOK_ID: optionalString,
+  /**
+   * The currency PayPal is charged in. PayPal cannot settle INR for an
+   * India-based merchant, so an international order is converted to this
+   * currency at the published rate. Must be a currency the merchant account
+   * actually holds — verify in the PayPal dashboard before enabling live.
+   */
+  PAYPAL_CURRENCY: z.string().trim().length(3).toUpperCase().default("USD"),
 })
 
 export type ServerEnv = z.infer<typeof envSchema>
@@ -93,6 +163,23 @@ export function getEnv(): ServerEnv {
 }
 
 export const isProduction = () => getEnv().NODE_ENV === "production"
+
+/**
+ * True only when real money may move.
+ *
+ * Both switches, every time. Every provider call, every status transition and
+ * every document checks this rather than `PAYMENT_MODE` alone, so there is one
+ * answer to "is this real?" and no second place for it to drift.
+ */
+export function livePaymentsEnabled(): boolean {
+  const env = getEnv()
+  return env.PAYMENT_MODE === "live" && env.ENABLE_LIVE_PAYMENTS
+}
+
+/** "demo" | "live" — what every order, payment and invoice is stamped with. */
+export function paymentMode(): "demo" | "live" {
+  return livePaymentsEnabled() ? "live" : "demo"
+}
 
 /** True when a database is configured; public reads use static defaults otherwise. */
 export const hasDatabase = () => Boolean(getEnv().DATABASE_URL)

@@ -12,11 +12,21 @@ import { loadLocalEnv } from "../lib/load-env"
 loadLocalEnv()
 
 async function main() {
-  const { adminNotificationAddress, isMailConfigured, mailFrom, sendMail, verifyMailTransport } = await import("@/lib/server/mail")
+  const { adminNotificationAddress, demoRecipient, emailDemoMode, isMailConfigured, mailFrom, sendMail, verifyMailTransport } =
+    await import("@/lib/server/mail")
 
+  // The password is deliberately never printed, in any form: its length and
+  // shape are enough to identify it. Only whether one is present is reported.
+  const hasPassword = Boolean(process.env.SMTP_PASSWORD?.trim())
+
+  console.log("provider           :", process.env.MAIL_PROVIDER ?? "(none)")
+  console.log("host / port        :", `${process.env.SMTP_HOST ?? "(none)"}:${process.env.SMTP_PORT ?? "(none)"}`)
+  console.log("user               :", process.env.SMTP_USER || "(none)")
+  console.log("app password       :", hasPassword ? "present" : "MISSING - paste it into .env.local")
   console.log("provider configured:", isMailConfigured())
   console.log("from               :", mailFrom() || "(none)")
   console.log("admin notifications:", adminNotificationAddress() || "(none)")
+  console.log("demo mode          :", emailDemoMode() ? `ON - everything goes to ${demoRecipient()}` : "off - real recipients")
 
   const check = await verifyMailTransport()
   console.log("credentials        :", check.ok ? "accepted by the server" : `REJECTED - ${check.error}`)
@@ -27,7 +37,7 @@ async function main() {
     return
   }
 
-  const to = adminNotificationAddress()
+  const to = emailDemoMode() ? demoRecipient() : adminNotificationAddress()
   const result = await sendMail({
     to,
     subject: "Saraswati Technologies - e-mail delivery test",

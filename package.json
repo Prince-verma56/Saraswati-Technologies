@@ -18,8 +18,14 @@
     "admin:recovery-link": "tsx --conditions=react-server scripts/admin/recovery-link.ts",
     "test": "tsx --conditions=react-server --import ./tests/setup.mts --test --test-concurrency=1 tests/*.test.ts",
     "cache:invalidate": "tsx --conditions=react-server scripts/db/invalidate-cache.ts",
+    "media:email-thumbnails": "node scripts/product-images/email-thumbnails.mjs",
     "mail:verify": "tsx --conditions=react-server scripts/mail/verify.ts",
     "mail:test": "tsx --conditions=react-server scripts/mail/verify.ts --send",
+    "demo:customer": "tsx --conditions=react-server scripts/mail/demo-customer.ts",
+    "demo:order": "tsx --conditions=react-server scripts/mail/demo-order.ts",
+    "mail:sync-templates": "tsx --conditions=react-server scripts/mail/sync-templates.ts",
+    "mail:preview": "tsx --conditions=react-server scripts/mail/preview.ts",
+    "mail:override-check": "tsx --conditions=react-server scripts/mail/override-check.ts",
     "mail:demo": "tsx --conditions=react-server scripts/mail/demo-all.ts"
   },
   "dependencies": {
