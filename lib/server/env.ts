@@ -99,11 +99,19 @@ const envSchema = z.object({
   EMAIL_DEMO_RECIPIENT: optionalString,
 
   /**
-   * Payments are simulated unless this is deliberately set to "live".
-   * Server-only: a request can never switch modes, and demo mode never
-   * contacts the payment provider nor moves money.
+   * Which payment path a request takes. Server-only: nothing a browser sends
+   * can change it.
+   *
+   *   demo — nothing leaves the process. The simulated provider answers, so
+   *          the whole journey can be exercised with no credential at all.
+   *   test — the real Razorpay and PayPal code, against their **test and
+   *          sandbox** credentials. Real SDKs, real checkout windows, real
+   *          webhooks, and no real money. This is the mode for seeing the
+   *          actual provider interfaces.
+   *   live — the real code against **live** credentials. Needs
+   *          ENABLE_LIVE_PAYMENTS as well; see below.
    */
-  PAYMENT_MODE: z.enum(["demo", "live"]).default("demo"),
+  PAYMENT_MODE: z.enum(["demo", "test", "live"]).default("demo"),
   /**
    * The second lock on real money.
    *
@@ -167,17 +175,44 @@ export const isProduction = () => getEnv().NODE_ENV === "production"
 /**
  * True only when real money may move.
  *
- * Both switches, every time. Every provider call, every status transition and
- * every document checks this rather than `PAYMENT_MODE` alone, so there is one
- * answer to "is this real?" and no second place for it to drift.
+ * Both switches, every time. `test` can never satisfy this, however it is
+ * configured, so exercising the real gateways against sandbox credentials
+ * cannot drift into charging somebody.
  */
 export function livePaymentsEnabled(): boolean {
   const env = getEnv()
   return env.PAYMENT_MODE === "live" && env.ENABLE_LIVE_PAYMENTS
 }
 
-/** "demo" | "live" — what every order, payment and invoice is stamped with. */
-export function paymentMode(): "demo" | "live" {
+/**
+ * True when a real provider is contacted — in `test` against sandbox and test
+ * credentials, in `live` against the real ones.
+ *
+ * This is the question the provider registry asks. "Is a gateway involved?"
+ * and "can money move?" are genuinely different questions, and conflating
+ * them was the reason there was no way to see the real Razorpay and PayPal
+ * interfaces without turning on live payments.
+ */
+export function usesRealGateway(): boolean {
+  return getEnv().PAYMENT_MODE === "test" || livePaymentsEnabled()
+}
+
+/** The configured path: "demo" | "test" | "live". */
+export function paymentMode(): "demo" | "test" | "live" {
+  const env = getEnv()
+  if (env.PAYMENT_MODE === "live") return livePaymentsEnabled() ? "live" : "demo"
+  return env.PAYMENT_MODE
+}
+
+/**
+ * What an order, payment and invoice are stamped with.
+ *
+ * Only `live` produces a real record. A `test`-mode order went through a real
+ * gateway but took no money, so it is recorded as a rehearsal and gets a
+ * watermarked demo document — anything else would put a sandbox transaction
+ * into the statutory invoice series.
+ */
+export function orderRecordMode(): "demo" | "live" {
   return livePaymentsEnabled() ? "live" : "demo"
 }
 

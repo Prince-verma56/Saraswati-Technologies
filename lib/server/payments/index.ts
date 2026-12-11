@@ -1,7 +1,7 @@
 import "server-only"
 import { isProviderAllowed, providerAvailability } from "@/lib/payments/eligibility"
 import type { PaymentProviderId, ProviderAvailability } from "@/lib/payments/types"
-import { livePaymentsEnabled } from "../env"
+import { usesRealGateway } from "../env"
 import { configuredProviders } from "./config"
 import { DemoPaymentProvider, type SimulatedOutcome } from "./demo"
 import { PayPalProvider } from "./paypal"
@@ -30,8 +30,9 @@ export function paymentProviderFor(
   id: PaymentProviderId,
   options: { simulate?: SimulatedOutcome } = {}
 ): PaymentProvider {
-  // The gate. In demo mode there is exactly one provider, whatever was asked for.
-  if (!livePaymentsEnabled()) return new DemoPaymentProvider(options.simulate)
+  // The gate. With no gateway configured for this mode there is exactly one
+  // provider, whatever was asked for.
+  if (!usesRealGateway()) return new DemoPaymentProvider(options.simulate)
 
   switch (id) {
     case "razorpay":
@@ -39,7 +40,10 @@ export function paymentProviderFor(
     case "paypal":
       return new PayPalProvider()
     case "demo":
-      throw new PaymentProviderError("The simulated provider cannot be used once live payments are enabled.", "demo_in_live")
+      throw new PaymentProviderError(
+        "The simulated provider cannot be used once a real gateway is configured.",
+        "demo_in_live"
+      )
     default:
       throw new PaymentProviderError(`Unknown payment provider.`, "unknown_provider")
   }
@@ -57,7 +61,7 @@ export function resolveProviderForOrder(
   const eligibility = {
     billingCountryCode: order.billingCountryCode,
     configured: configuredProviders(),
-    demoMode: !livePaymentsEnabled(),
+    demoMode: !usesRealGateway(),
   }
   if (!isProviderAllowed(requested, eligibility)) {
     const reason = providerAvailability(eligibility).find((entry) => entry.id === requested)
@@ -74,6 +78,6 @@ export function availabilityForCountry(billingCountryCode: string): ProviderAvai
   return providerAvailability({
     billingCountryCode,
     configured: configuredProviders(),
-    demoMode: !livePaymentsEnabled(),
+    demoMode: !usesRealGateway(),
   })
 }

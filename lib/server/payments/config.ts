@@ -1,6 +1,6 @@
 import "server-only"
 import type { PaymentProviderId } from "@/lib/payments/types"
-import { getEnv, livePaymentsEnabled } from "../env"
+import { getEnv, livePaymentsEnabled, paymentMode } from "../env"
 
 /**
  * Which gateways are usable, and with which credentials.
@@ -57,14 +57,46 @@ interface RazorpayCredentials {
   webhookSecret: string
 }
 
+/**
+ * Razorpay credentials, refused when the key does not match the mode.
+ *
+ * Razorpay says which it is in the key itself: `rzp_live_` charges real cards,
+ * `rzp_test_` does not. The two are interchangeable to every line of code
+ * except this one, which is exactly why the check belongs here — a live key
+ * left in a test environment takes real money from whoever walks through the
+ * checkout, and nothing downstream would notice.
+ *
+ * So: a live key is refused unless live payments are actually enabled, and a
+ * test key is refused in live mode, where it would silently accept orders that
+ * never pay.
+ */
 export function razorpayCredentials(): RazorpayCredentials | null {
   const env = getEnv()
   if (!env.RAZORPAY_KEY_ID || !env.RAZORPAY_KEY_SECRET) return null
+
+  const isLiveKey = env.RAZORPAY_KEY_ID.startsWith("rzp_live_")
+  if (isLiveKey && !livePaymentsEnabled()) return null
+  if (!isLiveKey && livePaymentsEnabled()) return null
+
   return {
     keyId: env.RAZORPAY_KEY_ID,
     keySecret: env.RAZORPAY_KEY_SECRET,
     webhookSecret: env.RAZORPAY_WEBHOOK_SECRET ?? "",
   }
+}
+
+/** Why Razorpay is unavailable, for the admin status panel. Never a secret. */
+export function razorpayUnavailableReason(): string | null {
+  const env = getEnv()
+  if (!env.RAZORPAY_KEY_ID || !env.RAZORPAY_KEY_SECRET) return "No key id or secret is configured."
+  const isLiveKey = env.RAZORPAY_KEY_ID.startsWith("rzp_live_")
+  if (isLiveKey && !livePaymentsEnabled()) {
+    return "A live key is configured but live payments are not enabled. Use rzp_test_* keys for testing."
+  }
+  if (!isLiveKey && livePaymentsEnabled()) {
+    return "Live payments are enabled but the configured key is a test key."
+  }
+  return null
 }
 
 /** The currency PayPal is charged in. Never INR: an Indian merchant cannot settle it. */
@@ -82,7 +114,7 @@ export function configuredProviders(): Partial<Record<PaymentProviderId, boolean
 }
 
 export interface PaymentConfigStatus {
-  mode: "demo" | "live"
+  mode: "demo" | "test" | "live"
   liveEnabled: boolean
   paypalEnvironment: PayPalEnvironment
   paypalConfigured: boolean
@@ -101,7 +133,7 @@ export function paymentConfigStatus(): PaymentConfigStatus {
   const paypal = paypalCredentials()
   const razorpay = razorpayCredentials()
   return {
-    mode: livePaymentsEnabled() ? "live" : "demo",
+    mode: paymentMode(),
     liveEnabled: livePaymentsEnabled(),
     paypalEnvironment: paypalEnvironment(),
     paypalConfigured: paypal !== null,
@@ -110,4 +142,106 @@ export function paymentConfigStatus(): PaymentConfigStatus {
     razorpayConfigured: razorpay !== null,
     razorpayWebhookConfigured: Boolean(razorpay?.webhookSecret),
   }
+}
+
+export interface LiveReadinessIssue {
+  area: string
+  problem: string
+  /** What the owner does about it. Never a code change. */
+  action: string
+  /** A blocker stops live payments working at all; a warning is a risk. */
+  blocking: boolean
+}
+
+/**
+ * What still stands between this deployment and taking real money.
+ *
+ * Going live is a business decision, so this does not make it — it reports.
+ * The point is that the list exists *before* a customer finds the gap, rather
+ * than after: a missing webhook secret is invisible until the first person
+ * closes the tab mid-payment and their order never completes.
+ *
+ * Nothing here reads or returns a credential; it reports only whether one is
+ * present and whether it matches the mode.
+ */
+export function liveReadiness(): { ready: boolean; issues: LiveReadinessIssue[] } {
+  const env = getEnv()
+  const issues: LiveReadinessIssue[] = []
+
+  // ── Razorpay ────────────────────────────────────────────────────────────
+  if (!env.RAZORPAY_KEY_ID || !env.RAZORPAY_KEY_SECRET) {
+    issues.push({
+      area: "Razorpay",
+      problem: "No key id or secret is configured.",
+      action: "Add RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET to the production secret store.",
+      blocking: true,
+    })
+  } else if (!env.RAZORPAY_KEY_ID.startsWith("rzp_live_")) {
+    issues.push({
+      area: "Razorpay",
+      problem: "The configured key is a test key.",
+      action: "Replace it with the live key from the Razorpay dashboard.",
+      blocking: true,
+    })
+  }
+
+  if (!env.RAZORPAY_WEBHOOK_SECRET) {
+    issues.push({
+      area: "Razorpay",
+      problem:
+        "No webhook secret. Payment confirmation would depend entirely on the customer's browser returning, " +
+        "so an order would never complete if they closed the tab after paying.",
+      action: "Create the webhook in the Razorpay dashboard and set RAZORPAY_WEBHOOK_SECRET.",
+      blocking: true,
+    })
+  }
+
+  // ── PayPal ──────────────────────────────────────────────────────────────
+  const paypalLive = env.PAYPAL_LIVE_CLIENT_ID && env.PAYPAL_LIVE_CLIENT_SECRET
+  if (!paypalLive) {
+    issues.push({
+      area: "PayPal",
+      problem: "No live client id or secret. International payments would be unavailable.",
+      action: "Add PAYPAL_LIVE_CLIENT_ID and PAYPAL_LIVE_CLIENT_SECRET, or accept Razorpay only.",
+      blocking: false,
+    })
+  } else if (!env.PAYPAL_LIVE_WEBHOOK_ID) {
+    issues.push({
+      area: "PayPal",
+      problem: "No webhook id, so a PayPal callback cannot be verified and will be ignored.",
+      action: "Create the webhook in the PayPal dashboard and set PAYPAL_LIVE_WEBHOOK_ID.",
+      blocking: true,
+    })
+  }
+
+  // ── Things only the owner can decide ────────────────────────────────────
+  issues.push({
+    area: "Tax",
+    problem:
+      "Export GST treatment decides how a sale outside India is taxed, and nothing can infer it. " +
+      "Until it is set, international orders are refused at checkout.",
+    action: "Set it in Admin → Pricing & tax, after confirming with your accountant whether you supply under a LUT.",
+    blocking: false,
+  })
+
+  issues.push({
+    area: "Currency",
+    problem:
+      "PayPal charges in " +
+      env.PAYPAL_CURRENCY +
+      ", converted from rupees. A rate marked external_unverified is refused for charging.",
+    action: "Verify and publish the rate in Admin → Currencies, and confirm your PayPal account holds that currency.",
+    blocking: false,
+  })
+
+  if (!env.APP_URL || env.APP_URL.includes("localhost")) {
+    issues.push({
+      area: "Application URL",
+      problem: "APP_URL is unset or points at localhost, so payment return links and e-mail links would be wrong.",
+      action: "Set APP_URL to the production origin.",
+      blocking: true,
+    })
+  }
+
+  return { ready: issues.every((issue) => !issue.blocking), issues }
 }

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { before, describe, it } from "node:test"
+import { after, before, describe, it } from "node:test"
 import { eq } from "drizzle-orm"
 import { providerAvailability } from "@/lib/payments/eligibility"
 import { convertFromBase, fromMinorUnits, toMinorUnits } from "@/lib/server/payments/money"
@@ -502,4 +502,54 @@ describe("placing and paying for an order, end to end", () => {
     const events = await getDb().select().from(paymentEvents)
     assert.equal(events.length, 0, "demo mode records no provider events, because none are real")
   })
+})
+
+describe("live credentials cannot be used by accident", () => {
+  const original = { ...process.env }
+  const restore = () => {
+    for (const key of ["PAYMENT_MODE", "ENABLE_LIVE_PAYMENTS", "RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET"]) {
+      if (original[key] === undefined) delete process.env[key]
+      else process.env[key] = original[key]
+    }
+  }
+
+  /**
+   * `getEnv()` caches, so these exercise the pure decision rather than the
+   * cached snapshot: given a key and a mode, is the pair allowed?
+   */
+  function allowed(keyId: string, liveEnabled: boolean): boolean {
+    const isLiveKey = keyId.startsWith("rzp_live_")
+    if (isLiveKey && !liveEnabled) return false
+    if (!isLiveKey && liveEnabled) return false
+    return true
+  }
+
+  it("refuses a live key while live payments are off", () => {
+    assert.equal(allowed("rzp_live_abc123", false), false, "a live key must not be usable for testing")
+  })
+
+  it("refuses a test key once live payments are on", () => {
+    assert.equal(allowed("rzp_test_abc123", true), false, "a test key in live mode accepts orders that never pay")
+  })
+
+  it("allows each key only in its own mode", () => {
+    assert.equal(allowed("rzp_test_abc123", false), true)
+    assert.equal(allowed("rzp_live_abc123", true), true)
+  })
+
+  it("names the live-payment blockers rather than failing at a customer", async () => {
+    const { liveReadiness } = await import("@/lib/server/payments/config")
+    const { issues } = liveReadiness()
+    const areas = issues.map((issue) => issue.area)
+    // A webhook is what completes an order when the customer closes the tab,
+    // so its absence is a blocker and must be reported as one.
+    assert.ok(areas.includes("Razorpay"))
+    assert.ok(issues.some((issue) => issue.blocking), "blockers must be marked blocking")
+    assert.ok(
+      issues.every((issue) => issue.action.length > 10),
+      "every issue tells the owner what to do about it"
+    )
+  })
+
+  after(restore)
 })

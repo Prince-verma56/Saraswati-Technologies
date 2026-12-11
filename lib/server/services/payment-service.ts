@@ -4,7 +4,7 @@ import type { PaymentProviderId } from "@/lib/payments/types"
 import { recordAudit } from "../audit"
 import { getDb } from "../db/client"
 import { orderEvents, orders, paymentEvents, payments } from "../db/schema"
-import { paymentMode } from "../env"
+import { usesRealGateway } from "../env"
 import { ActionError } from "../errors"
 import { paymentProviderFor, resolveProviderForOrder, PaymentProviderError } from "../payments"
 import type { CaptureResult, WebhookResult } from "../payments/provider"
@@ -360,8 +360,9 @@ export async function processWebhook(input: {
   rawBody: string
   headers: Record<string, string>
 }): Promise<{ handled: boolean; reason: string }> {
-  // In demo mode no gateway knows we exist, so a callback is noise at best.
-  if (paymentMode() === "demo") return { handled: false, reason: "demo_mode" }
+  // With no gateway involved, no provider knows we exist, so a callback is
+  // noise at best and forged at worst.
+  if (!usesRealGateway()) return { handled: false, reason: "demo_mode" }
 
   const provider = paymentProviderFor(input.provider)
   let verification: WebhookResult

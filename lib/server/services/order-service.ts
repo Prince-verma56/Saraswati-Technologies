@@ -8,7 +8,7 @@ import type { PaymentProviderId } from "@/lib/payments/types"
 import { recordAudit } from "../audit"
 import { getDb, type Executor } from "../db/client"
 import { orderEvents, orderItems, orders, payments } from "../db/schema"
-import { getEnv, paymentMode } from "../env"
+import { getEnv, orderRecordMode, usesRealGateway } from "../env"
 import { ActionError } from "../errors"
 import { configuredProviders, paypalCurrency } from "../payments/config"
 import { convertFromBase } from "../payments/money"
@@ -125,11 +125,14 @@ export async function placeOrder(input: unknown, request: RequestMeta): Promise<
 
   // The provider is re-checked here against the billing country. The checkout
   // only offered eligible ones, but the server decides.
-  const mode = paymentMode()
+  // A test-mode order goes through a real gateway but takes no money, so it is
+  // recorded as a rehearsal: anything else would put a sandbox transaction
+  // into the statutory invoice series.
+  const mode = orderRecordMode()
   const eligibility = {
     billingCountryCode: country.code,
     configured: configuredProviders(),
-    demoMode: mode === "demo",
+    demoMode: !usesRealGateway(),
   }
   if (!isProviderAllowed(data.provider, eligibility)) {
     throw new ActionError("invalid", "That payment method is not available for this billing address.", {

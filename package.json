@@ -21,6 +21,7 @@
     "media:email-thumbnails": "node scripts/product-images/email-thumbnails.mjs",
     "mail:verify": "tsx --conditions=react-server scripts/mail/verify.ts",
     "mail:test": "tsx --conditions=react-server scripts/mail/verify.ts --send",
+    "payments:readiness": "tsx --conditions=react-server scripts/payments/readiness.ts",
     "demo:customer": "tsx --conditions=react-server scripts/mail/demo-customer.ts",
     "demo:order": "tsx --conditions=react-server scripts/mail/demo-order.ts",
     "mail:sync-templates": "tsx --conditions=react-server scripts/mail/sync-templates.ts",

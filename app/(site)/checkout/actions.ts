@@ -204,14 +204,14 @@ export async function paymentOptionsAction(countryCode: unknown): Promise<{
 }> {
   const code = typeof countryCode === "string" ? countryCode.slice(0, 2).toUpperCase() : ""
   const { availabilityForCountry } = await import("@/lib/server/payments")
-  const { paymentMode } = await import("@/lib/server/env")
+  const { usesRealGateway } = await import("@/lib/server/env")
   return {
     options: availabilityForCountry(code).map((entry) => ({
       id: entry.id,
       available: entry.available,
       note: entry.note,
     })),
-    demoMode: paymentMode() === "demo",
+    demoMode: !usesRealGateway(),
   }
 }
 
