@@ -56,6 +56,8 @@ export interface PricedLine {
   couponCode: string | null
   /** True when the business publishes no price for this combination. */
   requiresQuote: boolean
+  /** A test article rather than something the business sells. */
+  isDemo: boolean
   /** Everything about how this line was priced, kept for the order snapshot. */
   configuration: Record<string, unknown>
 }
@@ -77,6 +79,8 @@ export interface PricedCart {
   quoteOnlyCount: number
   /** The single rate, where every priced line shares one; null when they differ. */
   uniformTaxRatePercent: number | null
+  /** Demo articles in the bag, by slug. Empty for an ordinary order. */
+  demoSlugs: string[]
 }
 
 /** One line per product: a crafted payload cannot count a product twice. */
@@ -102,6 +106,7 @@ async function readCatalogue(slugs: string[]) {
         deployment: products.deployment,
         category: products.category,
         image: products.primaryImage,
+        isDemo: products.isDemo,
       })
       .from(products)
       .where(inArray(products.slug, [...new Set(slugs)]))
@@ -132,6 +137,7 @@ export async function priceCart(request: CartLineRequest[]): Promise<PricedCart>
       deployment: listing?.deployment ?? "",
       category: listing?.category ?? "",
       image: listing?.image ?? "",
+      isDemo: listing?.isDemo ?? false,
       taxRatePercent: record?.taxRatePercent ?? null,
       taxInclusive: record?.taxInclusive ?? true,
     }
@@ -333,6 +339,7 @@ export async function priceCart(request: CartLineRequest[]): Promise<PricedCart>
 
   return {
     lines: priced,
+    demoSlugs: priced.filter((line) => line.isDemo).map((line) => line.productSlug),
     subtotal,
     discount,
     net,

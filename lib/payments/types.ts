@@ -17,7 +17,22 @@ export interface PaymentProviderPresentation {
   description: string
   /** What the customer will be taken through, in their words. */
   methods: string
+  /**
+   * The provider's own brand colour, for the wordmark on its card.
+   *
+   * A colour and the provider's name in type — not a copy of their logo.
+   * Shipping a trademark file we were never given a licence for is the kind of
+   * detail that is invisible until it is a letter, and a wordmark set in the
+   * site's own typeface sits better in this design anyway.
+   */
+  brandColor: string
+  /** Who this provider is for, in one phrase. Shown beside the wordmark. */
+  audience: string
 }
+
+/** The gateways a customer may be shown. The simulated one is not among them. */
+export const CUSTOMER_FACING_PROVIDERS = ["razorpay", "paypal"] as const
+export type CustomerFacingProviderId = (typeof CUSTOMER_FACING_PROVIDERS)[number]
 
 export const PROVIDER_PRESENTATION: Record<PaymentProviderId, PaymentProviderPresentation> = {
   razorpay: {
@@ -25,18 +40,24 @@ export const PROVIDER_PRESENTATION: Record<PaymentProviderId, PaymentProviderPre
     name: "Razorpay",
     description: "Pay in Indian rupees by UPI, card, net banking or wallet.",
     methods: "UPI · Cards · Net banking · Wallets",
+    brandColor: "#0C2451",
+    audience: "For customers in India",
   },
   paypal: {
     id: "paypal",
     name: "PayPal",
     description: "Pay from a PayPal balance or an international card.",
     methods: "PayPal balance · International cards",
+    brandColor: "#003087",
+    audience: "For customers outside India",
   },
   demo: {
     id: "demo",
     name: "Simulated payment",
     description: "A rehearsal. No payment provider is contacted and no money moves.",
-    methods: "Demo mode only",
+    methods: "Internal testing only",
+    brandColor: "#6B7280",
+    audience: "Not offered at checkout",
   },
 }
 

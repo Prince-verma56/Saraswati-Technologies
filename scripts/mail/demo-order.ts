@@ -69,7 +69,9 @@ async function main() {
       provider: "demo",
       lines,
     },
-    { ip: `203.0.113.${Math.floor(Math.random() * 250)}`, userAgent: "demo-order-script" }
+    { ip: `203.0.113.${Math.floor(Math.random() * 250)}`, userAgent: "demo-order-script" },
+    // A script may rehearse a paid order; the customer-facing checkout may not.
+    { allowSimulatedPayment: true }
   )
 
   console.log(`  order          : ${order.orderNumber} (${order.mode})`)

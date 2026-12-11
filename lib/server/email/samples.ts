@@ -202,6 +202,7 @@ export function demoPlaceholders(overrides: Record<string, string> = {}): Record
     submitted_at: today(),
     action_url: "https://example.com/demo-link-not-valid",
     expires_in: "30 minutes",
+    document_number: DEMO_INVOICE_NUMBER,
     ...overrides,
   }
 }

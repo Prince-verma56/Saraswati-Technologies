@@ -10,7 +10,7 @@ import type { PricingMode, ProductPricing, ProductPricingMap } from "@/lib/prici
 import { recordAudit } from "../audit"
 import { CACHE_TAGS } from "../cache"
 import { getDb, type Executor } from "../db/client"
-import { productPricing } from "../db/schema"
+import { productPricing, products } from "../db/schema"
 import { readAllConfigurations, readConfigurationsForSlugs } from "./product-configuration-service"
 import { invalidatePublicContent } from "../public-cache"
 import type { AdminContext } from "../auth/guards"
@@ -153,11 +153,18 @@ export async function listProductPricing(): Promise<PricingListItem[]> {
 }
 
 export async function getProductPricing(slug: string): Promise<{ pricing: ProductPricingData; stored: boolean; updatedAt: string | null } | null> {
-  if (!CATALOGUE_SLUGS.has(slug)) return null
   const [row] = await getDb().select().from(productPricing).where(eq(productPricing.productSlug, slug))
-  return row
-    ? { pricing: toInput(row), stored: true, updatedAt: row.updatedAt.toISOString() }
-    : { pricing: builtInPricingInput(slug), stored: false, updatedAt: null }
+  if (row) return { pricing: toInput(row), stored: true, updatedAt: row.updatedAt.toISOString() }
+
+  // No stored row. A catalogue product falls back to its verified built-in
+  // figure; a product an administrator created starts from a blank, quote-only
+  // form rather than being refused outright.
+  if (CATALOGUE_SLUGS.has(slug)) {
+    return { pricing: builtInPricingInput(slug), stored: false, updatedAt: null }
+  }
+  const [product] = await getDb().select({ slug: products.slug }).from(products).where(eq(products.slug, slug))
+  if (!product) return null
+  return { pricing: blankPricingInput(slug), stored: false, updatedAt: null }
 }
 
 /**
@@ -166,8 +173,12 @@ export async function getProductPricing(slug: string): Promise<{ pricing: Produc
  * recorded only as a changed-field name, never as a value.
  */
 export async function saveProductPricing(admin: AdminContext, data: ProductPricingData): Promise<void> {
+  // The product must exist — in the verified catalogue or in the products
+  // table. What is refused is a price for a slug nothing answers to, which
+  // would sit in the pricing table forever with no product to apply to.
   if (!CATALOGUE_SLUGS.has(data.productSlug)) {
-    throw new Error(`Unknown catalogue product: ${data.productSlug}`)
+    const [product] = await getDb().select({ slug: products.slug }).from(products).where(eq(products.slug, data.productSlug))
+    if (!product) throw new Error(`Unknown product: ${data.productSlug}`)
   }
   await getDb().transaction(async (tx) => {
     const [existing] = await tx.select().from(productPricing).where(eq(productPricing.productSlug, data.productSlug)).for("update")
@@ -194,6 +205,33 @@ export async function saveProductPricing(admin: AdminContext, data: ProductPrici
     })
   })
   await invalidatePublicContent([CACHE_TAGS.productPricing])
+}
+
+/**
+ * A starting point for a product with no verified built-in figure.
+ *
+ * Quote-only and unpriced, which is the honest default: an administrator
+ * decides what something costs, and a blank form cannot accidentally publish
+ * a price of zero.
+ */
+function blankPricingInput(slug: string): ProductPricingData {
+  return {
+    productSlug: slug,
+    pricingMode: "quote",
+    priceAmount: null,
+    currency: "INR",
+    priceLabel: "",
+    billingPeriod: "",
+    taxDisplayText: "",
+    taxRatePercent: null,
+    taxInclusive: true,
+    pricingNotes: "",
+    variants: [],
+    subscription: EMPTY_SUBSCRIPTION,
+    configurationMode: "legacy",
+    showPrice: true,
+    validUntil: null,
+  }
 }
 
 /** Restores one product to the verified built-in figure. */
@@ -224,8 +262,17 @@ export async function readProductPricingMap(): Promise<ProductPricingMap> {
  * browser supplied.
  */
 export async function readPricingForSlugs(slugs: string[]): Promise<ProductPricingMap> {
-  const wanted = slugs.filter((slug) => CATALOGUE_SLUGS.has(slug))
+  const wanted = [...new Set(slugs.filter(Boolean))]
   if (wanted.length === 0) return {}
+
+  // Every requested slug is looked up, not only those in the static catalogue.
+  //
+  // This used to filter against `CATALOGUE_SLUGS`, which meant a product an
+  // administrator created had no resolvable price at all: the cart quoted it,
+  // the checkout refused it, and nothing said why. The static catalogue is a
+  // *fallback* for the verified seed data, not the list of what may be sold —
+  // the `product_pricing` table is authoritative, and a slug with no row still
+  // resolves to nothing, which is the correct answer rather than a silent one.
   const rows = await getDb().select().from(productPricing).where(inArray(productPricing.productSlug, wanted))
   const map: ProductPricingMap = {}
   for (const slug of wanted) {

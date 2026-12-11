@@ -19,6 +19,7 @@ import {
   Settings2,
   ShieldCheck,
   Package,
+  CreditCard,
   Trophy,
   Users,
 } from "lucide-react"
@@ -31,6 +32,7 @@ export const NAV_ICONS: Record<AdminIconName, LucideIcon> = {
   products: Package,
   pricing: IndianRupee,
   health: Activity,
+  payments: CreditCard,
   currencies: Coins,
   coupons: TicketPercent,
   email: Mails,

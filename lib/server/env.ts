@@ -152,6 +152,13 @@ const envSchema = z.object({
    * actually holds — verify in the PayPal dashboard before enabling live.
    */
   PAYPAL_CURRENCY: z.string().trim().length(3).toUpperCase().default("USD"),
+
+  /**
+   * Comma-separated addresses allowed to order a product marked as a demo
+   * article. Empty refuses everybody, which is the safe default: the failure
+   * mode of the opposite is a test product on sale to the public.
+   */
+  DEMO_PRODUCT_ALLOWLIST: optionalString,
 })
 
 export type ServerEnv = z.infer<typeof envSchema>
@@ -168,6 +175,21 @@ export function getEnv(): ServerEnv {
     cached = parsed.data
   }
   return cached
+}
+
+/**
+ * Drops the cached snapshot so a test can re-read `process.env`.
+ *
+ * Payment behaviour turns on configuration, so the configuration itself has to
+ * be testable. It refuses to run outside the test environment: clearing this
+ * cache in a live process would let a mid-flight change of PAYMENT_MODE take
+ * effect, which is exactly the surprise the cache exists to prevent.
+ */
+export function resetEnvForTests(): void {
+  if (process.env.NODE_ENV !== "test") {
+    throw new Error("resetEnvForTests is available in the test environment only.")
+  }
+  cached = null
 }
 
 export const isProduction = () => getEnv().NODE_ENV === "production"

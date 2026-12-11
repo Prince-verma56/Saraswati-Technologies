@@ -325,6 +325,32 @@ export const EMAIL_TEMPLATES: EmailTemplateDefinition[] = [
     showsOrder: true,
   },
 
+  {
+    key: "order_zero_value",
+    name: "Zero-value order confirmed",
+    description:
+      "Confirms an order that cost nothing. Never says a payment succeeded, because none was taken.",
+    audience: "customer",
+    subject: "[Demo] Order {{order_number}} confirmed — no payment required",
+    preheader: "Nothing was charged. Your order summary is attached.",
+    heading: "Your demo order is confirmed",
+    body:
+      "Hello {{customer_name}},\n\n" +
+      "Order {{order_number}} has been confirmed. This is a zero-value demo order: nothing was payable, no payment provider was contacted, and no money was taken from you.\n\n" +
+      "The attached document is an order summary, not a tax invoice.",
+    ctaLabel: "View your order",
+    ctaPath: "/orders/{{order_token}}",
+    placeholders: [...ORDER, "order_token", "document_number"],
+    tone: "brand",
+    eyebrow: "Order {{order_number}}",
+    badges: [
+      { label: "Confirmed", tone: "success" },
+      { label: "No payment required", tone: "brand" },
+    ],
+    showsOrder: true,
+    attachesInvoice: true,
+  },
+
   /* ── Customer accounts ───────────────────────────────────────────────── */
   {
     key: "customer_verify",

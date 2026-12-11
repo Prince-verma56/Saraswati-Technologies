@@ -303,10 +303,13 @@ export class PayPalProvider implements PaymentProvider {
       custom_id?: string
       supplementary_data?: { related_ids?: { order_id?: string } }
       amount?: { currency_code?: string; value?: string }
+      links?: Array<{ rel?: string; href?: string }>
     }
     const currency = resource.amount?.currency_code
     const amountMinor =
       resource.amount?.value && currency ? toMinorUnits(Number(resource.amount.value), currency) : undefined
+
+    const isRefund = event === "PAYMENT.CAPTURE.REFUNDED" || event === "PAYMENT.CAPTURE.REVERSED"
 
     const outcome: WebhookResult["outcome"] =
       event === "PAYMENT.CAPTURE.COMPLETED"
@@ -327,13 +330,30 @@ export class PayPalProvider implements PaymentProvider {
       event,
       outcome,
       providerOrderId: resource.supplementary_data?.related_ids?.order_id,
-      providerPaymentId: resource.id,
+      // A refund's own id matches no payment we hold. PayPal links a refund
+      // back to the capture it reverses under rel "up", and that capture id is
+      // what was recorded when the money arrived.
+      providerPaymentId: isRefund ? parentCaptureId(resource.links) : resource.id,
       amountMinor,
       currency,
       method: "paypal",
       payload,
     }
   }
+}
+
+/**
+ * The capture a refund reverses, read from PayPal's own `up` link.
+ *
+ * Returns undefined rather than a guess when the link is missing: an unmatched
+ * refund is stored and reported as such, which is recoverable. A wrong match
+ * would reverse somebody else's order.
+ */
+function parentCaptureId(links: Array<{ rel?: string; href?: string }> | undefined): string | undefined {
+  const up = links?.find((link) => link.rel === "up")?.href
+  if (!up) return undefined
+  const match = /\/v2\/payments\/captures\/([A-Za-z0-9_-]+)/.exec(up)
+  return match?.[1]
 }
 
 function safeParse(raw: string): Record<string, unknown> {

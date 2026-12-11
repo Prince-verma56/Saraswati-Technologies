@@ -176,6 +176,13 @@
       "when": 1797130000000,
       "tag": "0024_customer_accounts",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1797220000000,
+      "tag": "0025_zero_value_orders",
+      "breakpoints": true
     }
   ]
 }

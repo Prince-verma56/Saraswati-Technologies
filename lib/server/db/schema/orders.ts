@@ -102,8 +102,18 @@ export const orders = pgTable(
      */
     pricingSnapshot: jsonb("pricing_snapshot").$type<Record<string, unknown>>().notNull().default({}),
 
-    /** Which gateway the customer chose. Set before the provider is contacted. */
+    /** Which gateway the customer chose. Empty when none was needed. */
     paymentProvider: varchar("payment_provider", { length: 16 }).notNull().default(""),
+
+    /**
+     * Nothing was payable, so no gateway was contacted.
+     *
+     * Stored rather than derived from `total_amount = 0`, because the two can
+     * come apart: a later correction could change the total, and this order
+     * would still be one that never involved a payment. It is also what the
+     * admin list filters on to separate rehearsals from revenue.
+     */
+    zeroValue: boolean("zero_value").notNull().default(false),
 
     /** Grants the buyer access to their own order without an account. */
     accessToken: varchar("access_token", { length: 64 }).notNull(),

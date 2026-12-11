@@ -4,7 +4,8 @@ import { desc, eq } from "drizzle-orm"
 import { countryByCode, hasSubdivisions, subdivisionByCode } from "@/data/geography/countries"
 import { orderNumberFor, placeOrderSchema, type PlaceOrderData } from "@/lib/admin/validation/checkout"
 import { isProviderAllowed } from "@/lib/payments/eligibility"
-import type { PaymentProviderId } from "@/lib/payments/types"
+import { pendingHeadline, pendingRequirements } from "@/lib/payments/readiness"
+import { PROVIDER_PRESENTATION, type PaymentProviderId } from "@/lib/payments/types"
 import { recordAudit } from "../audit"
 import { getDb, type Executor } from "../db/client"
 import { orderEvents, orderItems, orders, payments } from "../db/schema"
@@ -12,7 +13,9 @@ import { getEnv, orderRecordMode, usesRealGateway } from "../env"
 import { ActionError } from "../errors"
 import { configuredProviders, paypalCurrency } from "../payments/config"
 import { convertFromBase } from "../payments/money"
+import { assertProviderReady } from "../payments/readiness"
 import { computeTax, sellerStateCode } from "../payments/tax"
+import { classifyTotal, mayPurchaseDemoProduct } from "../payments/zero-value"
 import { hitRateLimit } from "../rate-limit"
 import { RATE_LIMIT_POLICIES } from "../rate-limit-policies"
 import type { RequestMeta } from "../request-context"
@@ -39,7 +42,10 @@ export interface PlacedOrder {
   orderNumber: string
   accessToken: string
   mode: "demo" | "live"
-  provider: PaymentProviderId
+  /** True when nothing was payable and no gateway was involved. */
+  zeroValue: boolean
+  /** "none" when nothing was payable. */
+  provider: PaymentProviderId | "none"
   totalAmount: number
   paymentCurrency: string
   paymentAmountMinor: number
@@ -109,7 +115,23 @@ async function resolveCharge(provider: PaymentProviderId, totalInRupees: number)
   }
 }
 
-export async function placeOrder(input: unknown, request: RequestMeta): Promise<PlacedOrder> {
+export interface PlaceOrderOptions {
+  /**
+   * Lets an order that has something to pay use the simulated provider.
+   *
+   * Off unless a caller asks for it, and the server action a browser reaches
+   * never does — so a customer cannot be given a rehearsal in place of a
+   * payment, however the request is crafted. Scripts and tests opt in, which
+   * is what keeps the whole post-capture path exercisable without a gateway.
+   */
+  allowSimulatedPayment?: boolean
+}
+
+export async function placeOrder(
+  input: unknown,
+  request: RequestMeta,
+  options: PlaceOrderOptions = {}
+): Promise<PlacedOrder> {
   const data = placeOrderSchema.parse(input)
   if (data.website) throw new ActionError("invalid", "This request could not be accepted.")
 
@@ -129,16 +151,6 @@ export async function placeOrder(input: unknown, request: RequestMeta): Promise<
   // recorded as a rehearsal: anything else would put a sandbox transaction
   // into the statutory invoice series.
   const mode = orderRecordMode()
-  const eligibility = {
-    billingCountryCode: country.code,
-    configured: configuredProviders(),
-    demoMode: !usesRealGateway(),
-  }
-  if (!isProviderAllowed(data.provider, eligibility)) {
-    throw new ActionError("invalid", "That payment method is not available for this billing address.", {
-      provider: ["Choose one of the available payment methods."],
-    })
-  }
 
   // ── Price it, from the tables, ignoring anything the browser thinks.
   const priced = await priceCart(data.lines)
@@ -149,7 +161,12 @@ export async function placeOrder(input: unknown, request: RequestMeta): Promise<
       "Some systems in your bag have no published price and need a quotation. Please send the request instead of paying now."
     )
   }
-  if (priced.total <= 0) throw new ActionError("invalid", "This order has no payable amount.")
+
+  // A demo article is behind an allowlist wherever it appears, priced or not.
+  if (priced.demoSlugs.length > 0) {
+    const decision = mayPurchaseDemoProduct(data.email)
+    if (!decision.allowed) throw new ActionError("forbidden", decision.reason ?? "This product is not available.")
+  }
 
   // ── Tax treatment, from the verified GSTIN and the place of supply.
   const [identity, commerce] = await Promise.all([
@@ -170,7 +187,53 @@ export async function placeOrder(input: unknown, request: RequestMeta): Promise<
   // A zero-rated export takes the tax out of the price, so the total changes.
   const total = tax.treatment === "export" && tax.taxAmount === 0 ? tax.taxableAmount : priced.total
 
-  const charge = await resolveCharge(data.provider, total)
+  // What the total *means* is decided here, before a provider is chosen —
+  // because for a zero total the answer is that there is no provider.
+  const amount = classifyTotal(total)
+  if (!amount.ok) throw new ActionError("invalid", amount.reason ?? "This order total is not valid.")
+  const zeroValue = amount.zeroValue
+
+  // The gateway is only consulted when there is something to charge. A zero
+  // total never reaches Razorpay or PayPal, which is the point: neither will
+  // accept one, and a customer should not watch a payment fail for an order
+  // that was never going to cost them anything.
+  if (!zeroValue) {
+    if (data.provider === "demo") {
+      // A simulated payment produces an order that says it was paid when
+      // nothing was. That is a rehearsal, and a customer must never be handed
+      // one for something they owe money for.
+      if (!options.allowSimulatedPayment) {
+        throw new ActionError("invalid", "Simulated payment cannot be used for an order that has to be paid for.", {
+          provider: ["Choose a real payment method."],
+        })
+      }
+      if (!isProviderAllowed(data.provider, {
+        billingCountryCode: country.code,
+        configured: configuredProviders(),
+        demoMode: !usesRealGateway(),
+      })) {
+        throw new ActionError("invalid", "That payment method is not available for this billing address.", {
+          provider: ["Choose one of the available payment methods."],
+        })
+      }
+    } else {
+      // Eligibility and readiness in one question, answered by the same
+      // service the checkout rendered its cards from. The page cannot offer
+      // what this refuses, and this refuses before any gateway is contacted.
+      const readiness = await assertProviderReady(data.provider, country.code)
+      if (readiness.state !== "ready") {
+        throw new ActionError(
+          "invalid",
+          pendingHeadline(readiness, PROVIDER_PRESENTATION[data.provider].name),
+          { provider: pendingRequirements(readiness).map((requirement) => requirement.label) }
+        )
+      }
+    }
+  }
+
+  const charge = zeroValue
+    ? { currency: "INR", amountMinor: 0, rate: null as number | null, provenance: "", effectiveAt: null as Date | null }
+    : await resolveCharge(data.provider, total)
 
   const snapshot = buildSnapshot({ priced, tax, charge, total, sellerState: sellerStateCode(identity?.gstin ?? null) })
 
@@ -181,7 +244,10 @@ export async function placeOrder(input: unknown, request: RequestMeta): Promise<
         // Replaced immediately below: the serial is generated by the insert.
         orderNumber: `pending-${randomBytes(8).toString("hex")}`,
         mode,
-        status: "pending_payment",
+        // Nothing is owed, so there is nothing to wait for: the order is
+        // confirmed outright rather than parked in a payment queue that no
+        // provider will ever resolve.
+        status: zeroValue ? "confirmed" : "pending_payment",
         customerName: data.fullName,
         customerEmail: data.email,
         customerPhone: data.phone,
@@ -203,13 +269,16 @@ export async function placeOrder(input: unknown, request: RequestMeta): Promise<
         taxTreatment: tax.treatment,
         taxRatePercent: tax.ratePercent,
         couponCode: priced.couponCodes[0] ?? "",
+        zeroValue,
         paymentCurrency: charge.currency,
         paymentAmountMinor: charge.amountMinor,
         exchangeRate: charge.rate === null ? null : String(charge.rate),
         exchangeRateProvenance: charge.provenance,
         exchangeRateEffectiveAt: charge.effectiveAt,
         pricingSnapshot: snapshot,
-        paymentProvider: data.provider,
+        // Empty for a zero-value order: no gateway was involved, and a
+        // database constraint refuses the combination anyway.
+        paymentProvider: zeroValue ? "" : data.provider,
         accessToken: accessToken(),
         placedAt: new Date(),
       })
@@ -240,8 +309,10 @@ export async function placeOrder(input: unknown, request: RequestMeta): Promise<
     await tx.insert(orderEvents).values({
       orderId: row.id,
       fromStatus: null,
-      toStatus: "pending_payment",
-      note: `Order placed. ${mode === "demo" ? "Simulated: no money will move." : "Awaiting payment."}`,
+      toStatus: zeroValue ? "confirmed" : "pending_payment",
+      note: zeroValue
+        ? "Zero-value order confirmed. No payment was required and no payment provider was contacted."
+        : `Order placed. ${mode === "demo" ? "Simulated: no money will move." : "Awaiting payment."}`,
       changedByName: "Website checkout",
     })
 
@@ -254,10 +325,11 @@ export async function placeOrder(input: unknown, request: RequestMeta): Promise<
       entityType: "order",
       entityId: row.id,
       // Figures and counts only: the audit trail carries no customer detail.
-      summary: `Placed ${orderNumber} (${mode}) for ${priced.lines.length} system(s)`,
+      summary: `Placed ${orderNumber} (${mode}${zeroValue ? ", zero-value" : ""}) for ${priced.lines.length} system(s)`,
       metadata: {
         mode,
-        provider: data.provider,
+        zeroValue,
+        provider: zeroValue ? null : data.provider,
         total,
         paymentCurrency: charge.currency,
         taxTreatment: tax.treatment,
@@ -271,7 +343,8 @@ export async function placeOrder(input: unknown, request: RequestMeta): Promise<
       orderNumber,
       accessToken: row.accessToken,
       mode,
-      provider: data.provider,
+      zeroValue,
+      provider: zeroValue ? ("none" as const) : data.provider,
       totalAmount: total,
       paymentCurrency: charge.currency,
       paymentAmountMinor: charge.amountMinor,

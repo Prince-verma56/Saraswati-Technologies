@@ -215,13 +215,17 @@ export class RazorpayProvider implements PaymentProvider {
       return { verified: false, eventId: eventId || `razorpay-bad-${Date.now()}`, event, outcome: "ignored", payload }
     }
 
-    const entity = extractPaymentEntity(payload)
+    const { entity, paymentId } = extractPaymentEntity(payload)
     const outcome =
       event === "payment.captured"
         ? "captured"
         : event === "payment.failed"
           ? "failed"
-          : event.startsWith("refund.")
+          : // Only a refund that actually went through. `refund.created` is a
+            // request and `refund.failed` is the opposite of one, and treating
+            // either as settled would mark an order refunded while the money
+            // is still with us.
+            event === "refund.processed"
             ? "refunded"
             : event === "payment.authorized"
               ? "pending"
@@ -235,7 +239,9 @@ export class RazorpayProvider implements PaymentProvider {
       event,
       outcome,
       providerOrderId: entity?.order_id,
-      providerPaymentId: entity?.id,
+      // For a refund this is the refunded payment, which is what the lookup
+      // needs; the refund's own id is kept in the stored payload.
+      providerPaymentId: paymentId,
       amountMinor: entity?.amount,
       currency: entity?.currency,
       method: entity?.method,
@@ -249,6 +255,8 @@ export class RazorpayProvider implements PaymentProvider {
 interface RazorpayPaymentEntity {
   id?: string
   order_id?: string
+  /** Only a refund entity carries this: the payment the refund is against. */
+  payment_id?: string
   amount?: number
   currency?: string
   method?: string
@@ -265,10 +273,27 @@ function safeParse(raw: string): Record<string, unknown> {
   }
 }
 
-function extractPaymentEntity(payload: Record<string, unknown>): RazorpayPaymentEntity | undefined {
+/**
+ * The entity the event is about, and the payment id it belongs to.
+ *
+ * These differ for a refund. A refund entity's own `id` is the refund's, and
+ * it carries no `order_id` at all, only `payment_id`. Reading `id` for both
+ * would hand the lookup a refund id that matches no payment row, so every
+ * refund callback would be stored and then dropped as an unknown order, and
+ * a refund made in Razorpay's dashboard would never reach the order here.
+ */
+function extractPaymentEntity(payload: Record<string, unknown>): {
+  entity?: RazorpayPaymentEntity
+  paymentId?: string
+} {
   const container = payload.payload as Record<string, unknown> | undefined
   const payment = container?.payment as Record<string, unknown> | undefined
   const refund = container?.refund as Record<string, unknown> | undefined
-  const entity = (payment?.entity ?? refund?.entity) as RazorpayPaymentEntity | undefined
-  return entity
+  const refundEntity = refund?.entity as RazorpayPaymentEntity | undefined
+  const paymentEntity = payment?.entity as RazorpayPaymentEntity | undefined
+  const entity = paymentEntity ?? refundEntity
+  if (!entity) return {}
+  // A refund names its payment; a payment is its own.
+  const paymentId = refundEntity && !paymentEntity ? refundEntity.payment_id : entity.id
+  return { entity, paymentId }
 }

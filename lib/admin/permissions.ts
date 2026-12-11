@@ -87,6 +87,13 @@ export const PERMISSION_RESOURCES = {
     description: "Display currencies, exchange rates and their publication. Rates change what visitors are shown.",
     actions: ["view", "edit", "publish"],
   },
+  payments: {
+    label: "Payment Readiness",
+    description:
+      "Gateway, webhook, currency and tax readiness for taking real payments. Read-only: credentials and the live-payment switches live in the server environment and cannot be changed from the panel.",
+    actions: ["view"],
+    sensitive: true,
+  },
   infrastructure: {
     label: "Infrastructure",
     description: "Live health of the database, cache and platform services. Read-only.",

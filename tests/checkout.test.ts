@@ -1,9 +1,11 @@
 import assert from "node:assert/strict"
+import { createHmac } from "node:crypto"
 import { after, before, describe, it } from "node:test"
 import { eq } from "drizzle-orm"
 import { providerAvailability } from "@/lib/payments/eligibility"
 import { convertFromBase, fromMinorUnits, toMinorUnits } from "@/lib/server/payments/money"
 import { computeTax, sellerStateCode } from "@/lib/server/payments/tax"
+import { classifyTotal, mayPurchaseDemoProduct } from "@/lib/server/payments/zero-value"
 import { getDb } from "@/lib/server/db/client"
 import {
   emailLog,
@@ -19,7 +21,7 @@ import {
   productUserTiers,
   products,
 } from "@/lib/server/db/schema"
-import { completePayment, startPayment, announceNewOrder } from "@/lib/server/services/payment-service"
+import { announceNewOrder, completePayment, completeZeroValueOrder, startPayment } from "@/lib/server/services/payment-service"
 import { issueInvoiceForOrder, financialYearFor, renderInvoice } from "@/lib/server/services/invoice-service"
 import { placeOrder } from "@/lib/server/services/order-service"
 import { priceCart } from "@/lib/server/services/cart-pricing"
@@ -126,7 +128,11 @@ before(async () => {
 })
 
 async function place(overrides: Partial<typeof BUYER> = {}) {
-  return placeOrder({ ...BUYER, ...overrides, lines: [{ productSlug: SLUG, quantity: 2 }] }, fromNewAddress())
+  return placeOrder({ ...BUYER, ...overrides, lines: [{ productSlug: SLUG, quantity: 2 }] }, fromNewAddress(), {
+    // These tests exist to exercise everything after a capture, which needs a
+    // provider that always succeeds and never charges.
+    allowSimulatedPayment: true,
+  })
 }
 
 describe("the bag is priced on the server", () => {
@@ -487,10 +493,39 @@ describe("placing and paying for an order, end to end", () => {
   })
 
   it("refuses a provider the billing address is not eligible for", async () => {
+    // An India-based PayPal merchant may only receive cross-border payments,
+    // so this is not a configuration gap that could later be closed.
     await assert.rejects(
       place({ provider: "paypal" }),
-      (error: Error) => /not available/i.test(error.message),
-      "demo mode must not hand an order to a real gateway"
+      (error: Error) => /within India/i.test(error.message),
+      "the refusal must say why, not merely that it was refused"
+    )
+  })
+
+  it("refuses a real gateway that is not ready, before any order exists", async () => {
+    const before = await getDb().select({ id: orders.id }).from(orders)
+    await assert.rejects(
+      place({ provider: "razorpay", countryCode: "IN" }),
+      (error: Error & { fieldErrors?: Record<string, string[]> }) => {
+        assert.match(error.message, /not complete yet|No payment has been initiated/i)
+        assert.ok(
+          (error.fieldErrors?.provider ?? []).length > 0,
+          "the customer is told which requirements are outstanding"
+        )
+        return true
+      }
+    )
+    const after = await getDb().select({ id: orders.id }).from(orders)
+    assert.equal(after.length, before.length, "a refused payment method leaves no half-made order behind")
+  })
+
+  it("refuses to hand a customer a simulated payment for something they owe", async () => {
+    // The script and the test suite may rehearse a paid order. The server
+    // action a browser reaches never passes this flag, so a customer cannot be
+    // given a rehearsal in place of a payment.
+    await assert.rejects(
+      placeOrder({ ...BUYER, provider: "demo", lines: [{ productSlug: SLUG, quantity: 1 }] }, fromNewAddress()),
+      /Simulated payment cannot be used/i
     )
   })
 
@@ -552,4 +587,579 @@ describe("live credentials cannot be used by accident", () => {
   })
 
   after(restore)
+})
+
+describe("zero-value orders never reach a payment provider", () => {
+  const DEMO_SLUG = "sap-business-one-2608"
+  const TESTER = "tester@saraswatitechnologies.in"
+
+  before(async () => {
+    const db = getDb()
+    await db.insert(products).values({
+      slug: DEMO_SLUG,
+      title: "Saraswati Checkout Demo Product",
+      category: "ERP Solutions",
+      deployment: "Cloud",
+      status: "published",
+      isDemo: true,
+      publishedAt: new Date(),
+    })
+    await db.insert(productPricing).values({
+      productSlug: DEMO_SLUG,
+      pricingMode: "fixed",
+      priceAmount: 0,
+      currency: "INR",
+      taxRatePercent: 18,
+      taxInclusive: true,
+    })
+    process.env.DEMO_PRODUCT_ALLOWLIST = TESTER
+  })
+
+  const placeDemo = (overrides: Record<string, unknown> = {}) =>
+    placeOrder(
+      { ...BUYER, email: TESTER, provider: "demo", lines: [{ productSlug: DEMO_SLUG, quantity: 1 }], ...overrides },
+      fromNewAddress()
+    )
+
+  it("classifies a total before any provider is chosen", () => {
+    assert.deepEqual(classifyTotal(0), { ok: true, zeroValue: true })
+    assert.equal(classifyTotal(1).zeroValue, false)
+  })
+
+  it("refuses a negative total outright", () => {
+    const result = classifyTotal(-100)
+    assert.equal(result.ok, false)
+    assert.match(result.reason ?? "", /cannot be negative/i)
+  })
+
+  it("refuses a sub-rupee total, which no gateway would take", () => {
+    // Razorpay will not create an order below Rs 1.00.
+    assert.equal(classifyTotal(0.5).ok, false)
+  })
+
+  it("confirms the order without marking it paid", async () => {
+    const placed = await placeDemo()
+    assert.equal(placed.zeroValue, true)
+    assert.equal(placed.provider, "none")
+    assert.equal(placed.totalAmount, 0)
+
+    const [order] = await getDb().select().from(orders).where(eq(orders.id, placed.id))
+    assert.equal(order.status, "confirmed", "confirmed, never paid — no money was received")
+    assert.notEqual(order.status, "paid")
+    assert.equal(order.zeroValue, true)
+    assert.equal(order.paymentProvider, "", "no provider was involved")
+    assert.equal(order.paymentAmountMinor, 0)
+  })
+
+  it("writes no payment row and invents no transaction reference", async () => {
+    const placed = await placeDemo()
+    await completeZeroValueOrder(placed.id)
+    const rows = await getDb().select().from(payments).where(eq(payments.orderId, placed.id))
+    assert.equal(rows.length, 0, "there was no payment, so there is no payment record")
+  })
+
+  it("issues a summary, not a tax invoice, and not from the real series", async () => {
+    const placed = await placeDemo()
+    await completeZeroValueOrder(placed.id)
+
+    const [document] = await getDb().select().from(invoices).where(eq(invoices.orderId, placed.id))
+    assert.equal(document.kind, "demo", "never a tax invoice")
+    assert.match(document.invoiceNumber, /^DEMO\//, "never consumes a statutory number")
+
+    const rendered = await renderInvoice(placed.id)
+    assert.ok(rendered)
+    assert.match(rendered.filename, /DEMO-ORDER-SUMMARY-NOT-A-TAX-INVOICE/)
+  })
+
+  it("says plainly that no payment was required", async () => {
+    const placed = await placeDemo()
+    await completeZeroValueOrder(placed.id)
+    const [document] = await getDb().select().from(invoices).where(eq(invoices.orderId, placed.id))
+    const snapshot = document.snapshot as { notes?: string[]; paymentStatus?: string; documentTitle?: string }
+    assert.equal(snapshot.documentTitle, "DEMO ORDER SUMMARY")
+    assert.match(snapshot.paymentStatus ?? "", /not required/i)
+    assert.ok(snapshot.notes?.some((note) => /ZERO-VALUE DEMO ORDER - NO PAYMENT REQUIRED/.test(note)))
+  })
+
+  it("sends a confirmation that never claims a payment succeeded", async () => {
+    const placed = await placeDemo()
+    await completeZeroValueOrder(placed.id)
+    const sent = await getDb().select().from(emailLog).where(eq(emailLog.orderId, placed.id))
+    assert.ok(sent.some((row) => row.templateKey === "order_zero_value"))
+    assert.ok(
+      !sent.some((row) => row.templateKey === "payment_successful"),
+      "a payment-successful message would be a receipt for money nobody spent"
+    )
+  })
+
+  it("keeps a demo product away from anyone not on the allowlist", async () => {
+    await assert.rejects(
+      placeDemo({ email: "stranger@example.com" }),
+      /restricted to internal testing/i
+    )
+  })
+
+  it("refuses a demo product entirely when no allowlist is configured", async () => {
+    const previous = process.env.DEMO_PRODUCT_ALLOWLIST
+    delete process.env.DEMO_PRODUCT_ALLOWLIST
+    try {
+      assert.equal(mayPurchaseDemoProduct(TESTER).allowed, false, "an empty allowlist refuses everybody")
+    } finally {
+      process.env.DEMO_PRODUCT_ALLOWLIST = previous
+    }
+  })
+
+  it("is refused by the database if anything tries to attach a provider", async () => {
+    const placed = await placeDemo()
+    // Drizzle wraps the driver error, so the constraint name is on the cause.
+    await assert.rejects(
+      getDb().update(orders).set({ paymentProvider: "razorpay" }).where(eq(orders.id, placed.id)),
+      (error: Error & { cause?: { constraint?: string; message?: string } }) => {
+        const detail = `${error.cause?.constraint ?? ""} ${error.cause?.message ?? ""}`
+        assert.match(
+          detail,
+          /orders_zero_value_has_no_provider/,
+          "the constraint is the last line of defence, not the comment above it"
+        )
+        return true
+      }
+    )
+  })
+
+  it("refuses to complete a priced order as if it were free", async () => {
+    const priced = await place()
+    await assert.rejects(completeZeroValueOrder(priced.id), /amount to pay/i)
+  })
+})
+
+/**
+ * Razorpay's webhook signature, and the lookup each event hands us.
+ *
+ * These run against the real provider in test mode rather than a stub: the
+ * thing worth proving is that a forged body is rejected and a genuine one is
+ * mapped to the right order, and a stub would prove only that the stub works.
+ */
+describe("a Razorpay callback is believed only when it is signed", () => {
+  const WEBHOOK_SECRET = "whsec_test_signature_material"
+  const original = { ...process.env }
+  let provider: InstanceType<typeof import("@/lib/server/payments/razorpay").RazorpayProvider>
+
+  before(async () => {
+    const { resetEnvForTests } = await import("@/lib/server/env")
+    process.env.PAYMENT_MODE = "test"
+    process.env.ENABLE_LIVE_PAYMENTS = "false"
+    process.env.RAZORPAY_KEY_ID = "rzp_test_webhookfixture"
+    process.env.RAZORPAY_KEY_SECRET = "test_key_secret"
+    process.env.RAZORPAY_WEBHOOK_SECRET = WEBHOOK_SECRET
+    resetEnvForTests()
+    const { RazorpayProvider } = await import("@/lib/server/payments/razorpay")
+    provider = new RazorpayProvider()
+  })
+
+  after(async () => {
+    const { resetEnvForTests } = await import("@/lib/server/env")
+    for (const key of [
+      "PAYMENT_MODE",
+      "ENABLE_LIVE_PAYMENTS",
+      "RAZORPAY_KEY_ID",
+      "RAZORPAY_KEY_SECRET",
+      "RAZORPAY_WEBHOOK_SECRET",
+    ]) {
+      if (original[key] === undefined) delete process.env[key]
+      else process.env[key] = original[key]
+    }
+    resetEnvForTests()
+  })
+
+  const sign = (body: string) =>
+    createHmac("sha256", WEBHOOK_SECRET).update(body).digest("hex")
+
+  const captured = JSON.stringify({
+    event: "payment.captured",
+    payload: {
+      payment: {
+        entity: { id: "pay_LIVEFIXTURE01", order_id: "order_LIVEFIXTURE01", amount: 118000, currency: "INR", method: "upi" },
+      },
+    },
+  })
+
+  it("accepts a body signed with the webhook secret", async () => {
+    const result = await provider.verifyWebhook({
+      rawBody: captured,
+      headers: { "x-razorpay-signature": sign(captured), "x-razorpay-event-id": "evt_fixture_01" },
+    })
+    assert.equal(result.verified, true)
+    assert.equal(result.outcome, "captured")
+    assert.equal(result.providerOrderId, "order_LIVEFIXTURE01")
+    assert.equal(result.providerPaymentId, "pay_LIVEFIXTURE01")
+    assert.equal(result.amountMinor, 118000)
+  })
+
+  it("rejects the same body signed with the wrong secret", async () => {
+    const forged = createHmac("sha256", "not-the-secret").update(captured).digest("hex")
+    const result = await provider.verifyWebhook({
+      rawBody: captured,
+      headers: { "x-razorpay-signature": forged, "x-razorpay-event-id": "evt_fixture_02" },
+    })
+    assert.equal(result.verified, false, "an unsigned claim of payment is worth nothing")
+    assert.equal(result.outcome, "ignored")
+  })
+
+  it("rejects a body altered after it was signed", async () => {
+    const signature = sign(captured)
+    const tampered = captured.replace("118000", "100")
+    const result = await provider.verifyWebhook({
+      rawBody: tampered,
+      headers: { "x-razorpay-signature": signature, "x-razorpay-event-id": "evt_fixture_03" },
+    })
+    assert.equal(result.verified, false)
+  })
+
+  it("reads a refund as the payment it reverses, not as its own id", async () => {
+    // A Razorpay refund entity carries no order_id at all, so the payment id
+    // is the only way back to the order.
+    const body = JSON.stringify({
+      event: "refund.processed",
+      payload: {
+        refund: {
+          entity: { id: "rfnd_FIXTURE01", payment_id: "pay_LIVEFIXTURE01", amount: 118000, currency: "INR" },
+        },
+      },
+    })
+    const result = await provider.verifyWebhook({
+      rawBody: body,
+      headers: { "x-razorpay-signature": sign(body), "x-razorpay-event-id": "evt_fixture_04" },
+    })
+    assert.equal(result.verified, true)
+    assert.equal(result.outcome, "refunded")
+    assert.equal(result.providerOrderId, undefined)
+    assert.equal(
+      result.providerPaymentId,
+      "pay_LIVEFIXTURE01",
+      "the refund's own id matches no payment we hold"
+    )
+  })
+
+  it("records an authorisation without treating it as payment", async () => {
+    const body = JSON.stringify({
+      event: "payment.authorized",
+      payload: { payment: { entity: { id: "pay_AUTH01", order_id: "order_AUTH01", amount: 118000, currency: "INR" } } },
+    })
+    const result = await provider.verifyWebhook({
+      rawBody: body,
+      headers: { "x-razorpay-signature": sign(body), "x-razorpay-event-id": "evt_fixture_05" },
+    })
+    assert.equal(result.outcome, "pending", "authorised is not captured, and must not move the order")
+  })
+
+  it("maps a declined payment to a failure", async () => {
+    const body = JSON.stringify({
+      event: "payment.failed",
+      payload: {
+        payment: {
+          entity: {
+            id: "pay_FAIL01",
+            order_id: "order_FAIL01",
+            amount: 118000,
+            currency: "INR",
+            error_code: "BAD_REQUEST_ERROR",
+            error_description: "Your card was declined.",
+          },
+        },
+      },
+    })
+    const result = await provider.verifyWebhook({
+      rawBody: body,
+      headers: { "x-razorpay-signature": sign(body), "x-razorpay-event-id": "evt_fixture_06" },
+    })
+    assert.equal(result.outcome, "failed")
+    assert.equal(result.errorCode, "BAD_REQUEST_ERROR")
+  })
+
+  it("does not treat a failed refund as a refund", async () => {
+    const body = JSON.stringify({
+      event: "refund.failed",
+      payload: { refund: { entity: { id: "rfnd_FAIL01", payment_id: "pay_LIVEFIXTURE01", amount: 118000, currency: "INR" } } },
+    })
+    const result = await provider.verifyWebhook({
+      rawBody: body,
+      headers: { "x-razorpay-signature": sign(body), "x-razorpay-event-id": "evt_fixture_08" },
+    })
+    assert.equal(result.verified, true)
+    assert.equal(result.outcome, "ignored", "the money never left, so the order has not been refunded")
+  })
+
+  it("drops a replayed event at the database, not in application code", async () => {
+    const { processWebhook } = await import("@/lib/server/services/payment-service")
+    const headers = { "x-razorpay-signature": sign(captured), "x-razorpay-event-id": "evt_replay_01" }
+
+    // No order matches this fixture, which is the point: the event is stored
+    // before anything looks for one, so the second delivery conflicts on the
+    // unique index and is dropped without reaching any handler.
+    const first = await processWebhook({ provider: "razorpay", rawBody: captured, headers })
+    assert.equal(first.reason, "unknown_order", "stored, then found to be about nothing we hold")
+
+    const second = await processWebhook({ provider: "razorpay", rawBody: captured, headers })
+    assert.equal(second.handled, false)
+    assert.equal(second.reason, "duplicate")
+
+    const stored = await getDb()
+      .select()
+      .from(paymentEvents)
+      .where(eq(paymentEvents.providerEventId, "evt_replay_01"))
+    assert.equal(stored.length, 1, "one delivery, one row, however many times it arrives")
+    assert.equal(stored[0]!.signatureVerified, true)
+  })
+
+  it("stores an unverified callback as evidence and acts on none of it", async () => {
+    const { processWebhook } = await import("@/lib/server/services/payment-service")
+    const result = await processWebhook({
+      provider: "razorpay",
+      rawBody: captured,
+      headers: { "x-razorpay-signature": "0".repeat(64), "x-razorpay-event-id": "evt_forged_01" },
+    })
+    assert.equal(result.handled, false)
+    assert.equal(result.reason, "unverified")
+
+    const [stored] = await getDb()
+      .select()
+      .from(paymentEvents)
+      .where(eq(paymentEvents.providerEventId, "evt_forged_01"))
+    assert.ok(stored, "a forged callback is kept: it is the evidence of an attempt")
+    assert.equal(stored!.signatureVerified, false)
+    assert.equal(stored!.processedAt, null, "nothing processed it")
+  })
+
+  it("ignores an event it has no handler for, rather than guessing", async () => {
+    const body = JSON.stringify({ event: "subscription.charged", payload: {} })
+    const result = await provider.verifyWebhook({
+      rawBody: body,
+      headers: { "x-razorpay-signature": sign(body), "x-razorpay-event-id": "evt_fixture_07" },
+    })
+    assert.equal(result.verified, true)
+    assert.equal(result.outcome, "ignored")
+  })
+})
+
+/**
+ * A live gateway with no webhook is worse than no gateway at all: it takes the
+ * money and then depends on the customer's browser to say so.
+ */
+describe("a live gateway is not offered until its webhook exists", () => {
+  const original = { ...process.env }
+  const KEYS = [
+    "PAYMENT_MODE",
+    "ENABLE_LIVE_PAYMENTS",
+    "RAZORPAY_KEY_ID",
+    "RAZORPAY_KEY_SECRET",
+    "RAZORPAY_WEBHOOK_SECRET",
+    "PAYPAL_LIVE_CLIENT_ID",
+    "PAYPAL_LIVE_CLIENT_SECRET",
+    "PAYPAL_LIVE_WEBHOOK_ID",
+  ]
+
+  const configure = async (overrides: Record<string, string | undefined>) => {
+    const { resetEnvForTests } = await import("@/lib/server/env")
+    for (const key of KEYS) delete process.env[key]
+    for (const [key, value] of Object.entries(overrides)) {
+      if (value !== undefined) process.env[key] = value
+    }
+    resetEnvForTests()
+    const { configuredProviders } = await import("@/lib/server/payments/config")
+    return configuredProviders()
+  }
+
+  const LIVE = {
+    PAYMENT_MODE: "live",
+    ENABLE_LIVE_PAYMENTS: "true",
+    RAZORPAY_KEY_ID: "rzp_live_fixture",
+    RAZORPAY_KEY_SECRET: "live_secret_fixture",
+    PAYPAL_LIVE_CLIENT_ID: "live_client_fixture",
+    PAYPAL_LIVE_CLIENT_SECRET: "live_client_secret_fixture",
+  }
+
+  after(async () => {
+    const { resetEnvForTests } = await import("@/lib/server/env")
+    for (const key of KEYS) {
+      if (original[key] === undefined) delete process.env[key]
+      else process.env[key] = original[key]
+    }
+    resetEnvForTests()
+  })
+
+  it("withholds Razorpay while live and lacking a webhook secret", async () => {
+    const configured = await configure(LIVE)
+    assert.equal(configured.razorpay, false, "a customer could pay and their order never complete")
+  })
+
+  it("withholds PayPal while live and lacking a webhook id", async () => {
+    const configured = await configure(LIVE)
+    assert.equal(configured.paypal, false)
+  })
+
+  it("offers both once each webhook is registered", async () => {
+    const configured = await configure({
+      ...LIVE,
+      RAZORPAY_WEBHOOK_SECRET: "whsec_fixture",
+      PAYPAL_LIVE_WEBHOOK_ID: "WH-FIXTURE",
+    })
+    assert.equal(configured.razorpay, true)
+    assert.equal(configured.paypal, true)
+  })
+
+  it("still allows a test-mode rehearsal before any webhook exists", async () => {
+    // The flow has to be exercisable before there is a public URL to register.
+    const configured = await configure({
+      PAYMENT_MODE: "test",
+      ENABLE_LIVE_PAYMENTS: "false",
+      RAZORPAY_KEY_ID: "rzp_test_fixture",
+      RAZORPAY_KEY_SECRET: "test_secret_fixture",
+    })
+    assert.equal(configured.razorpay, true)
+  })
+
+  it("names the missing webhook rather than saying only that it is unavailable", async () => {
+    await configure(LIVE)
+    const { razorpayUnavailableReason, paypalUnavailableReason } = await import("@/lib/server/payments/config")
+    assert.match(String(razorpayUnavailableReason()), /RAZORPAY_WEBHOOK_SECRET/)
+    assert.match(String(paypalUnavailableReason()), /PAYPAL_LIVE_WEBHOOK_ID/)
+  })
+})
+
+/**
+ * Readiness: the difference between "configured" and "works".
+ *
+ * These matter because the checkout renders from this service and `placeOrder`
+ * refuses from it. If it says ready when it is not, a customer pays into a
+ * gateway nothing is listening to.
+ */
+describe("payment readiness separates what is configured from what is proven", () => {
+  const original = { ...process.env }
+  const KEYS = [
+    "PAYMENT_MODE",
+    "ENABLE_LIVE_PAYMENTS",
+    "RAZORPAY_KEY_ID",
+    "RAZORPAY_KEY_SECRET",
+    "RAZORPAY_WEBHOOK_SECRET",
+    "PAYPAL_LIVE_CLIENT_ID",
+    "PAYPAL_LIVE_CLIENT_SECRET",
+    "PAYPAL_LIVE_WEBHOOK_ID",
+    "APP_URL",
+  ]
+
+  const SECRET = "razorpay_live_secret_fixture_value"
+  const WEBHOOK = "whsec_readiness_fixture_value"
+
+  const FULLY_LIVE = {
+    PAYMENT_MODE: "live",
+    ENABLE_LIVE_PAYMENTS: "true",
+    RAZORPAY_KEY_ID: "rzp_live_readiness",
+    RAZORPAY_KEY_SECRET: SECRET,
+    RAZORPAY_WEBHOOK_SECRET: WEBHOOK,
+    APP_URL: "https://saraswatitechnologies.in",
+  }
+
+  const configure = async (overrides: Record<string, string | undefined>) => {
+    const { resetEnvForTests } = await import("@/lib/server/env")
+    for (const key of KEYS) delete process.env[key]
+    for (const [key, value] of Object.entries(overrides)) {
+      if (value !== undefined) process.env[key] = value
+    }
+    resetEnvForTests()
+    const { paymentReadiness } = await import("@/lib/server/payments/readiness")
+    return paymentReadiness("IN")
+  }
+
+  const razorpayOf = (report: Awaited<ReturnType<typeof configure>>) =>
+    report.providers.find((entry) => entry.id === "razorpay")!
+
+  before(async () => {
+    // Earlier blocks stored verified callbacks; this one decides that state
+    // for itself.
+    await getDb().delete(paymentEvents)
+  })
+
+  after(async () => {
+    const { resetEnvForTests } = await import("@/lib/server/env")
+    for (const key of KEYS) {
+      if (original[key] === undefined) delete process.env[key]
+      else process.env[key] = original[key]
+    }
+    resetEnvForTests()
+    await getDb().delete(paymentEvents)
+  })
+
+  it("reports setup pending while the site runs in demo mode", async () => {
+    const report = await configure({ PAYMENT_MODE: "demo", ENABLE_LIVE_PAYMENTS: "false" })
+    assert.equal(razorpayOf(report).state, "setup_pending")
+  })
+
+  it("will not call a laptop a webhook address", async () => {
+    const report = await configure({ ...FULLY_LIVE, APP_URL: "http://localhost:3007" })
+    const url = razorpayOf(report).requirements.find((entry) => entry.id === "public_url")!
+    assert.equal(url.met, false)
+    assert.match(url.detail, /deployed to a public HTTPS address/i)
+  })
+
+  it("does not accept a configured secret as proof that a webhook works", async () => {
+    const report = await configure(FULLY_LIVE)
+    const provider = razorpayOf(report)
+    assert.equal(
+      provider.state,
+      "verification_pending",
+      "everything is configured, and nothing has yet shown that it reaches us"
+    )
+    assert.ok(provider.requirements.every((entry) => entry.kind !== "setup" || entry.met))
+  })
+
+  it("becomes ready once a signed callback has actually arrived", async () => {
+    await getDb().insert(paymentEvents).values({
+      provider: "razorpay",
+      event: "payment.captured",
+      providerEventId: "evt_readiness_proof",
+      signatureVerified: true,
+      payload: {},
+    })
+    const report = await configure(FULLY_LIVE)
+    assert.equal(razorpayOf(report).state, "ready")
+    await getDb().delete(paymentEvents)
+  })
+
+  it("is not satisfied by a callback that failed to verify", async () => {
+    await getDb().insert(paymentEvents).values({
+      provider: "razorpay",
+      event: "payment.captured",
+      providerEventId: "evt_readiness_forged",
+      signatureVerified: false,
+      payload: {},
+    })
+    const report = await configure(FULLY_LIVE)
+    assert.equal(razorpayOf(report).state, "verification_pending", "an unverified callback proves nothing")
+    await getDb().delete(paymentEvents)
+  })
+
+  it("never offers PayPal to an Indian billing address, however it is configured", async () => {
+    const report = await configure({
+      ...FULLY_LIVE,
+      PAYPAL_LIVE_CLIENT_ID: "client_fixture",
+      PAYPAL_LIVE_CLIENT_SECRET: "client_secret_fixture",
+      PAYPAL_LIVE_WEBHOOK_ID: "WH-FIXTURE",
+    })
+    const paypal = report.providers.find((entry) => entry.id === "paypal")!
+    assert.equal(paypal.state, "unavailable")
+    assert.equal(paypal.eligible, false)
+  })
+
+  it("carries no credential into anything the browser receives", async () => {
+    const report = await configure({
+      ...FULLY_LIVE,
+      PAYPAL_LIVE_CLIENT_ID: "client_fixture_value",
+      PAYPAL_LIVE_CLIENT_SECRET: "paypal_secret_fixture_value",
+      PAYPAL_LIVE_WEBHOOK_ID: "WH-FIXTURE",
+    })
+    const serialised = JSON.stringify(report)
+    for (const secret of [SECRET, WEBHOOK, "paypal_secret_fixture_value", "client_fixture_value"]) {
+      assert.ok(!serialised.includes(secret), `the readiness report leaked ${secret.slice(0, 12)}…`)
+    }
+  })
 })

@@ -139,6 +139,54 @@ export async function notifyOrderPlaced(orderId: string): Promise<void> {
   })
 }
 
+/**
+ * The confirmation for an order that cost nothing.
+ *
+ * It is a separate function from `notifyOrderPaid` on purpose: that one says a
+ * payment succeeded, and for this order none was taken. Reusing it and hoping
+ * the wording came out right is how a customer receives a receipt for money
+ * they never spent.
+ */
+export async function notifyZeroValueOrder(orderId: string, detail: { documentNumber: string }): Promise<void> {
+  const loaded = await load(orderId)
+  if (!loaded) return
+  const { order, items } = loaded
+
+  const document = await renderInvoice(order.id).catch(() => null)
+  const attachments = document
+    ? [{ filename: document.filename, content: Buffer.from(document.bytes), contentType: "application/pdf" }]
+    : []
+
+  const meta = customerMeta(order, [
+    { label: "Payment status", value: "Not required — zero-value order" },
+    { label: "Amount due", value: formatRupees(0) },
+    { label: "Document", value: detail.documentNumber },
+  ])
+
+  await sendTemplate({
+    key: "order_zero_value",
+    to: order.customerEmail,
+    data: placeholders(order, { document_number: detail.documentNumber }),
+    content: { meta, products: productCards(items), summary: summary(order) },
+    attachments,
+    orderId: order.id,
+    dedupeKey: `order:${order.id}:zero_value`,
+  })
+
+  await sendTemplate({
+    key: "order_admin",
+    to: adminNotificationAddress(),
+    data: placeholders(order, { customer_email: order.customerEmail }),
+    content: {
+      meta: [...meta, { label: "Customer", value: `${order.customerName} · ${order.customerEmail}` }],
+      products: productCards(items),
+      summary: summary(order),
+    },
+    orderId: order.id,
+    dedupeKey: `order:${order.id}:admin_zero_value`,
+  })
+}
+
 /** The customer's confirmation, carrying the invoice PDF. */
 export async function notifyOrderPaid(
   orderId: string,

@@ -45,6 +45,13 @@ export interface InvoiceTaxLine {
 
 export interface InvoiceSnapshot {
   kind: "tax_invoice" | "demo"
+  /**
+   * Overrides the document's own title. A zero-value order is a demo document
+   * but is not a rehearsal of a payment — it is a real order that cost
+   * nothing — so it says "DEMO ORDER SUMMARY" rather than implying a
+   * simulated transaction took place.
+   */
+  documentTitle?: string
   invoiceNumber: string
   invoiceDate: string
   orderNumber: string
@@ -152,7 +159,10 @@ export async function renderInvoicePdf(snapshot: InvoiceSnapshot): Promise<Uint8
   }
 
   // ── Title ───────────────────────────────────────────────────────────────
-  text(ctx, isDemo ? "DEMO DOCUMENT" : "TAX INVOICE", MARGIN, 15, { bold: true, color: isDemo ? DEMO : INK })
+  text(ctx, snapshot.documentTitle ?? (isDemo ? "DEMO DOCUMENT" : "TAX INVOICE"), MARGIN, 15, {
+    bold: true,
+    color: isDemo ? DEMO : INK,
+  })
   rightText(ctx, "SAP Online Server Access", right, 10, { color: MUTED })
   ctx.y -= 16
 

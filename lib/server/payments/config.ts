@@ -96,6 +96,24 @@ export function razorpayUnavailableReason(): string | null {
   if (!isLiveKey && livePaymentsEnabled()) {
     return "Live payments are enabled but the configured key is a test key."
   }
+  if (livePaymentsEnabled() && !env.RAZORPAY_WEBHOOK_SECRET) {
+    return "No webhook secret, so a payment could not be confirmed if the customer closed the tab. Set RAZORPAY_WEBHOOK_SECRET."
+  }
+  return null
+}
+
+/** The same, for PayPal. Never a secret. */
+export function paypalUnavailableReason(): string | null {
+  const env = getEnv()
+  const live = paypalEnvironment() === "live"
+  const clientId = live ? env.PAYPAL_LIVE_CLIENT_ID : env.PAYPAL_SANDBOX_CLIENT_ID
+  const clientSecret = live ? env.PAYPAL_LIVE_CLIENT_SECRET : env.PAYPAL_SANDBOX_CLIENT_SECRET
+  if (!clientId || !clientSecret) {
+    return live ? "No live client id or secret is configured." : "No sandbox client id or secret is configured."
+  }
+  if (live && !env.PAYPAL_LIVE_WEBHOOK_ID) {
+    return "No webhook id, so a PayPal callback could not be verified. Set PAYPAL_LIVE_WEBHOOK_ID."
+  }
   return null
 }
 
@@ -104,11 +122,33 @@ export function paypalCurrency(): string {
   return getEnv().PAYPAL_CURRENCY
 }
 
-/** Which providers hold complete credentials. Safe to send to the browser. */
+/**
+ * Which providers may actually be offered. Safe to send to the browser.
+ *
+ * ## Why live mode also demands the webhook
+ *
+ * A gateway confirms a payment twice: once to the browser that is coming back,
+ * and once to the server, by callback. Only the second is reliable — the first
+ * is lost the moment a customer closes the tab, loses signal, or pays on a
+ * phone and walks away.
+ *
+ * With credentials but no webhook verification value, a live checkout works
+ * perfectly right up to the first person who does that: their money is taken
+ * and their order never completes, and nothing in the application knows. So a
+ * provider missing its webhook secret (Razorpay) or webhook id (PayPal) is not
+ * offered at all while live.
+ *
+ * Test mode stays permissive on purpose: a rehearsal against sandbox keys is
+ * how the flow gets exercised before a webhook exists to register.
+ */
 export function configuredProviders(): Partial<Record<PaymentProviderId, boolean>> {
+  const razorpay = razorpayCredentials()
+  const paypal = paypalCredentials()
+  const live = livePaymentsEnabled()
+
   return {
-    razorpay: razorpayCredentials() !== null,
-    paypal: paypalCredentials() !== null,
+    razorpay: razorpay !== null && (!live || Boolean(razorpay.webhookSecret)),
+    paypal: paypal !== null && (!live || Boolean(paypal.webhookId)),
     demo: true,
   }
 }

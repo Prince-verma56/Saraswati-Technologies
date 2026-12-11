@@ -92,13 +92,21 @@ export async function issueInvoiceForOrder(orderId: string): Promise<IssuedInvoi
   const [order] = await db.select().from(orders).where(eq(orders.id, orderId)).limit(1)
   if (!order) throw new ActionError("not_found", "That order does not exist.")
 
-  // A live order must actually be paid. A demo order is documented as a demo
-  // precisely so the rehearsal can be seen end to end.
-  if (order.mode === "live" && order.status !== "paid" && order.status !== "completed" && order.status !== "processing") {
+  // A zero-value order gets a summary, never a tax invoice: no money was
+  // received, so there is nothing for a statutory document to attest to.
+  // It also never consumes a number from the real series.
+  const kind: "tax_invoice" | "demo" = order.mode === "live" && !order.zeroValue ? "tax_invoice" : "demo"
+
+  // A live, priced order must actually be paid first. A demo or zero-value
+  // order is documented as such precisely so the pipeline can be seen whole.
+  if (
+    kind === "tax_invoice" &&
+    order.status !== "paid" &&
+    order.status !== "completed" &&
+    order.status !== "processing"
+  ) {
     throw new ActionError("invalid", "An invoice is only issued once payment has been verified.")
   }
-
-  const kind: "tax_invoice" | "demo" = order.mode === "live" ? "tax_invoice" : "demo"
   const items = await db.select().from(orderItems).where(eq(orderItems.orderId, orderId)).orderBy(orderItems.position)
   const snapshot = await buildSnapshot(order, items, kind)
 
@@ -148,8 +156,14 @@ export async function renderInvoice(orderId: string): Promise<{ filename: string
   const snapshot = invoice.snapshot as unknown as InvoiceSnapshot
   const bytes = await renderInvoicePdf(snapshot)
   const safe = invoice.invoiceNumber.replace(/[^A-Za-z0-9]+/g, "-")
+  const isSummary = snapshot.documentTitle?.includes("SUMMARY")
   return {
-    filename: invoice.kind === "demo" ? `DEMO-INVOICE-NOT-A-TAX-INVOICE-${safe}.pdf` : `Invoice-${safe}.pdf`,
+    filename:
+      invoice.kind !== "demo"
+        ? `Invoice-${safe}.pdf`
+        : isSummary
+          ? `DEMO-ORDER-SUMMARY-NOT-A-TAX-INVOICE-${safe}.pdf`
+          : `DEMO-INVOICE-NOT-A-TAX-INVOICE-${safe}.pdf`,
     bytes,
   }
 }
@@ -175,7 +189,13 @@ async function buildSnapshot(order: OrderRow, items: ItemRow[], kind: "tax_invoi
     .filter(Boolean)
 
   const notes =
-    kind === "demo"
+    order.zeroValue
+      ? [
+          "ZERO-VALUE DEMO ORDER - NO PAYMENT REQUIRED.",
+          "No payment was due, no payment provider was contacted, and no money was received.",
+          "This is not a tax invoice and has no accounting validity.",
+        ]
+      : kind === "demo"
       ? [
           "This document was produced by a simulated transaction for testing purposes.",
           "It is not a tax invoice, no payment was received, and it has no accounting validity.",
@@ -195,12 +215,13 @@ async function buildSnapshot(order: OrderRow, items: ItemRow[], kind: "tax_invoi
 
   return {
     kind,
+    documentTitle: order.zeroValue ? "DEMO ORDER SUMMARY" : undefined,
     // Replaced at issue with the allocated number and date.
     invoiceNumber: "",
     invoiceDate: formatDate(new Date()),
     orderNumber: order.orderNumber,
     placeOfSupply: [order.billingState, order.billingStateCode ? `(${order.billingStateCode})` : ""].filter(Boolean).join(" "),
-    paymentStatus: kind === "demo" ? "Simulated - unpaid" : "Paid",
+    paymentStatus: order.zeroValue ? "Not required - zero value" : kind === "demo" ? "Simulated - unpaid" : "Paid",
     paymentReference: "",
     seller: {
       name: company?.companyName ?? "Saraswati Technologies",

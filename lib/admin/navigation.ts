@@ -2,6 +2,7 @@ import type { PermissionKey } from "./permissions"
 
 export type AdminIconName =
   | "dashboard"
+  | "payments"
   | "pages"
   | "services"
   | "products"
@@ -77,7 +78,10 @@ export const ADMIN_NAVIGATION: AdminNavGroup[] = [
   },
   {
     label: "Infrastructure",
-    items: [{ label: "System Health", href: "/admin/system-health", icon: "health", permissions: ["infrastructure.view"] }],
+    items: [
+      { label: "System Health", href: "/admin/system-health", icon: "health", permissions: ["infrastructure.view"] },
+      { label: "Payment Readiness", href: "/admin/settings/payments", icon: "payments", permissions: ["payments.view"] },
+    ],
   },
   {
     label: "Administration",

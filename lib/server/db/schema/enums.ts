@@ -61,6 +61,15 @@ export const orderStatus = pgEnum("order_status", [
   "pending_payment",
   "payment_processing",
   "paid",
+  /**
+   * Confirmed without a payment, because none was due.
+   *
+   * Deliberately not `paid`: a zero-value order is complete and real, but no
+   * money was received, and a report that counted it as revenue would be
+   * wrong. Kept distinct so the difference survives into every query, export
+   * and document.
+   */
+  "confirmed",
   "processing",
   "provisioning",
   "completed",
@@ -72,6 +81,8 @@ export const orderStatus = pgEnum("order_status", [
 /** Mirrors the provider's own vocabulary, plus our pre-provider state. */
 export const paymentStatus = pgEnum("payment_status", [
   "created",
+  /** Nothing was due, so no provider was involved and none ever will be. */
+  "not_required",
   "authorized",
   "captured",
   "failed",

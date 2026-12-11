@@ -2,6 +2,7 @@
 
 import { z } from "zod"
 import type { ActionResult } from "@/lib/admin/action-result"
+import type { PaymentReadinessReport } from "@/lib/payments/readiness"
 import { resolveUnitPrice } from "@/lib/pricing/format"
 import { findCell, sellsByMatrix } from "@/lib/pricing/configuration"
 import { computeSubscriptionQuote } from "@/lib/pricing/subscription"
@@ -68,6 +69,14 @@ export interface CartQuote {
   total: number
   quoteCount: number
   everyLinePriced: boolean
+  /**
+   * Demo articles in the bag, by slug.
+   *
+   * A bag of these is fully priced and totals zero, which is indistinguishable
+   * from an unpriced bag by figures alone. One completes as an order; the
+   * other is a quotation request. This is what tells them apart.
+   */
+  demoSlugs: string[]
 }
 
 /**
@@ -80,7 +89,7 @@ export interface CartQuote {
  */
 export async function quoteCartAction(input: unknown): Promise<CartQuote> {
   const parsed = linesSchema.safeParse(input)
-  if (!parsed.success) return { lines: [], total: 0, quoteCount: 0, everyLinePriced: false }
+  if (!parsed.success) return { lines: [], total: 0, quoteCount: 0, everyLinePriced: false, demoSlugs: [] }
 
   // One line per product, enforced here too. The browser already keeps a bag
   // that way, but a crafted payload must not be able to count a product twice:
@@ -163,11 +172,21 @@ export async function quoteCartAction(input: unknown): Promise<CartQuote> {
   )
   const quoteCount = quoted.filter((line) => line.unitPrice === null).length
 
+  let demoSlugs: string[] = []
+  try {
+    const { readDemoSlugs } = await import("@/lib/server/payments/zero-value")
+    demoSlugs = await readDemoSlugs(lines.map((line) => line.productSlug))
+  } catch {
+    // Without a database, nothing is a demo article. The bag then reads as a
+    // quotation request, which is the safe way to be wrong.
+  }
+
   return {
     lines: quoted,
     total: quoted.reduce((sum, line) => sum + (line.lineTotal ?? 0), 0),
     quoteCount,
     everyLinePriced: quoted.length > 0 && quoteCount === 0,
+    demoSlugs,
   }
 }
 
@@ -198,21 +217,21 @@ export async function submitRequisitionAction(input: unknown): Promise<ActionRes
  * ──────────────────────────────────────────────────────────────────────────── */
 
 /** Which payment methods this billing country may use, and why not otherwise. */
-export async function paymentOptionsAction(countryCode: unknown): Promise<{
-  options: { id: string; available: boolean; note?: string }[]
-  demoMode: boolean
-}> {
+/**
+ * What each gateway's state is for this billing country.
+ *
+ * The whole report crosses to the browser, which is safe by construction:
+ * `PaymentReadinessReport` is built from types that hold labels, booleans and
+ * instructions, and have nowhere to put a credential.
+ *
+ * The page renders from this, and `placeOrder` refuses from the same service,
+ * so the browser cannot talk the server into starting a payment the server
+ * considers unready — whatever state the page is in when it asks.
+ */
+export async function paymentReadinessAction(countryCode: unknown): Promise<PaymentReadinessReport> {
   const code = typeof countryCode === "string" ? countryCode.slice(0, 2).toUpperCase() : ""
-  const { availabilityForCountry } = await import("@/lib/server/payments")
-  const { usesRealGateway } = await import("@/lib/server/env")
-  return {
-    options: availabilityForCountry(code).map((entry) => ({
-      id: entry.id,
-      available: entry.available,
-      note: entry.note,
-    })),
-    demoMode: !usesRealGateway(),
-  }
+  const { paymentReadiness } = await import("@/lib/server/payments/readiness")
+  return paymentReadiness(code)
 }
 
 export interface PlacedOrderResult {
@@ -239,6 +258,27 @@ export async function placeOrderAction(input: unknown): Promise<ActionResult<Pla
     const { startPayment, announceNewOrder } = await import("@/lib/server/services/payment-service")
 
     const order = await placeOrder(input, await getRequestMeta())
+
+    // Nothing to pay: the order is already confirmed, so it is completed here
+    // and no gateway is started. The browser is told there is no provider,
+    // which is what sends it straight to the confirmation page.
+    if (order.zeroValue) {
+      const { completeZeroValueOrder } = await import("@/lib/server/services/payment-service")
+      await completeZeroValueOrder(order.id)
+      return {
+        ok: true,
+        data: {
+          orderNumber: order.orderNumber,
+          token: order.accessToken,
+          provider: "none",
+          clientConfig: {},
+          providerOrderId: "",
+          amountMinor: 0,
+          currency: "INR",
+        },
+      }
+    }
+
     const payment = await startPayment(order.id)
     // The team hears about the order whether or not it is ever paid.
     await announceNewOrder(order.id)

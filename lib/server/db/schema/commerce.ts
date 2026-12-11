@@ -57,6 +57,16 @@ export const products = pgTable(
     /** Media library UUID or a verified `/public` path. */
     primaryImage: varchar("primary_image", { length: 500 }).notNull().default(""),
 
+    /**
+     * A test article, not something the business sells.
+     *
+     * Explicit rather than inferred from a zero price, because the two are
+     * different claims: a real product could be free in a promotion, and a
+     * demo product could be mispriced. This flag is what keeps it out of the
+     * public catalogue and behind the testing allowlist.
+     */
+    isDemo: boolean("is_demo").notNull().default(false),
+
     // Where the product appears on the public site
     featured: boolean("featured").notNull().default(false),
     showOnHomepage: boolean("show_on_homepage").notNull().default(false),

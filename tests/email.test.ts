@@ -60,11 +60,13 @@ describe("the template catalogue", () => {
 
   it("attaches the invoice only where a payment has actually completed", () => {
     const attaching = EMAIL_TEMPLATES.filter((template) => template.attachesInvoice).map((t) => t.key)
-    // The confirmation carries the invoice, so a paid order sends one message
+    // A document goes out when the money question is settled, and only then.
+    // The confirmation carries the invoice so a paid order sends one message
     // rather than two about the same event; `invoice_issued` covers a document
-    // genuinely raised later. Nothing else may carry a document: an unpaid or
-    // failed order has no invoice to send.
-    assert.deepEqual(attaching.sort(), ["invoice_issued", "payment_successful"])
+    // raised later; `order_zero_value` carries a summary for an order where
+    // nothing was ever due. An unpaid, pending or failed order has nothing to
+    // send, and must not appear here.
+    assert.deepEqual(attaching.sort(), ["invoice_issued", "order_zero_value", "payment_successful"])
   })
 
   it("never attaches a document to an unpaid, failed or cancelled order", () => {

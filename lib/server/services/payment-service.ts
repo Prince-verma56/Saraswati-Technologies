@@ -10,7 +10,7 @@ import { paymentProviderFor, resolveProviderForOrder, PaymentProviderError } fro
 import type { CaptureResult, WebhookResult } from "../payments/provider"
 import type { SimulatedOutcome } from "../payments/demo"
 import { appUrl } from "./order-service"
-import { notifyOrderPaid, notifyOrderPlaced, notifyPaymentFailed } from "./order-notifications"
+import { notifyOrderPaid, notifyOrderPlaced, notifyPaymentFailed, notifyZeroValueOrder } from "./order-notifications"
 import { issueInvoiceForOrder, recordInvoicePayment } from "./invoice-service"
 
 /**
@@ -341,6 +341,29 @@ export async function fulfilPaidOrder(orderId: string, paymentReference: string)
   await notifyOrderPaid(orderId, { invoiceNumber: invoice.invoiceNumber, paymentReference })
 }
 
+/**
+ * Completes an order that cost nothing.
+ *
+ * The deliberate omissions are the point: no provider is contacted, no
+ * payment row is written, nothing is marked `paid`, and no transaction
+ * reference is invented. The order was already `confirmed` when it was
+ * placed; this issues its summary document and sends the confirmation.
+ *
+ * Idempotent, like every other fulfilment path: the document has a unique
+ * index per order and the e-mails are dedupe-keyed.
+ */
+export async function completeZeroValueOrder(orderId: string): Promise<void> {
+  const order = await loadOrder(orderId)
+  if (!order.zeroValue) {
+    throw new ActionError("invalid", "This order has an amount to pay and cannot be completed without one.")
+  }
+
+  const document = await issueInvoiceForOrder(orderId)
+  await notifyZeroValueOrder(orderId, { documentNumber: document.invoiceNumber }).catch((error) => {
+    console.error("[payments] zero-value notification failed:", error instanceof Error ? error.message : error)
+  })
+}
+
 /** Sends the "order placed" notifications. Called once the order row exists. */
 export async function announceNewOrder(orderId: string): Promise<void> {
   await notifyOrderPlaced(orderId).catch((error) => {
@@ -377,17 +400,28 @@ export async function processWebhook(input: {
   // Find the order the event is about, where it names one.
   let orderRow: OrderRow | null = null
   let paymentRow: typeof payments.$inferSelect | null = null
+  // Most events name the gateway's order. A refund names only the payment it
+  // reverses, so the payment id is a second way in rather than a fallback for
+  // a failed first lookup.
+  let match: typeof payments.$inferSelect | undefined
   if (verification.providerOrderId) {
-    const [match] = await db
+    ;[match] = await db
       .select()
       .from(payments)
       .where(eq(payments.providerOrderId, verification.providerOrderId))
       .limit(1)
-    if (match) {
-      paymentRow = match
-      const [order] = await db.select().from(orders).where(eq(orders.id, match.orderId)).limit(1)
-      orderRow = order ?? null
-    }
+  }
+  if (!match && verification.providerPaymentId) {
+    ;[match] = await db
+      .select()
+      .from(payments)
+      .where(eq(payments.providerPaymentId, verification.providerPaymentId))
+      .limit(1)
+  }
+  if (match) {
+    paymentRow = match
+    const [order] = await db.select().from(orders).where(eq(orders.id, match.orderId)).limit(1)
+    orderRow = order ?? null
   }
 
   const [stored] = await db

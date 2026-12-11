@@ -3,7 +3,8 @@
 import * as React from "react"
 import Link from "next/link"
 import { ArrowLeft, ArrowRight, Building2, Check, CheckCircle2, CreditCard, Loader2, Send, Server } from "lucide-react"
-import { quoteCartAction, submitRequisitionAction, type CartQuote } from "@/app/(site)/checkout/actions"
+import { useRouter } from "next/navigation"
+import { placeOrderAction, quoteCartAction, submitRequisitionAction, type CartQuote } from "@/app/(site)/checkout/actions"
 import { PaymentPanel } from "@/components/checkout/payment-panel"
 import { SearchableSelect } from "@/components/checkout/searchable-select"
 import { useCommerce } from "@/components/providers/commerce-provider"
@@ -77,6 +78,7 @@ export function CheckoutView() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [quoteKey])
 
+  const router = useRouter()
   const [step, setStep] = React.useState<Step>(1)
   const [errors, setErrors] = React.useState<FieldErrors>({})
   const [formError, setFormError] = React.useState<string | null>(null)
@@ -101,6 +103,17 @@ export function CheckoutView() {
    * by anything the browser worked out for itself.
    */
   const payable = quote !== null && quote.everyLinePriced && quote.total > 0
+
+  /**
+   * A fully priced bag that costs nothing: the internal demo article.
+   *
+   * It is a real order — confirmed, documented, e-mailed — and no gateway is
+   * ever told about it, because neither will accept a zero amount. It is kept
+   * distinct from an unpriced bag, which is a quotation request and a
+   * different thing entirely.
+   */
+  const freeDemoOrder =
+    quote !== null && quote.everyLinePriced && quote.total === 0 && quote.demoSlugs.length > 0
 
   const countryOptions = React.useMemo(() => COUNTRIES.map((entry) => ({ value: entry.code, label: entry.name })), [])
   const regions = subdivisionsFor(countryCode)
@@ -138,6 +151,54 @@ export function CheckoutView() {
     }
     setErrors(next)
     return Object.keys(next).length === 0
+  }
+
+  /**
+   * Completes a zero-cost demo order.
+   *
+   * It goes through the same server action as a paid order, which decides for
+   * itself that there is nothing to charge. No provider is named here, and
+   * none is contacted there.
+   */
+  async function completeFreeOrder() {
+    setFormError(null)
+    setSending(true)
+    const result = await placeOrderAction({
+      fullName,
+      email,
+      phone,
+      company,
+      gstin,
+      addressLine,
+      city,
+      postalCode,
+      countryCode,
+      country: countryName,
+      stateCode: listedRegions ? stateCode : "",
+      state: stateName,
+      provider: "razorpay",
+      lines: cart.map((item) => ({
+        productSlug: item.productSlug,
+        productTitle: item.productTitle,
+        variantLabel: item.variantLabel,
+        quantity: item.quantity,
+        ...(item.config ? { config: item.config } : {}),
+        ...(item.subscription ? { subscription: item.subscription } : {}),
+      })),
+    })
+    setSending(false)
+
+    if (!result.ok) {
+      setFormError(result.error)
+      setErrors(result.fieldErrors ?? {})
+      return
+    }
+    if (!result.data?.token) {
+      setFormError("Your order could not be completed. Please try again.")
+      return
+    }
+    clearCart()
+    router.push(`/orders/${result.data.token}`)
   }
 
   async function send() {
@@ -537,6 +598,17 @@ export function CheckoutView() {
               <Button type="button" size="sm" className="gap-1.5 text-xs font-bold" onClick={() => setStep(3)}>
                 <CreditCard className="size-3.5" />
                 <span>Continue to payment</span>
+              </Button>
+            ) : freeDemoOrder ? (
+              <Button
+                type="button"
+                size="sm"
+                className="gap-1.5 text-xs font-bold"
+                onClick={() => void completeFreeOrder()}
+                disabled={sending}
+              >
+                {sending ? <Loader2 className="size-3.5 animate-spin" /> : <Check className="size-3.5" />}
+                <span>{sending ? "Completing…" : "Complete order"}</span>
               </Button>
             ) : (
               <Button type="button" size="sm" className="gap-1.5 text-xs font-bold" onClick={() => void send()} disabled={sending}>
