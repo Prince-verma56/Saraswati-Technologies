@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input"
 import { COUNTRIES, DEFAULT_COUNTRY_CODE, hasSubdivisions, subdivisionsFor } from "@/data/geography/countries"
 import type { FieldErrors } from "@/lib/admin/action-result"
 import { cn } from "@/lib/utils"
+import { track } from "@/lib/analytics/attributes"
 
 /**
  * Two steps. The form used to put a sizing questionnaire — user count, hosting
@@ -595,7 +596,13 @@ export function CheckoutView() {
               Back
             </Button>
             {payable ? (
-              <Button type="button" size="sm" className="gap-1.5 text-xs font-bold" onClick={() => setStep(3)}>
+              <Button
+                type="button"
+                size="sm"
+                className="gap-1.5 text-xs font-bold"
+                {...track("checkout.continue-to-payment", "Continue to payment", { event: "checkout_start" })}
+                onClick={() => setStep(3)}
+              >
                 <CreditCard className="size-3.5" />
                 <span>Continue to payment</span>
               </Button>

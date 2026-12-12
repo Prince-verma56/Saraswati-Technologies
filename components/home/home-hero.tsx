@@ -509,6 +509,8 @@ export function HomeHero({ content }: { content?: HomeHeroContent } = {}) {
     <section
       id="hero-frame"
       ref={containerRef}
+      data-analytics-section="home.hero"
+      data-analytics-label="Hero"
       aria-labelledby="hero-heading"
       className={cn(
         "hero-sky relative isolate flex w-full flex-col overflow-hidden",
@@ -570,7 +572,7 @@ export function HomeHero({ content }: { content?: HomeHeroContent } = {}) {
           </p>
 
           <div className="mt-6 grid w-full grid-cols-2 gap-2 sm:mt-7 sm:flex sm:w-auto sm:flex-row sm:items-center sm:gap-3 lg:mt-[clamp(0.875rem,2.1svh,2rem)]">
-            <div data-hero-cta className="w-full sm:w-auto">
+            <div data-hero-cta data-analytics-id="home.hero-primary-cta" data-analytics-label="Hero primary CTA" className="w-full sm:w-auto">
               <Button
                 size="lg"
                 className="hero-cta-primary group/cta h-12 w-full gap-2 rounded-full px-3 text-[13.5px] font-bold text-white sm:h-[3.25rem] sm:w-auto sm:gap-2.5 sm:px-7 sm:text-[15px] lg:h-12 2xl:h-[3.25rem]"
@@ -580,7 +582,7 @@ export function HomeHero({ content }: { content?: HomeHeroContent } = {}) {
                 <ArrowUpRight className="size-4 transition-transform duration-300 group-hover/cta:-translate-y-0.5 group-hover/cta:translate-x-0.5" />
               </Button>
             </div>
-            <div data-hero-cta className="w-full sm:w-auto">
+            <div data-hero-cta data-analytics-id="home.hero-secondary-cta" data-analytics-label="Hero secondary CTA" className="w-full sm:w-auto">
               <Button
                 variant="outline"
                 size="lg"

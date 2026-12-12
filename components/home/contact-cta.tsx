@@ -31,7 +31,7 @@ export async function ContactCta({
   const primaryPhone = settings.primaryPhone
 
   return (
-    <section className="w-full pb-[clamp(4rem,2.75rem+4.2vw,7rem)]" aria-labelledby="cta-heading">
+    <section data-analytics-section="home.contact" data-analytics-label="Contact" className="w-full pb-[clamp(4rem,2.75rem+4.2vw,7rem)]" aria-labelledby="cta-heading">
       <Container>
         <div
           data-motion="clipReveal"

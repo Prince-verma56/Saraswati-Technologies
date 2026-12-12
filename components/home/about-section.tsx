@@ -16,7 +16,7 @@ const DEFAULTS = defaultPageContent(homePage).sections.about.data
 export function AboutSection({ content = DEFAULTS, image }: { content?: AboutContent; image?: ResolvedImage } = {}) {
   const visual = image ?? { src: "/images/company/about-office.png", alt: "Illustrative render of a modern glass office building at dusk", unoptimized: false }
   return (
-    <section id="about" className="section-y relative w-full overflow-hidden atmo-about" aria-labelledby="home-about-heading">
+    <section id="about" data-analytics-section="home.about" data-analytics-label="About Saraswati Technologies" className="section-y relative w-full overflow-hidden atmo-about" aria-labelledby="home-about-heading">
       <Container>
         {/* Hierarchy, top to bottom: a small label, then the statement the
             chapter is about at display scale, then the supporting paragraph at

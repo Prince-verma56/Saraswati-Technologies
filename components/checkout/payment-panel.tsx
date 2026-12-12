@@ -29,6 +29,7 @@ import {
 } from "@/lib/payments/readiness"
 import { CUSTOMER_FACING_PROVIDERS, PROVIDER_PRESENTATION, type PaymentProviderId } from "@/lib/payments/types"
 import { cn } from "@/lib/utils"
+import { track } from "@/lib/analytics/attributes"
 
 /**
  * Choosing how to pay, and paying.
@@ -145,6 +146,9 @@ function ProviderCard({
         name="payment-method"
         value={provider.id}
         checked={selected}
+        {...track(`checkout.payment.${provider.id}`, `Select ${presentation.name}`, {
+          event: "payment_method_select",
+        })}
         onChange={onSelect}
         className="mt-1 size-4 shrink-0 accent-[var(--color-primary)]"
       />
@@ -467,6 +471,7 @@ export function PaymentPanel({
           type="button"
           size="sm"
           className="gap-1.5 text-xs font-bold"
+          {...track("checkout.pay", action, { event: "checkout_start" })}
           onClick={() => void pay()}
           disabled={busy || loading || !selected || total <= 0}
         >

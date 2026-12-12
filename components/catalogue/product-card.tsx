@@ -9,6 +9,7 @@ import { ProductPrice } from "@/components/catalogue/product-price"
 import type { CatalogueProduct } from "@/data/catalogue/products-data"
 import { usePointerOrigin } from "@/hooks/use-pointer-origin"
 import { cn } from "@/lib/utils"
+import { productActionId, productCardId, track } from "@/lib/analytics/attributes"
 
 /** Official SAP mark (92 × 45), used as the card's brand tag. */
 const SAP_MARK = { src: "/images/partners/sap.svg", width: 92, height: 45 }
@@ -50,6 +51,36 @@ export function ProductCardBody({ product, onAdd, imageSizes = "160px", index, b
 
   return (
     <>
+      {/*
+        The card's click target.
+        
+        A direct child rather than a stretched `::after` on the title, because
+        `.product-tile > *` gives every direct child `z-index: 1` so the body
+        sits above the hover fill. That makes each child its own stacking
+        context, and an overlay nested inside the title can never rise above
+        the description and footer that follow it — which left only the arrow
+        and the bag button clickable.
+
+        The z-index is set inline so it cannot be reordered by a utility
+        layer: 2 puts it over the body rows (1) and under the bag button and
+        arrow (10), which keep their own actions.
+
+        Hidden from assistive technology and from the tab order: the title
+        link below is the accessible route to the same page, so this adds a
+        pointer target without adding a second announcement or tab stop.
+      */}
+      <Link
+        href={href}
+        aria-hidden="true"
+        tabIndex={-1}
+        {...track(productCardId("catalogue", product.slug), product.title, {
+          event: "product_view",
+          product: product.slug,
+        })}
+        style={{ position: "absolute", inset: 0, zIndex: 2 }}
+        className="rounded-[1.25rem]"
+      />
+
       {/* Row 1 — provenance: the SAP mark and one facet, on one baseline. */}
       <div className="flex items-center justify-between gap-2">
         <span className="flex min-w-0 items-center gap-2">
@@ -86,12 +117,24 @@ export function ProductCardBody({ product, onAdd, imageSizes = "160px", index, b
         />
       </div>
 
-      {/* Row 3 — name and the bag action. */}
-      <div className="mt-3.5 flex items-start justify-between gap-2">
+      {/*
+        Row 3 — name and the bag action.
+
+        Lifted above the card overlay. The bag button's own `z-10` cannot
+        escape this row, because `.product-tile > *` makes every direct child
+        its own stacking context — so the row has to carry the lift, not the
+        button.
+      */}
+      <div className="mt-3.5 flex items-start justify-between gap-2" style={{ zIndex: 3, pointerEvents: "none" }}>
         <h3 className="product-tile-title line-clamp-2 min-w-0 text-[15.5px] font-bold leading-snug tracking-[-0.02em]">
           <Link
             href={href}
-            className="outline-none after:absolute after:inset-0 after:rounded-[1.25rem] after:content-[''] focus-visible:underline"
+            {...track(productCardId("catalogue", product.slug), product.title, {
+              event: "product_view",
+              product: product.slug,
+            })}
+            style={{ pointerEvents: "auto" }}
+            className="outline-none focus-visible:underline"
           >
             {product.title}
           </Link>
@@ -100,8 +143,13 @@ export function ProductCardBody({ product, onAdd, imageSizes = "160px", index, b
           <button
             type="button"
             onClick={(event) => onAdd(event, product)}
+            {...track(productActionId(product.slug, "add-to-bag"), `Add ${product.title} to bag`, {
+              event: "cart_add",
+              product: product.slug,
+            })}
             aria-label={`Add ${product.title} to bag`}
             title="Add to bag"
+            style={{ pointerEvents: "auto" }}
             className="product-tile-bag relative z-10 flex size-8 shrink-0 items-center justify-center rounded-full active:scale-95"
           >
             <ShoppingBag className="size-3.5" strokeWidth={2.2} />
@@ -113,14 +161,22 @@ export function ProductCardBody({ product, onAdd, imageSizes = "160px", index, b
 
       {/* Row 4 — price and action anchored to the card's foot, so a long
           description above can never knock a row of cards out of alignment. */}
-      <div className="product-tile-foot mt-3 flex items-end justify-between gap-2.5 border-t pt-3">
+      <div
+        className="product-tile-foot mt-3 flex items-end justify-between gap-2.5 border-t pt-3"
+        style={{ zIndex: 3, pointerEvents: "none" }}
+      >
         <ProductPrice slug={product.slug} className="product-tile-price" />
         {/* A real link (not decoration): clickable, pointer cursor, press feedback.
             tabIndex -1 avoids a duplicate tab stop — the title link already covers it. */}
         <Link
           href={href}
           tabIndex={-1}
+          {...track(productActionId(product.slug, "open-arrow"), `Open ${product.title}`, {
+            event: "product_view",
+            product: product.slug,
+          })}
           aria-label={`View ${product.title}`}
+          style={{ pointerEvents: "auto" }}
           className="product-tile-arrow relative z-10 flex size-8 shrink-0 items-center justify-center rounded-full active:scale-90"
         >
           <ArrowRight className="size-3.5" strokeWidth={2.4} />

@@ -60,7 +60,7 @@ export function FeaturedSolutions({ content }: { content?: FeaturedIntroContent 
   const items = getShowcaseItems()
 
   return (
-    <section data-showcase aria-labelledby="solutions-heading" className="relative z-10 -mt-[var(--featured-overlap)]">
+    <section data-showcase data-analytics-section="home.featured-products" data-analytics-label="Featured Products" aria-labelledby="solutions-heading" className="relative z-10 -mt-[var(--featured-overlap)]">
       <div data-showcase-curve aria-hidden="true" className="featured-curve pointer-events-none absolute inset-y-0 -left-[14%] -right-[14%] -z-10" />
 
       {/* Platforms dock, centred on the curve line (its own height is translated up by half). */}

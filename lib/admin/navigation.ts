@@ -2,6 +2,13 @@ import type { PermissionKey } from "./permissions"
 
 export type AdminIconName =
   | "dashboard"
+  | "analytics"
+  | "live"
+  | "sections"
+  | "clicks"
+  | "funnel"
+  | "sources"
+  | "devices"
   | "payments"
   | "pages"
   | "services"
@@ -64,6 +71,21 @@ export const ADMIN_NAVIGATION: AdminNavGroup[] = [
       { label: "Careers", href: "/admin/careers", icon: "careers", permissions: ["careers.view"], module: "careers" },
       { label: "Media Library", href: "/admin/media", icon: "media", permissions: ["media.view"] },
       { label: "SEO Management", href: "/admin/seo", icon: "seo", permissions: ["seo.view"] },
+    ],
+  },
+  {
+    label: "Analytics & Insights",
+    items: [
+      { label: "Overview", href: "/admin/analytics", icon: "analytics", permissions: ["analytics.view"] },
+      { label: "Live Visitors", href: "/admin/analytics/live", icon: "live", permissions: ["analytics.view"] },
+      { label: "Traffic & Sources", href: "/admin/analytics/sources", icon: "sources", permissions: ["analytics.view"] },
+      { label: "Pages Performance", href: "/admin/analytics/pages", icon: "pages", permissions: ["analytics.view"] },
+      { label: "Section Engagement", href: "/admin/analytics/sections", icon: "sections", permissions: ["analytics.view"] },
+      { label: "Click Analytics", href: "/admin/analytics/clicks", icon: "clicks", permissions: ["analytics.view"] },
+      { label: "Product Analytics", href: "/admin/analytics/products", icon: "products", permissions: ["analytics.view"] },
+      { label: "Conversion Funnel", href: "/admin/analytics/funnel", icon: "funnel", permissions: ["analytics.view"] },
+      { label: "Visitor Devices", href: "/admin/analytics/devices", icon: "devices", permissions: ["analytics.view"] },
+      { label: "Analytics Settings", href: "/admin/analytics/settings", icon: "system", permissions: ["analytics.manage"] },
     ],
   },
   {

@@ -61,6 +61,17 @@ export const RATE_LIMIT_POLICIES = {
    * the apply box is a free oracle for guessing codes.
    */
   couponAttempt: { limit: 20, windowSeconds: 10 * 60, blockSeconds: 20 * 60 },
+
+  /**
+   * Analytics beacons from one address.
+   *
+   * Generous, because this is ordinary traffic: a visitor reading the homepage
+   * sends a batch every few seconds, and several people behind one office
+   * address share it. The limit exists to stop a flood filling the events
+   * table, not to police normal reading — so the block is short, and a
+   * limited beacon is simply lost rather than retried.
+   */
+  analyticsIngest: { limit: 240, windowSeconds: 5 * 60, blockSeconds: 5 * 60 },
 } as const satisfies Record<string, RateLimitRule>
 
 export type RateLimitPolicyName = keyof typeof RATE_LIMIT_POLICIES

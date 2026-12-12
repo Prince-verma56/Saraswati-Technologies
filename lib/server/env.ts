@@ -192,6 +192,34 @@ export function resetEnvForTests(): void {
   cached = null
 }
 
+export type DeploymentEnvironment = "local" | "preview" | "production"
+
+export const DEPLOYMENT_LABELS: Record<DeploymentEnvironment, string> = {
+  local: "Local development",
+  preview: "Preview",
+  production: "Production",
+}
+
+/**
+ * Which deployment this process is, as distinct from how it was built.
+ *
+ * `NODE_ENV` cannot answer this. Vercel builds previews and production
+ * identically, so both report `production`, and an operator reading that on a
+ * status screen cannot tell whether the figures in front of them describe
+ * real customer traffic or a branch nobody has visited. `VERCEL_ENV` is the
+ * value that distinguishes them, and it is set by the platform at runtime
+ * rather than configured, so it cannot drift out of step with reality.
+ *
+ * Read from `process.env` directly: it is absent locally, which is itself the
+ * answer, and a cached snapshot would be no better.
+ */
+export function deploymentEnvironment(): DeploymentEnvironment {
+  const vercel = process.env.VERCEL_ENV
+  if (vercel === "production") return "production"
+  if (vercel === "preview") return "preview"
+  return "local"
+}
+
 export const isProduction = () => getEnv().NODE_ENV === "production"
 
 /**

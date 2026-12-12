@@ -87,6 +87,12 @@ export const PERMISSION_RESOURCES = {
     description: "Display currencies, exchange rates and their publication. Rates change what visitors are shown.",
     actions: ["view", "edit", "publish"],
   },
+  analytics: {
+    label: "Analytics & Insights",
+    description:
+      "Anonymous visitor reports: traffic, pages, section engagement, clicks, products and the conversion funnel. Settings and exports are separate actions.",
+    actions: ["view", "export", "manage"],
+  },
   payments: {
     label: "Payment Readiness",
     description:

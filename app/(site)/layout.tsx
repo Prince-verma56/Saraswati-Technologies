@@ -11,11 +11,14 @@ import { SiteSettingsProvider } from "@/components/site/site-settings-provider"
 import { PricingProvider } from "@/components/providers/pricing-provider"
 import { CurrencyProvider } from "@/components/providers/currency-provider"
 import { PreviewBanner } from "@/components/site/preview-banner"
+import { AnalyticsProvider } from "@/components/analytics/analytics-provider"
+import { ConsentBanner } from "@/components/analytics/consent-banner"
 import { getBusinessIdentity, getCompanySettings } from "@/lib/content/site"
 import { getCurrencyCatalogue } from "@/lib/content/currency"
 
 import { getProductPricingMap } from "@/lib/content/pricing"
 import { whatsappLink } from "@/lib/content/contact-links"
+import { isAnalyticsEnabled } from "@/lib/content/analytics"
 
 /**
  * Public site chrome. Company contact details and published product prices come
@@ -27,11 +30,12 @@ export default async function SiteLayout({
 }: {
   children: React.ReactNode
 }) {
-  const [{ logoImage: _logoImage, ...settings }, pricing, identity, catalogue] = await Promise.all([
+  const [{ logoImage: _logoImage, ...settings }, pricing, identity, catalogue, analyticsEnabled] = await Promise.all([
     getCompanySettings(),
     getProductPricingMap(),
     getBusinessIdentity(),
     getCurrencyCatalogue(),
+    isAnalyticsEnabled(),
   ])
   void _logoImage
   // The cookie is read on the client, not here. Reading it in this layout would
@@ -57,6 +61,18 @@ export default async function SiteLayout({
           <Suspense fallback={null}>
             <PreviewBanner />
           </Suspense>
+          {/*
+            Analytics. Both read their state in the browser, so neither makes
+            this layout dynamic — the 133 prerendered pages under it stay
+            static. `analyticsEnabled` is the owner's master switch, read on
+            the server; the visitor's own consent is read on the client.
+          */}
+          {analyticsEnabled && (
+            <Suspense fallback={null}>
+              <AnalyticsProvider enabled />
+              <ConsentBanner />
+            </Suspense>
+          )}
         </div>
         </CurrencyProvider>
       </PricingProvider>

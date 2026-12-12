@@ -23,7 +23,7 @@ const DEFAULTS = defaultPageContent(homePage).sections.services.data
 export function HostingServicesSection({ content = DEFAULTS, image }: { content?: ServicesContent; image?: ResolvedImage } = {}) {
   const visual = image ?? { src: "/images/services/services-sap-glass.png", alt: "Layered glass SAP environment illustrating managed hosting", unoptimized: false }
   return (
-    <section id="services" className="section-y-tight relative w-full overflow-hidden" aria-labelledby="home-services-heading">
+    <section id="services" data-analytics-section="home.services" data-analytics-label="Our Services" className="section-y-tight relative w-full overflow-hidden" aria-labelledby="home-services-heading">
       <div aria-hidden="true" className="pointer-events-none absolute -left-40 top-1/3 size-[36rem] rounded-full bg-[radial-gradient(closest-side,rgba(23,107,255,0.1),transparent)]" />
       <Container>
         <div className="mx-auto grid max-w-6xl items-stretch gap-10 lg:grid-cols-12 lg:gap-12 xl:gap-14">

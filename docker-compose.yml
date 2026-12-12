@@ -73,9 +73,61 @@ services:
     networks:
       - backend
 
+  # ── Browser UIs ───────────────────────────────────────────────────────────
+  # Docker Desktop puts a clickable link on every published port, assuming HTTP
+  # is behind it. Postgres and Redis speak their own wire protocols, so those
+  # two links can only ever produce ERR_EMPTY_RESPONSE. These two services are
+  # the HTTP front ends that make the links mean something.
+  #
+  # They sit behind the `tools` profile, so `docker compose up -d` does NOT
+  # start them — an admin interface should be something you turn on, not
+  # something that is always listening:
+  #
+  #   docker compose --profile tools up -d
+  #
+  # Both bind to 127.0.0.1 only. Neither is ever reachable from another
+  # machine, and neither belongs in any deployed environment.
+
+  pgweb:
+    image: sosedoff/pgweb:0.17.0
+    profiles: ["tools"]
+    restart: unless-stopped
+    environment:
+      # Reached over the compose network, so the password never crosses a
+      # published port and 5432 is correct here rather than 5440.
+      PGWEB_DATABASE_URL: postgres://${POSTGRES_USER:-saraswati}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-saraswati}?sslmode=disable
+    ports:
+      - "127.0.0.1:${PGWEB_HOST_PORT:-5450}:8081"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - backend
+
+  redisinsight:
+    image: redis/redisinsight:3.10.2
+    profiles: ["tools"]
+    restart: unless-stopped
+    ports:
+      # 5540 is RedisInsight's own default and is often already taken by a
+      # desktop install or another project's container, so this one sits
+      # beside it rather than fighting for the port.
+      - "127.0.0.1:${REDISINSIGHT_HOST_PORT:-5541}:5540"
+    volumes:
+      # Keeps the saved connection between restarts, so the host and password
+      # are entered once rather than every time.
+      - redisinsight:/data
+    depends_on:
+      redis:
+        condition: service_healthy
+    networks:
+      - backend
+
 volumes:
   pgdata:
     name: saraswati_pgdata
+  redisinsight:
+    name: saraswati_redisinsight
 
 networks:
   backend:

@@ -20,7 +20,7 @@ const DEFAULTS = defaultPageContent(homePage).sections.testimonials.data
  */
 export function TestimonialsSection({ content = DEFAULTS }: { content?: TestimonialsContent } = {}) {
   return (
-    <section className="section-y w-full overflow-hidden" aria-labelledby="testimonials-heading">
+    <section data-analytics-section="home.testimonials" data-analytics-label="Testimonials" className="section-y w-full overflow-hidden" aria-labelledby="testimonials-heading">
       <Container>
         <SectionHeading
           align="center"

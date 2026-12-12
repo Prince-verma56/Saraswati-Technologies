@@ -127,7 +127,7 @@ export function HomeProductExplorer({ eyebrow = "Our Products", heading = "Explo
   }
 
   return (
-    <section id="products" className="atmo-products section-y w-full" aria-labelledby="home-products-heading">
+    <section id="products" data-analytics-section="home.product-explorer" data-analytics-label="Product Explorer" className="atmo-products section-y w-full" aria-labelledby="home-products-heading">
       <Container>
         <SectionHeading
           eyebrow={eyebrow}

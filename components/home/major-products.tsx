@@ -48,7 +48,7 @@ export function MajorProducts() {
   if (products.length === 0) return null
 
   return (
-    <section aria-labelledby="major-products-heading" className="major-products-surface relative w-full overflow-hidden">
+    <section data-analytics-section="home.major-platforms" data-analytics-label="Major SAP Platforms" aria-labelledby="major-products-heading" className="major-products-surface relative w-full overflow-hidden">
       <div className={cn(HOME_FRAME_CLASS, "relative py-14 md:py-16 lg:py-20")}>
         {/* Flagship centered editorial introduction: large confident display
             typography over one soft blue-violet light, a lead with a controlled

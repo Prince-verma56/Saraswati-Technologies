@@ -2,6 +2,7 @@ import "server-only"
 import { and, eq } from "drizzle-orm"
 import type { PaymentProviderId } from "@/lib/payments/types"
 import { recordAudit } from "../audit"
+import { recordServerEvent } from "../analytics/ingest"
 import { getDb } from "../db/client"
 import { orderEvents, orders, paymentEvents, payments } from "../db/schema"
 import { usesRealGateway } from "../env"
@@ -118,6 +119,19 @@ export async function startPayment(orderId: string): Promise<StartedPayment> {
   })
 
   await db.update(orders).set({ status: "payment_processing", updatedAt: new Date() }).where(eq(orders.id, order.id))
+
+  // The funnel's "payment initiated" stage. Server-recorded like the capture
+  // itself, so the two stages either side of the gateway are measured by the
+  // same authority rather than by the page.
+  await recordServerEvent({
+    type: "payment_initiated",
+    eventId: `order-initiated:${order.id}`,
+    path: "/checkout",
+    targetId: order.orderNumber,
+    label: `Order ${order.orderNumber}`,
+    isDemo: order.mode === "demo",
+    properties: { provider: intent.provider },
+  }).catch(() => undefined)
 
   return {
     provider: intent.provider,
@@ -271,6 +285,28 @@ async function applyCapture(
     await fulfilPaidOrder(order.id, result.providerPaymentId ?? "").catch((error) => {
       console.error("[payments] fulfilment failed:", error instanceof Error ? error.message : error)
     })
+
+    /**
+     * The analytics record of a successful payment.
+     *
+     * Written here and nowhere else, because this is the one place that knows
+     * the provider verified the money. The public ingestion API refuses this
+     * event type outright, so a conversion in the owner's dashboard cannot be
+     * manufactured by anything with `curl`.
+     *
+     * `isDemo` comes from the order, so a rehearsal is recorded and labelled
+     * rather than counted as revenue. The event id is derived from the order,
+     * so a webhook delivered twice writes one row.
+     */
+    await recordServerEvent({
+      type: "payment_succeeded",
+      eventId: `order-paid:${order.id}`,
+      path: "/checkout",
+      targetId: order.orderNumber,
+      label: `Order ${order.orderNumber}`,
+      isDemo: order.mode === "demo",
+      properties: { provider: order.paymentProvider || "unknown", source, amountMinor: order.paymentAmountMinor },
+    }).catch(() => undefined)
 
     return { status: "paid" }
   }

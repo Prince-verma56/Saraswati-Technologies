@@ -101,6 +101,8 @@ export function SiteActions() {
           the label break across two lines. */}
       <Link
         href={HEADER_ACTIONS.quote.href}
+        data-analytics-id="global.get-a-quote"
+        data-analytics-label="Get a Quote"
         className={cn(
           "group hidden h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-full bg-ink pl-4 pr-1.5 text-[12.5px] font-bold leading-none text-white shadow-[0_10px_24px_-12px_rgba(17,26,58,0.7)] transition-[background-color,transform] duration-300 hover:-translate-y-0.5 hover:bg-deep-blue sm:inline-flex",
           "min-[1441px]:gap-2.5 min-[1441px]:pl-5 min-[1441px]:text-[13px]",

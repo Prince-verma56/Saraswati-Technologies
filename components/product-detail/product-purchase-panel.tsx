@@ -21,6 +21,7 @@ import { SubscriptionConfigurator, type SubscriptionSelection } from "@/componen
 import { SalesQuoteLink } from "@/components/commerce/sales-quote-link"
 import type { SubscriptionQuote } from "@/lib/pricing/subscription"
 import { cn } from "@/lib/utils"
+import { productActionId, track } from "@/lib/analytics/attributes"
 
 interface ProductPurchasePanelProps {
   product: CatalogueProduct
@@ -244,6 +245,10 @@ export function ProductPurchasePanel({ product }: ProductPurchasePanelProps) {
                     key={variant.label}
                     type="button"
                     aria-pressed={isSelected}
+                    {...track(productActionId(product.slug, "choose-configuration"), `Configuration: ${variant.label}`, {
+                      event: "product_config_change",
+                      product: product.slug,
+                    })}
                     onClick={() => setSelectedVariant(variant.label)}
                     className={cn(
                       "flex flex-col items-start gap-0.5 rounded-xl border px-3 py-2.5 text-left transition-colors",
@@ -326,6 +331,10 @@ export function ProductPurchasePanel({ product }: ProductPurchasePanelProps) {
         <Button
           size="lg"
           disabled={sellsMatrix && matrixCell === null}
+          {...track(productActionId(product.slug, "add-to-bag"), `Add ${product.title} to bag`, {
+            event: "cart_add",
+            product: product.slug,
+          })}
           onClick={handleAddToCart}
           className={cn(
             "h-12 w-full gap-2 text-sm font-bold transition-all",
@@ -354,6 +363,9 @@ export function ProductPurchasePanel({ product }: ProductPurchasePanelProps) {
             variant="outline"
             size="lg"
             className="h-10 gap-1.5 border-border/80 text-xs font-semibold hover:border-primary/40 hover:text-deep-blue"
+            {...track(productActionId(product.slug, "request-quote"), `Request a quote for ${product.title}`, {
+              product: product.slug,
+            })}
             render={<Link href={`/contact?product=${encodeURIComponent(product.slug)}`} />}
           >
             <Send className="size-3.5" />
@@ -363,6 +375,7 @@ export function ProductPurchasePanel({ product }: ProductPurchasePanelProps) {
           <Button
             variant="outline"
             size="lg"
+            {...track(productActionId(product.slug, "save"), `Save ${product.title}`, { product: product.slug })}
             onClick={() => toggleFavorite(product.slug)}
             className={cn(
               "h-10 gap-1.5 border-border/80 text-xs font-semibold transition-colors",

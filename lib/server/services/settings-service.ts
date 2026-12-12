@@ -1,5 +1,6 @@
 import "server-only"
 import { eq, sql } from "drizzle-orm"
+import { analyticsSettingsSchema, DEFAULT_ANALYTICS_SETTINGS, type AnalyticsSettings } from "@/lib/admin/validation/analytics"
 import { commerceSettingsSchema, DEFAULT_COMMERCE_SETTINGS, type CommerceSettings } from "@/lib/admin/validation/commerce"
 import {
   businessIdentitySchema,
@@ -23,7 +24,7 @@ import { invalidatePublicContent } from "../public-cache"
 import type { AdminContext } from "../auth/guards"
 import { syncMediaUsages } from "./media-service"
 
-type SettingsKey = "company" | "system" | "business" | "commerce"
+type SettingsKey = "company" | "system" | "business" | "commerce" | "analytics"
 
 async function readDocument(key: SettingsKey) {
   const [row] = await getDb().select().from(siteSettings).where(eq(siteSettings.key, key))
@@ -188,4 +189,45 @@ export async function updateSystemSettings(admin: AdminContext, input: SystemSet
 
 export async function readSystemSettingsVersion(): Promise<number> {
   return (await readDocument("system"))?.version ?? 0
+}
+
+/**
+ * Analytics behaviour: what is collected, from whom, and for how long.
+ *
+ * Read on nearly every ingested batch, so it is cached briefly rather than
+ * queried per event — a settings read per beacon would make the settings the
+ * most expensive part of analytics. The window is short enough that switching
+ * tracking off takes effect within seconds.
+ */
+let analyticsCache: { at: number; value: AnalyticsSettings & { version: number } } | null = null
+const ANALYTICS_CACHE_MS = 10_000
+
+export async function readAnalyticsSettings(): Promise<AnalyticsSettings & { version: number }> {
+  if (analyticsCache && Date.now() - analyticsCache.at < ANALYTICS_CACHE_MS) return analyticsCache.value
+  const row = await readDocument("analytics")
+  const parsed = analyticsSettingsSchema.safeParse({ ...DEFAULT_ANALYTICS_SETTINGS, ...(row?.data ?? {}) })
+  if (row && !parsed.success) console.warn("[settings] stored analytics settings are invalid; using defaults")
+  const value = { ...(parsed.success ? parsed.data : DEFAULT_ANALYTICS_SETTINGS), version: row?.version ?? 0 }
+  analyticsCache = { at: Date.now(), value }
+  return value
+}
+
+export async function updateAnalyticsSettings(
+  admin: AdminContext,
+  input: AnalyticsSettings,
+  expectedVersion: number
+): Promise<void> {
+  const data = analyticsSettingsSchema.parse(input)
+  await writeDocument(admin, "analytics", data, expectedVersion, "analytics settings", {
+    enabled: data.enabled,
+    consentRequired: data.consentRequired,
+    rawRetentionDays: data.rawRetentionDays,
+  })
+  // Privacy switches must not wait out a cache.
+  analyticsCache = null
+}
+
+/** Drops the cached settings (tests, and immediately after a write). */
+export function clearAnalyticsSettingsCache(): void {
+  analyticsCache = null
 }

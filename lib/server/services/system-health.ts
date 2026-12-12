@@ -1,7 +1,8 @@
 import "server-only"
 import { sql } from "drizzle-orm"
 import { getDb } from "../db/client"
-import { getEnv, isProduction } from "../env"
+import { DEPLOYMENT_LABELS, deploymentEnvironment, getEnv, isProduction } from "../env"
+import { poolStats } from "../db/client"
 import { isMailConfigured } from "../mail"
 import { isRedisConfigured, withRedis } from "../redis"
 import type { StatusItem } from "./system-status"
@@ -223,11 +224,42 @@ async function readCacheHealth(): Promise<CacheHealth> {
   }
 }
 
+/**
+ * This instance's own pool, which is the one that can run out.
+ *
+ * `pg_stat_activity` counts every backend on the server — other instances,
+ * psql sessions, the migration runner — so it cannot say whether *this*
+ * process is short of connections. `waiting` is the figure to watch: above
+ * zero means requests are queueing for a client rather than doing work.
+ */
+function poolMetric(): Metric {
+  const stats = poolStats()
+  if (!stats) {
+    return {
+      label: "Database pool",
+      value: `max ${getEnv().DATABASE_POOL_MAX}`,
+      hint: "No connection has been opened by this instance yet",
+    }
+  }
+  return {
+    label: "Database pool",
+    value: `${stats.total - stats.idle} busy · ${stats.idle} idle · max ${stats.max}`,
+    hint:
+      stats.waiting > 0
+        ? `${stats.waiting} request${stats.waiting === 1 ? "" : "s"} queued for a connection — the pool is undersized for this load`
+        : "No requests are waiting for a connection",
+  }
+}
+
 /** Configuration facts worth seeing next to the live measurements. No secrets. */
 function readRuntime(): Metric[] {
   const env = getEnv()
   return [
-    { label: "Environment", value: env.NODE_ENV },
+    {
+      label: "Deployment",
+      value: DEPLOYMENT_LABELS[deploymentEnvironment()],
+      hint: `Build: ${env.NODE_ENV}`,
+    },
     { label: "Node", value: process.version },
     {
       label: "Process uptime",
@@ -244,7 +276,7 @@ function readRuntime(): Metric[] {
       value: isMailConfigured() ? "Configured" : "Not configured",
       hint: isMailConfigured() ? undefined : "Invitation and reset links are shared manually",
     },
-    { label: "Database pool", value: `max ${env.DATABASE_POOL_MAX}` },
+    poolMetric(),
   ]
 }
 

@@ -4,6 +4,7 @@ import { AccessDenied, Badge, PageHeader, Panel, SectionLabel, type Tone } from 
 import { formatDateTime } from "@/lib/admin/format"
 import { can } from "@/lib/server/auth/guards"
 import { requireAdminPage } from "@/lib/server/auth/page-guard"
+import { DEPLOYMENT_LABELS, deploymentEnvironment } from "@/lib/server/env"
 import { formatBytes, formatDuration, getSystemHealth } from "@/lib/server/services/system-health"
 import { getSystemStatus } from "@/lib/server/services/system-status"
 import { cn } from "@/lib/utils"
@@ -40,6 +41,7 @@ export default async function SystemHealthPage() {
 
   const health = await getSystemHealth(await getSystemStatus())
   const { database, cache, runtime, services } = health
+  const deployment = deploymentEnvironment()
 
   const connectionLoad =
     database.connections !== null && database.maxConnections ? Math.round((database.connections / database.maxConnections) * 100) : null
@@ -52,6 +54,11 @@ export default async function SystemHealthPage() {
         breadcrumbs={[{ label: "Dashboard", href: "/admin" }, { label: "Infrastructure" }, { label: "System health" }]}
         meta={
           <>
+            {/* Which deployment these figures describe. A reading of "0 orders"
+                means something very different on production than on a preview. */}
+            <Badge tone={deployment === "production" ? "red" : deployment === "preview" ? "amber" : "blue"}>
+              {DEPLOYMENT_LABELS[deployment]}
+            </Badge>
             <Badge tone={database.reachable ? "green" : "red"}>{database.reachable ? "Database reachable" : "Database unreachable"}</Badge>
             <Badge tone={!cache.configured ? "neutral" : cache.reachable ? "green" : "amber"}>
               {!cache.configured ? "Cache not configured" : cache.reachable ? "Cache reachable" : "Cache unavailable"}

@@ -32,3 +32,19 @@ describe("Redis unavailable", () => {
     assert.ok(row?.blockedUntil, "the block is recorded in PostgreSQL")
   })
 })
+
+/**
+ * Losing the cache is a degradation, not an outage. An instance that takes
+ * itself out of rotation because Redis blinked turns a slow site into a dead
+ * one, so readiness is deliberately indifferent to it.
+ */
+describe("readiness when Redis is gone", () => {
+  it("reports the cache as degraded but keeps serving", async () => {
+    const { readinessSnapshot } = await import("@/lib/server/services/readiness-probe")
+    const snapshot = await readinessSnapshot()
+
+    assert.equal(snapshot.cache, "degraded", "the loss is reported honestly")
+    assert.equal(snapshot.database, "ok")
+    assert.equal(snapshot.ready, true, "every Redis path has a PostgreSQL fallback, so the instance can still serve")
+  })
+})

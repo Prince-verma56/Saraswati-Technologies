@@ -74,6 +74,41 @@ export function getDb(): Database {
   return db
 }
 
+export interface PoolStats {
+  /** Clients the pool currently holds, idle and busy together. */
+  total: number
+  /** Clients sitting unused, ready to serve immediately. */
+  idle: number
+  /** Callers queued because every client is busy. Sustained > 0 means the pool is too small. */
+  waiting: number
+  /** The ceiling from DATABASE_POOL_MAX. */
+  max: number
+}
+
+/**
+ * How hard this process is leaning on its pool.
+ *
+ * Read from the pool itself, not from `pg_stat_activity`: that counts every
+ * backend on the server, including other instances, psql sessions and the
+ * migration runner, so it cannot answer "is *this* instance running out of
+ * connections?". `waiting` above zero for any length of time is the signal
+ * that matters — requests are queueing for a client, and latency is being
+ * spent waiting rather than working.
+ *
+ * Returns null before anything has opened the pool, which is honest: a pool
+ * that does not exist has no utilisation.
+ */
+export function poolStats(): PoolStats | null {
+  const state = globalForDb.__saraswatiDb
+  if (!state) return null
+  return {
+    total: state.pool.totalCount,
+    idle: state.pool.idleCount,
+    waiting: state.pool.waitingCount,
+    max: getEnv().DATABASE_POOL_MAX,
+  }
+}
+
 /** Closes the pool (CLI scripts and tests). */
 export async function closeDb(): Promise<void> {
   const state = globalForDb.__saraswatiDb

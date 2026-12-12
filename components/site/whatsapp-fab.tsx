@@ -13,6 +13,8 @@ export function WhatsAppFab({ href }: { href: string | null }) {
       target="_blank"
       rel="noopener noreferrer"
       aria-label="Chat with Saraswati Technologies on WhatsApp (opens in a new tab)"
+      data-analytics-id="global.whatsapp"
+      data-analytics-label="WhatsApp"
       className="whatsapp-fab group fixed bottom-5 right-5 z-40 flex h-14 items-center rounded-full bg-[#25D366] pl-4 pr-4 text-white shadow-[0_16px_36px_-12px_rgba(37,211,102,0.7)] outline-none transition-[padding,box-shadow,transform] duration-500 hover:-translate-y-0.5 hover:pr-5 focus-visible:ring-2 focus-visible:ring-[#25D366] focus-visible:ring-offset-2 sm:bottom-6 sm:right-6"
     >
       <span aria-hidden="true" className="whatsapp-fab-ring absolute inset-0 rounded-full" />

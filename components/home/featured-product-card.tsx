@@ -7,6 +7,7 @@ import { ProductPrice } from "@/components/catalogue/product-price"
 import type { CatalogueProduct } from "@/data/catalogue/products-data"
 import { usePointerOrigin } from "@/hooks/use-pointer-origin"
 import { cn } from "@/lib/utils"
+import { productCardId, track } from "@/lib/analytics/attributes"
 
 interface FeaturedProductCardProps {
   product: CatalogueProduct
@@ -32,6 +33,10 @@ export function FeaturedProductCard({ product, description, image, highlighted =
     <Link
       {...origin}
       href={`/products/${product.slug}`}
+      {...track(productCardId("home.featured", product.slug), product.title, {
+        event: "product_view",
+        product: product.slug,
+      })}
       aria-labelledby={titleId}
       aria-describedby={descriptionId}
       className={cn(
