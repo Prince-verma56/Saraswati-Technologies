@@ -112,6 +112,7 @@ export function AnalyticsSettingsForm({
         <Toggle label="Section engagement" description="How long each marked part of a page was actually on screen and being read." checked={value.trackSectionEngagement} onChange={(next) => set("trackSectionEngagement", next)} disabled={!value.enabled} />
         <Toggle label="Calls to action" description="Clicks on elements marked for tracking. Never arbitrary clicks, never typed text." checked={value.trackClicks} onChange={(next) => set("trackClicks", next)} disabled={!value.enabled} />
         <Toggle label="Commerce" description="Product views, bag changes and the checkout funnel. Payments are always recorded by the server, whatever this says." checked={value.trackCommerce} onChange={(next) => set("trackCommerce", next)} disabled={!value.enabled} />
+        <Toggle label="Software downloads" description="Download requests and guide opens on the download centre. A request is a button press, never a completed transfer — the file is delivered by Google Drive, which does not report back." checked={value.trackDownloads} onChange={(next) => set("trackDownloads", next)} disabled={!value.enabled} />
         <Toggle label="Live visitors" description="Approximate presence, held in Redis for 90 seconds at a time and never written to the database." checked={value.trackLiveVisitors} onChange={(next) => set("trackLiveVisitors", next)} disabled={!value.enabled} />
       </Panel>
 

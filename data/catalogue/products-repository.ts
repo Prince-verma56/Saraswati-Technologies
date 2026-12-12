@@ -6,6 +6,15 @@ import {
 } from "./products-data"
 
 export interface CatalogueFilterOptions {
+  /**
+   * The catalogue to search.
+   *
+   * Defaults to the verified built-in dataset so existing callers and tests
+   * keep working, but every public surface now passes what the database
+   * published — otherwise an administrator's new product could be saved
+   * perfectly and still never appear in a list.
+   */
+  products?: CatalogueProduct[]
   query?: string
   category?: ProductCategory | "All"
   /** Multi-select families (sidebar checkboxes). Takes precedence over `category`. */
@@ -56,6 +65,7 @@ export const CATALOGUE_DEPLOYMENTS: ProductDeployment[] = [
  */
 export function queryProducts(options: CatalogueFilterOptions = {}): CatalogueQueryResult {
   const {
+    products: source = ALL_CATALOGUE_PRODUCTS,
     query = "",
     category = "All",
     categories = [],
@@ -67,8 +77,8 @@ export function queryProducts(options: CatalogueFilterOptions = {}): CatalogueQu
     pageSize = 12,
   } = options
 
-  // Start from the canonical dataset and apply search before computing facets.
-  let searchMatches = [...ALL_CATALOGUE_PRODUCTS]
+  // Start from the supplied catalogue and apply search before computing facets.
+  let searchMatches = [...source]
 
   // 1. Text search
   if (query.trim()) {
@@ -151,7 +161,7 @@ export function queryProducts(options: CatalogueFilterOptions = {}): CatalogueQu
     currentPage,
     pageSize,
     counts: {
-      total: ALL_CATALOGUE_PRODUCTS.length,
+      total: source.length,
       categories: categoriesCount,
       deployments: deploymentsCount,
       featured: featuredCount,
@@ -162,15 +172,19 @@ export function queryProducts(options: CatalogueFilterOptions = {}): CatalogueQu
 /**
  * Get product by slug.
  */
-export function getProductBySlug(slug: string): CatalogueProduct | undefined {
-  return ALL_CATALOGUE_PRODUCTS.find((p) => p.slug === slug)
+export function getProductBySlug(slug: string, products: CatalogueProduct[] = ALL_CATALOGUE_PRODUCTS): CatalogueProduct | undefined {
+  return products.find((p) => p.slug === slug)
 }
 
 /**
  * Get related products based on category or deployment.
  */
-export function getRelatedProducts(product: CatalogueProduct, limit: number = 4): CatalogueProduct[] {
-  return ALL_CATALOGUE_PRODUCTS
+export function getRelatedProducts(
+  product: CatalogueProduct,
+  limit: number = 4,
+  products: CatalogueProduct[] = ALL_CATALOGUE_PRODUCTS
+): CatalogueProduct[] {
+  return products
     .filter(
       (p) =>
         p.slug !== product.slug &&

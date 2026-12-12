@@ -5,7 +5,8 @@ import { ArrowUpRight } from "lucide-react"
 import { ProductCard } from "@/components/catalogue/product-card"
 import { HOME_FRAME_CLASS } from "@/components/home/home-frame"
 import { useQuickAdd } from "@/hooks/use-quick-add"
-import { ALL_CATALOGUE_PRODUCTS, type CatalogueProduct } from "@/data/catalogue/products-data"
+import type { CatalogueProduct } from "@/data/catalogue/products-data"
+import { useCatalogue } from "@/components/providers/catalogue-provider"
 import { cn } from "@/lib/utils"
 
 /**
@@ -25,8 +26,15 @@ const MAJOR_PRODUCT_SLUGS = [
   "sap-solution-manager-7-2-sps17-with-hana-db",
 ] as const
 
-function getMajorProducts(): CatalogueProduct[] {
-  const bySlug = new Map(ALL_CATALOGUE_PRODUCTS.map((product) => [product.slug, product]))
+/**
+ * The curated list, resolved against whatever is published.
+ *
+ * The selection stays a deliberate editorial choice; only the records behind
+ * it are live, so a slug that is unpublished drops out instead of rendering a
+ * card that leads to a 404.
+ */
+function getMajorProducts(catalogue: CatalogueProduct[]): CatalogueProduct[] {
+  const bySlug = new Map(catalogue.map((product) => [product.slug, product]))
   return MAJOR_PRODUCT_SLUGS.flatMap((slug) => {
     const product = bySlug.get(slug)
     return product ? [product] : []
@@ -44,7 +52,8 @@ function getMajorProducts(): CatalogueProduct[] {
  */
 export function MajorProducts() {
   const onAdd = useQuickAdd()
-  const products = getMajorProducts()
+  const catalogue = useCatalogue()
+  const products = getMajorProducts(catalogue)
   if (products.length === 0) return null
 
   return (

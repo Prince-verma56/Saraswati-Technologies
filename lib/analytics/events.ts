@@ -28,6 +28,28 @@ export const CLIENT_EVENT_TYPES = [
   "cart_view",
   "checkout_start",
   "payment_method_select",
+  /**
+   * The download centre.
+   *
+   * Four separate names rather than one "download" event, because they are
+   * four different facts and collapsing them would make the report claim
+   * something it cannot know.
+   *
+   *   `download_request`  — the Download button was pressed. Intent.
+   *   `download_redirect` — the visitor continued to the external host. The
+   *                         last moment this application can observe.
+   *   `document_open`     — a guide was opened or previewed.
+   *   `document_download` — the Download PDF action was taken.
+   *
+   * None of them means a file arrived. Delivery happens on Google's servers
+   * for a package, and in the browser's download manager for a PDF; neither
+   * reports back, and a dashboard that counted a click as a completed
+   * download would be quietly inflating the only number anybody checks.
+   */
+  "download_request",
+  "download_redirect",
+  "document_open",
+  "document_download",
   "session_end",
 ] as const
 

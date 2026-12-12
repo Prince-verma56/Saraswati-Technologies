@@ -17,6 +17,8 @@ const SOLUTIONS: {
   features: string[]
   visual: VisualKind
   href: string
+  /** A second, quieter link where another part of the site continues the story. */
+  secondary?: { href: string; label: string }
   layout: "feature" | "portrait" | "compact" | "wide"
 }[] = [
   {
@@ -64,6 +66,9 @@ const SOLUTIONS: {
     ],
     visual: "access",
     href: "/products",
+    // Getting connected needs the client software and the login procedure,
+    // both of which live in the download centre.
+    secondary: { href: "/downloads", label: "Software & setup guides" },
     layout: "compact",
   },
   {
@@ -209,6 +214,15 @@ function CapabilityShowcase() {
                   <Features items={solution.features.slice(0, 3)} />
                 </div>
                 <ExploreLink href={solution.href} label="Learn more" />
+                {solution.secondary && (
+                  <Link
+                    href={solution.secondary.href}
+                    className="mt-3 inline-flex items-center gap-1.5 text-[13px] font-semibold text-muted-foreground transition-colors hover:text-primary"
+                  >
+                    {solution.secondary.label}
+                    <ArrowRight aria-hidden="true" className="size-3.5" />
+                  </Link>
+                )}
               </div>
             </article>
           )

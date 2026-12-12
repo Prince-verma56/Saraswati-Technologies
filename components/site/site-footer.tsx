@@ -94,6 +94,7 @@ const SERVICES_LINKS = [
   { title: "Basis Administration", href: "/services#basis-administration" },
   { title: "Landscape Migration", href: "/services#landscape-migration" },
   { title: "HANA DB Administration", href: "/services#hana-administration" },
+  { title: "Software & Downloads", href: "/downloads" },
 ]
 
 // ── Social channels (managed in Company Settings) ───────────────────────────

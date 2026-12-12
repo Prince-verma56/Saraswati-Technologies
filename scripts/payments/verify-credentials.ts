@@ -1,27 +1,4 @@
-/**
- * Asks each gateway whether the configured credentials are accepted.
- *
- * Run: npm run payments:verify-credentials
- *
- * ## What it does, and what it cannot do
- *
- * Two calls, both read-only:
- *
- *  - **Razorpay** — `GET /v1/payments?count=1`, which lists nothing useful and
- *    exists here only because it answers 401 for a bad key and 200 for a good
- *    one.
- *  - **PayPal** — the OAuth2 client-credentials exchange, which is the same
- *    call every other PayPal request begins with.
- *
- * Neither creates an order, moves money, or changes anything at the provider.
- * There is no code path in this file that issues a POST to a payments endpoint.
- *
- * It reads `process.env` directly rather than going through the mode guard,
- * because its entire purpose is to check credentials *before* the mode is
- * switched — asking "would these work?" without first making them usable.
- *
- * It prints whether each credential was accepted. It never prints one.
- */
+
 import { loadLocalEnv } from "../lib/load-env"
 
 loadLocalEnv()

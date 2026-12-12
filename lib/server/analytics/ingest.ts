@@ -96,6 +96,9 @@ export async function ingestBatch(raw: unknown, context: IngestContext): Promise
     if (event.type === "page_view" && !settings.trackPageViews) return false
     if (event.type === "section_view" && !settings.trackSectionEngagement) return false
     if (event.type === "cta_click" && !settings.trackClicks) return false
+    if (!settings.trackDownloads && ["download_request", "download_redirect", "document_open", "document_download"].includes(event.type)) {
+      return false
+    }
     if (
       !settings.trackCommerce &&
       ["product_view", "product_config_change", "cart_add", "cart_remove", "cart_view", "checkout_start", "payment_method_select"].includes(

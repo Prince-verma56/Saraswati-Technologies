@@ -4,6 +4,7 @@ import * as React from "react"
 import Link from "next/link"
 import { useCommerce, generateLineId } from "@/components/providers/commerce-provider"
 import { getProductBySlug } from "@/data/catalogue/products-repository"
+import { useCatalogue } from "@/components/providers/catalogue-provider"
 import { getProductImage } from "@/data/catalogue/product-images"
 import { flyToCartDrawer } from "@/lib/fly-to-cart"
 import { showCartToast } from "@/components/cart/cart-toast"
@@ -16,11 +17,13 @@ export function AccountFavorites() {
   const { favorites, toggleFavorite, addToCart, openCartDrawer, setLastAddedLineId } = useCommerce()
   const prefersReducedMotion = useReducedMotion()
 
+  const catalogue = useCatalogue()
+
   const favoritedProducts = React.useMemo(() => {
     return favorites
-      .map((slug) => getProductBySlug(slug))
+      .map((slug) => getProductBySlug(slug, catalogue))
       .filter((p): p is NonNullable<typeof p> => Boolean(p))
-  }, [favorites])
+  }, [favorites, catalogue])
 
   if (favoritedProducts.length === 0) {
     return (

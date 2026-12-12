@@ -92,3 +92,22 @@ export const paymentStatus = pgEnum("payment_status", [
 ])
 
 export const emailStatus = pgEnum("email_status", ["queued", "sent", "failed", "skipped"])
+
+/* ---------------------------------------------------------------------------
+ * Software & downloads
+ * ------------------------------------------------------------------------ */
+
+/** Which operating system a package or guide is for. */
+export const downloadPlatform = pgEnum("download_platform", ["windows", "macos", "linux", "cross_platform"])
+
+/**
+ * Who may obtain a resource.
+ *
+ * `public` is readable by anyone. `customers` requires a signed-in account
+ * with a verified e-mail. `internal` never leaves the admin panel. Enforced on
+ * the server for every read and every link resolution, never in the browser.
+ */
+export const resourceVisibility = pgEnum("resource_visibility", ["public", "customers", "internal"])
+
+/** Where a document's bytes live: our own storage, or an approved Drive file. */
+export const documentSource = pgEnum("document_source", ["upload", "drive"])

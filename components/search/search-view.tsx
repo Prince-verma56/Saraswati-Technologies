@@ -5,11 +5,12 @@ import { motion } from "motion/react"
 import Link from "next/link"
 import { useRouter, useSearchParams, usePathname } from "next/navigation"
 import {
-  ALL_CATALOGUE_PRODUCTS,
+  type CatalogueProduct,
   ProductDeployment,
 } from "@/data/catalogue/products-data"
 import { useCommerce, generateLineId } from "@/components/providers/commerce-provider"
 import { getProductImage } from "@/data/catalogue/product-images"
+import { useCatalogue } from "@/components/providers/catalogue-provider"
 import { flyToCartDrawer } from "@/lib/fly-to-cart"
 import { showCartToast } from "@/components/cart/cart-toast"
 import { useReducedMotion } from "@/hooks/use-reduced-motion"
@@ -35,6 +36,7 @@ const POPULAR_SEARCHES = [
 ]
 
 export function SearchView() {
+  const catalogue = useCatalogue()
   const router = useRouter()
   const pathname = usePathname()
   const searchParams = useSearchParams()
@@ -61,7 +63,7 @@ export function SearchView() {
 
   const handleQuickAdd = (
     e: React.MouseEvent<HTMLButtonElement>,
-    product: (typeof ALL_CATALOGUE_PRODUCTS)[number]
+    product: CatalogueProduct
   ) => {
     e.preventDefault()
     e.stopPropagation()
@@ -157,7 +159,7 @@ export function SearchView() {
   // Filter products
   const matchingProducts = React.useMemo(() => {
     const q = query.toLowerCase().trim()
-    return ALL_CATALOGUE_PRODUCTS.filter((product) => {
+    return catalogue.filter((product) => {
       const matchesText =
         !q ||
         product.title.toLowerCase().includes(q) ||
@@ -171,7 +173,7 @@ export function SearchView() {
 
       return matchesText && matchesDep
     })
-  }, [query, selectedDeployment])
+  }, [query, selectedDeployment, catalogue])
 
   return (
     <div className="space-y-8 text-left">

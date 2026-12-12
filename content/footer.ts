@@ -49,6 +49,7 @@ export const FOOTER_SECTIONS: FooterSection[] = [
       { title: "Basis Administration", href: "/services#basis-administration" },
       { title: "Landscape Migration", href: "/services#landscape-migration" },
       { title: "HANA DB Administration", href: "/services#hana-administration" },
+      { title: "Software & Downloads", href: "/downloads" },
     ],
   },
   {

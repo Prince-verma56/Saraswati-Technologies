@@ -6,7 +6,8 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { Dialog } from "@base-ui/react/dialog"
 import { ArrowRight, ArrowUpRight, Clock, CornerDownLeft, Search, X } from "lucide-react"
-import { ALL_CATALOGUE_PRODUCTS, type CatalogueProduct, type ProductCategory } from "@/data/catalogue/products-data"
+import { type CatalogueProduct, type ProductCategory } from "@/data/catalogue/products-data"
+import { useCatalogue } from "@/components/providers/catalogue-provider"
 import { getProductImage } from "@/data/catalogue/product-images"
 import { announceNavigationStart } from "@/components/animation/route-progress"
 import { closeSearch, setSearchOpen, useSearchOpen } from "@/components/search/search-store"
@@ -30,10 +31,10 @@ function matches(product: CatalogueProduct, query: string) {
 }
 
 /** Title hits rank above description-only hits; featured systems break ties. */
-function searchProducts(query: string) {
+function searchProducts(query: string, catalogue: CatalogueProduct[]) {
   const q = query.trim().toLowerCase()
   if (!q) return []
-  return ALL_CATALOGUE_PRODUCTS.filter((product) => matches(product, q))
+  return catalogue.filter((product) => matches(product, q))
     .map((product) => {
       const title = product.title.toLowerCase()
       // Whole-word title hits ("SAP HANA" for "hana") outrank partial ones ("S/4HANA").
@@ -45,9 +46,20 @@ function searchProducts(query: string) {
     .map(({ product }) => product)
 }
 
-const SUGGESTIONS = SUGGESTED_TERMS.map((term) => ({ term, count: searchProducts(term).length })).filter((item) => item.count > 0)
-const FAMILY_COUNTS = FAMILIES.map((family) => ({ family, count: ALL_CATALOGUE_PRODUCTS.filter((product) => product.category === family).length }))
-const FEATURED = ALL_CATALOGUE_PRODUCTS.filter((product) => product.featured).slice(0, 4)
+/**
+ * Suggestions, family counts and the featured strip, derived per render.
+ *
+ * These were module constants computed from the build-time array, so they
+ * could never reflect a product the owner published. They are cheap to derive
+ * and the catalogue identity is stable, so a memo per mount is enough.
+ */
+function deriveFacets(catalogue: CatalogueProduct[]) {
+  return {
+    suggestions: SUGGESTED_TERMS.map((term) => ({ term, count: searchProducts(term, catalogue).length })).filter((item) => item.count > 0),
+    familyCounts: FAMILIES.map((family) => ({ family, count: catalogue.filter((product) => product.category === family).length })),
+    featured: catalogue.filter((product) => product.featured).slice(0, 4),
+  }
+}
 
 function readRecent(): string[] {
   try {
@@ -91,8 +103,13 @@ export function SearchOverlay() {
   const [query, setQuery] = React.useState("")
   const [active, setActive] = React.useState(-1)
   const [recent, setRecent] = React.useState<string[]>([])
+  const catalogue = useCatalogue()
+  const { suggestions: SUGGESTIONS, familyCounts: FAMILY_COUNTS, featured: FEATURED } = React.useMemo(
+    () => deriveFacets(catalogue),
+    [catalogue]
+  )
   const deferredQuery = React.useDeferredValue(query)
-  const results = React.useMemo(() => searchProducts(deferredQuery), [deferredQuery])
+  const results = React.useMemo(() => searchProducts(deferredQuery, catalogue), [deferredQuery, catalogue])
   const visible = deferredQuery.trim() ? results.slice(0, MAX_RESULTS) : FEATURED
   const listId = "search-overlay-options"
 

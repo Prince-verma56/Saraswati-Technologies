@@ -29,6 +29,8 @@ import {
   MonitorSmartphone,
   Trophy,
   Users,
+  HardDriveDownload,
+  BookOpenCheck,
 } from "lucide-react"
 import type { AdminIconName } from "@/lib/admin/navigation"
 
@@ -62,4 +64,6 @@ export const NAV_ICONS: Record<AdminIconName, LucideIcon> = {
   contact: Phone,
   registration: BadgeCheck,
   system: Settings2,
+  downloads: HardDriveDownload,
+  guides: BookOpenCheck,
 }

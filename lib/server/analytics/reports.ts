@@ -626,3 +626,171 @@ export async function mostOpenedProducts(options: ReportOptions, limit = 10): Pr
       sessions: Number(row.sessions),
     }))
 }
+
+// ── Software downloads ──────────────────────────────────────────────────────
+
+export interface DownloadResourceRow {
+  /** The resource slug, carried on the event rather than parsed out of the id. */
+  slug: string
+  title: string
+  platform: string
+  /** Download button presses. Intent, not delivery. */
+  requests: number
+  /** Continuations to the external host. The last thing this site can see. */
+  redirects: number
+  sessions: number
+  /** Share of requests that went on to the host. */
+  continuationRate: number
+}
+
+export interface DocumentResourceRow {
+  slug: string
+  title: string
+  opens: number
+  downloads: number
+  sessions: number
+}
+
+export interface DownloadReport {
+  packages: DownloadResourceRow[]
+  documents: DocumentResourceRow[]
+  /** Interest by operating system, from the platform carried on each event. */
+  byPlatform: { platform: string; requests: number; sessions: number }[]
+  /** Which shelves of the library get used. */
+  byCategory: { category: string; events: number }[]
+  totals: { requests: number; redirects: number; documentOpens: number; documentDownloads: number; sessions: number }
+}
+
+/**
+ * How the download centre is used.
+ *
+ * ## The distinction this report exists to preserve
+ *
+ * A download of a 560 MB package happens on Google's servers. Nothing reports
+ * back to this application — not a completion, not a failure, not a cancel.
+ * So the honest measures are *requests* (a button was pressed) and
+ * *continuations* (the visitor went on to the host), and both are labelled
+ * as such everywhere they appear. There is no "downloads" figure here,
+ * because there is no way to know one, and a column headed "Downloads"
+ * holding a count of clicks is a lie that nobody would ever catch.
+ *
+ * The slug and platform travel in the event's properties, exactly as the
+ * product slug does, so renaming a button cannot orphan a row.
+ */
+export async function downloadAnalytics(options: ReportOptions, limit = 40): Promise<DownloadReport> {
+  const db = getDb()
+  const resource = sql<string>`${analyticsEvents.properties}->>'resource'`
+  const platform = sql<string>`coalesce(${analyticsEvents.properties}->>'platform', '')`
+  const category = sql<string>`coalesce(${analyticsEvents.properties}->>'category', '')`
+  const DOWNLOAD_TYPES = ["download_request", "download_redirect", "document_open", "document_download"]
+
+  const inScope = and(scope(options), inArray(analyticsEvents.type, DOWNLOAD_TYPES))
+
+  const [packages, documents, byPlatform, byCategory, [totals]] = await Promise.all([
+    db
+      .select({
+        slug: resource,
+        title: sql<string>`max(${analyticsEvents.label})`,
+        platform: sql<string>`max(coalesce(${analyticsEvents.properties}->>'platform', ''))`,
+        requests: sql<number>`count(*) filter (where ${analyticsEvents.type} = 'download_request')::int`,
+        redirects: sql<number>`count(*) filter (where ${analyticsEvents.type} = 'download_redirect')::int`,
+        sessions: countDistinct(analyticsEvents.sessionId),
+      })
+      .from(analyticsEvents)
+      .where(
+        and(
+          scope(options),
+          inArray(analyticsEvents.type, ["download_request", "download_redirect"]),
+          sql`${analyticsEvents.properties}->>'resource' is not null`
+        )
+      )
+      .groupBy(resource)
+      .orderBy(desc(sql`count(*)`))
+      .limit(limit),
+
+    db
+      .select({
+        slug: resource,
+        title: sql<string>`max(${analyticsEvents.label})`,
+        opens: sql<number>`count(*) filter (where ${analyticsEvents.type} = 'document_open')::int`,
+        downloads: sql<number>`count(*) filter (where ${analyticsEvents.type} = 'document_download')::int`,
+        sessions: countDistinct(analyticsEvents.sessionId),
+      })
+      .from(analyticsEvents)
+      .where(
+        and(
+          scope(options),
+          inArray(analyticsEvents.type, ["document_open", "document_download"]),
+          sql`${analyticsEvents.properties}->>'resource' is not null`
+        )
+      )
+      .groupBy(resource)
+      .orderBy(desc(sql`count(*)`))
+      .limit(limit),
+
+    db
+      .select({
+        platform,
+        requests: sql<number>`count(*) filter (where ${analyticsEvents.type} = 'download_request')::int`,
+        sessions: countDistinct(analyticsEvents.sessionId),
+      })
+      .from(analyticsEvents)
+      .where(and(scope(options), eq(analyticsEvents.type, "download_request"), sql`${analyticsEvents.properties}->>'platform' is not null`))
+      .groupBy(platform)
+      .orderBy(desc(sql`count(*)`)),
+
+    db
+      .select({ category, events: sql<number>`count(*)::int` })
+      .from(analyticsEvents)
+      .where(and(inScope, sql`${analyticsEvents.properties}->>'category' is not null`))
+      .groupBy(category)
+      .orderBy(desc(sql`count(*)`))
+      .limit(12),
+
+    db
+      .select({
+        requests: sql<number>`count(*) filter (where ${analyticsEvents.type} = 'download_request')::int`,
+        redirects: sql<number>`count(*) filter (where ${analyticsEvents.type} = 'download_redirect')::int`,
+        documentOpens: sql<number>`count(*) filter (where ${analyticsEvents.type} = 'document_open')::int`,
+        documentDownloads: sql<number>`count(*) filter (where ${analyticsEvents.type} = 'document_download')::int`,
+        sessions: countDistinct(analyticsEvents.sessionId),
+      })
+      .from(analyticsEvents)
+      .where(inScope),
+  ])
+
+  return {
+    packages: packages
+      .filter((row) => Boolean(row.slug))
+      .map((row) => {
+        const requests = Number(row.requests)
+        return {
+          slug: row.slug,
+          title: row.title || row.slug,
+          platform: row.platform ?? "",
+          requests,
+          redirects: Number(row.redirects),
+          sessions: Number(row.sessions),
+          continuationRate: requests > 0 ? Number(((Number(row.redirects) / requests) * 100).toFixed(1)) : 0,
+        }
+      }),
+    documents: documents
+      .filter((row) => Boolean(row.slug))
+      .map((row) => ({
+        slug: row.slug,
+        title: row.title || row.slug,
+        opens: Number(row.opens),
+        downloads: Number(row.downloads),
+        sessions: Number(row.sessions),
+      })),
+    byPlatform: byPlatform.filter((row) => Boolean(row.platform)).map((row) => ({ platform: row.platform, requests: Number(row.requests), sessions: Number(row.sessions) })),
+    byCategory: byCategory.filter((row) => Boolean(row.category)).map((row) => ({ category: row.category, events: Number(row.events) })),
+    totals: {
+      requests: Number(totals?.requests ?? 0),
+      redirects: Number(totals?.redirects ?? 0),
+      documentOpens: Number(totals?.documentOpens ?? 0),
+      documentDownloads: Number(totals?.documentDownloads ?? 0),
+      sessions: Number(totals?.sessions ?? 0),
+    },
+  }
+}

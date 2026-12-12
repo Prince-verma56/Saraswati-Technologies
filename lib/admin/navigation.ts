@@ -30,6 +30,8 @@ export type AdminIconName =
   | "currencies"
   | "coupons"
   | "email"
+  | "downloads"
+  | "guides"
 
 export interface AdminNavItem {
   label: string
@@ -74,6 +76,13 @@ export const ADMIN_NAVIGATION: AdminNavGroup[] = [
     ],
   },
   {
+    label: "Software & Downloads",
+    items: [
+      { label: "Software Packages", href: "/admin/downloads", icon: "downloads", permissions: ["downloads.view"] },
+      { label: "Installation Guides", href: "/admin/downloads/guides", icon: "guides", permissions: ["download_documents.view"] },
+    ],
+  },
+  {
     label: "Analytics & Insights",
     items: [
       { label: "Overview", href: "/admin/analytics", icon: "analytics", permissions: ["analytics.view"] },
@@ -83,6 +92,7 @@ export const ADMIN_NAVIGATION: AdminNavGroup[] = [
       { label: "Section Engagement", href: "/admin/analytics/sections", icon: "sections", permissions: ["analytics.view"] },
       { label: "Click Analytics", href: "/admin/analytics/clicks", icon: "clicks", permissions: ["analytics.view"] },
       { label: "Product Analytics", href: "/admin/analytics/products", icon: "products", permissions: ["analytics.view"] },
+      { label: "Software Downloads", href: "/admin/analytics/downloads", icon: "downloads", permissions: ["analytics.view"] },
       { label: "Conversion Funnel", href: "/admin/analytics/funnel", icon: "funnel", permissions: ["analytics.view"] },
       { label: "Visitor Devices", href: "/admin/analytics/devices", icon: "devices", permissions: ["analytics.view"] },
       { label: "Analytics Settings", href: "/admin/analytics/settings", icon: "system", permissions: ["analytics.manage"] },

@@ -47,6 +47,11 @@ export const CACHE_TAGS = {
   jobs: "jobs",
   seo: "seo",
   media: "media",
+  /** Published software packages and their categories. */
+  downloads: "downloads",
+  /** Published installation guides. Separate, so replacing a PDF does not
+   *  invalidate the package catalogue alongside it. */
+  downloadDocuments: "download-documents",
 } as const
 
 /** Reads and parses an entry, treating a corrupt one as a miss. */

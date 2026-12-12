@@ -91,6 +91,11 @@ export const MAIN_NAVIGATION: NavItem[] = [
         href: "/services#landscape-migration",
         description: "Hands-on SAP Basis implementation, system upgrades, and cloud onboarding.",
       },
+      {
+        title: "Software & Downloads",
+        href: "/downloads",
+        description: "Official installation packages for Windows and macOS, with step-by-step setup documentation.",
+      },
     ],
   },
   {

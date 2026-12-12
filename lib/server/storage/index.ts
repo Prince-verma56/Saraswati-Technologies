@@ -17,7 +17,15 @@ export interface MediaStorage {
   delete(key: string): Promise<void>
 }
 
-const SAFE_KEY = /^uploads\/\d{4}\/\d{2}\/[0-9a-f-]{36}\.(png|jpg|webp|svg)$/
+/**
+ * The only shapes of key this storage will touch.
+ *
+ * `uploads/` holds media-library images; `documents/` holds installation PDFs,
+ * which are small enough to live here and be served with an access check
+ * applied. Software packages are deliberately absent: they stay with the host
+ * built to serve them, and nothing in this application streams one.
+ */
+const SAFE_KEY = /^(uploads\/\d{4}\/\d{2}\/[0-9a-f-]{36}\.(png|jpg|webp|svg)|documents\/\d{4}\/\d{2}\/[0-9a-f-]{36}\.pdf)$/
 
 function assertSafeKey(key: string) {
   if (!SAFE_KEY.test(key)) throw new Error("Rejected storage key")

@@ -52,6 +52,19 @@ export const PERMISSION_RESOURCES = {
     description: "Transactional e-mail templates, the delivery log and test sends.",
     actions: ["view", "edit", "manage"],
   },
+  downloads: {
+    label: "Software & Downloads",
+    description:
+      "Downloadable software packages, their versions and the external file links they point at. Publishing one puts a download button on the public site.",
+    actions: ["view", "create", "edit", "delete", "publish"],
+  },
+  download_documents: {
+    label: "Installation Documents",
+    description:
+      "Installation guides and other PDFs, their uploaded files and — because a setup guide can carry one customer's connection details — who is allowed to read each one.",
+    actions: ["view", "create", "edit", "delete", "publish"],
+    sensitive: true,
+  },
   case_studies: {
     label: "Case Studies",
     description: "Client case studies and galleries.",
@@ -209,6 +222,10 @@ export const DEFAULT_EDITOR_PERMISSIONS: PermissionKey[] = [
   "products.publish",
   "pricing.view",
   "currencies.view",
+  "downloads.view",
+  "downloads.create",
+  "downloads.edit",
+  "download_documents.view",
   "case_studies.view",
   "case_studies.create",
   "case_studies.edit",

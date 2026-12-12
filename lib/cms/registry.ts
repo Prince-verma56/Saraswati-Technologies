@@ -34,6 +34,7 @@ export const SEO_PAGES: { key: string; title: string; route: string; important: 
   { key: "contact", title: "Contact", route: "/contact", important: true },
   { key: "industries", title: "Industries", route: "/industries", important: false },
   { key: "case-studies", title: "Case Studies", route: "/case-studies", important: false },
+  { key: "downloads", title: "Software & Downloads", route: "/downloads", important: false },
   { key: "careers", title: "Careers", route: "/careers", important: false },
   ...policyPages.map((page) => ({ key: page.key, title: page.title, route: page.route, important: false })),
 ]

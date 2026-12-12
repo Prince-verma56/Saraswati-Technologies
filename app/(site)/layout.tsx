@@ -9,6 +9,7 @@ import { RouteProgress } from "@/components/animation/route-progress"
 import { SearchOverlay } from "@/components/search/search-overlay"
 import { SiteSettingsProvider } from "@/components/site/site-settings-provider"
 import { PricingProvider } from "@/components/providers/pricing-provider"
+import { CatalogueProvider } from "@/components/providers/catalogue-provider"
 import { CurrencyProvider } from "@/components/providers/currency-provider"
 import { PreviewBanner } from "@/components/site/preview-banner"
 import { AnalyticsProvider } from "@/components/analytics/analytics-provider"
@@ -17,6 +18,7 @@ import { getBusinessIdentity, getCompanySettings } from "@/lib/content/site"
 import { getCurrencyCatalogue } from "@/lib/content/currency"
 
 import { getProductPricingMap } from "@/lib/content/pricing"
+import { readCatalogueProducts } from "@/lib/content/products"
 import { whatsappLink } from "@/lib/content/contact-links"
 import { isAnalyticsEnabled } from "@/lib/content/analytics"
 
@@ -30,12 +32,16 @@ export default async function SiteLayout({
 }: {
   children: React.ReactNode
 }) {
-  const [{ logoImage: _logoImage, ...settings }, pricing, identity, catalogue, analyticsEnabled] = await Promise.all([
+  const [{ logoImage: _logoImage, ...settings }, pricing, identity, catalogue, analyticsEnabled, products] = await Promise.all([
     getCompanySettings(),
     getProductPricingMap(),
     getBusinessIdentity(),
     getCurrencyCatalogue(),
     isAnalyticsEnabled(),
+    // The published product catalogue, so the explorer, search, favourites and
+    // the home sections all read what the admin panel actually published
+    // rather than a build-time array.
+    readCatalogueProducts(),
   ])
   void _logoImage
   // The cookie is read on the client, not here. Reading it in this layout would
@@ -46,6 +52,7 @@ export default async function SiteLayout({
   return (
     <SiteSettingsProvider value={settings}>
       <PricingProvider value={pricing}>
+        <CatalogueProvider value={products}>
         <CurrencyProvider catalogue={catalogue} initialCode={currencyCode}>
         <div className="flex flex-col min-h-screen bg-background text-foreground">
           <RouteProgress />
@@ -75,6 +82,7 @@ export default async function SiteLayout({
           )}
         </div>
         </CurrencyProvider>
+        </CatalogueProvider>
       </PricingProvider>
     </SiteSettingsProvider>
   )

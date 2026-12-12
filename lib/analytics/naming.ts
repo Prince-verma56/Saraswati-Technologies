@@ -77,14 +77,16 @@ export function pageName(path: string, title?: string | null): string {
  * Grouped by what the visitor was doing rather than by the event name, so the
  * chart answers "where does interest go?" instead of restating the taxonomy.
  */
-export type InteractionFamily = "Navigation" | "Products" | "Calls to action" | "Bag" | "Checkout"
+export type InteractionFamily = "Navigation" | "Products" | "Calls to action" | "Bag" | "Checkout" | "Downloads"
 
 export function interactionFamily(type: string, targetId: string): InteractionFamily {
   if (type === "product_view" || type === "product_config_change") return "Products"
   if (type === "cart_add" || type === "cart_remove" || type === "cart_view") return "Bag"
   if (type === "checkout_start" || type === "payment_method_select") return "Checkout"
+  if (type === "download_request" || type === "download_redirect" || type === "document_open" || type === "document_download") return "Downloads"
   if (type === "page_view") return "Navigation"
   // A marked CTA that sits on a product is still a product interaction.
   if (targetId.startsWith("product.")) return "Products"
+  if (targetId.startsWith("downloads.")) return "Downloads"
   return "Calls to action"
 }

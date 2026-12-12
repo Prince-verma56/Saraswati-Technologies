@@ -3,7 +3,7 @@ import { and, desc, eq, max } from "drizzle-orm"
 import { getDb, type Executor } from "../db/client"
 import { contentRevisions } from "../db/schema"
 
-export type RevisionEntity = "page" | "service" | "case_study" | "job"
+export type RevisionEntity = "page" | "service" | "case_study" | "job" | "software_package" | "installation_document"
 
 export interface RevisionSummary {
   id: string

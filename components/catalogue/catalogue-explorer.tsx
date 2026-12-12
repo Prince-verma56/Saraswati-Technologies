@@ -32,6 +32,7 @@ import {
   CATALOGUE_CATEGORIES,
   CATALOGUE_DEPLOYMENTS,
 } from "@/data/catalogue/products-repository"
+import { useCatalogue } from "@/components/providers/catalogue-provider"
 import type { ProductCategory, ProductDeployment } from "@/data/catalogue/products-data"
 import { cn } from "@/lib/utils"
 
@@ -138,9 +139,13 @@ export function CatalogueExplorer({
     [searchQuery, families, deployments, featuredOnly, sortOrder, pathname]
   )
 
+  // Published products, from the database through the site layout.
+  const catalogue = useCatalogue()
+
   const queryResult = React.useMemo(
     () =>
       queryProducts({
+        products: catalogue,
         query: searchQuery,
         categories: families,
         deployments,
@@ -149,7 +154,7 @@ export function CatalogueExplorer({
         page: currentPage,
         pageSize: 12,
       }),
-    [searchQuery, families, deployments, featuredOnly, sortOrder, currentPage]
+    [catalogue, searchQuery, families, deployments, featuredOnly, sortOrder, currentPage]
   )
 
   const toggle = <T,>(list: T[], value: T) =>

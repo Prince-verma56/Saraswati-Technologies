@@ -11,6 +11,8 @@
  *   - the seven verified services from content/services.ts (only if the
  *     services table is completely empty)
  *   - the verified product prices read from the company's own published store
+ *   - the two software packages supplied by the owner, with file name, format
+ *     and byte size verified against Google Drive
  * No administrators, enquiries, case studies or job listings are invented.
  */
 import { readFile } from "node:fs/promises"
@@ -32,6 +34,7 @@ async function main() {
   const { ensureSettingsRows } = await import("@/lib/server/services/settings-service")
   const { ensureProductPricingRows } = await import("@/lib/server/services/product-pricing-service")
   const { ensureProductRows } = await import("@/lib/server/services/product-service")
+  const { ensureDownloadPackageRows } = await import("@/lib/server/services/software-package-service")
   const { syncMediaUsages } = await import("@/lib/server/services/media-service")
   const { createRevision } = await import("@/lib/server/services/revisions")
   const { recordAudit } = await import("@/lib/server/audit")
@@ -144,18 +147,26 @@ async function main() {
     // Verified commercial figures from the company's own published store.
     const pricingCreated = await ensureProductPricingRows(tx)
 
+    /**
+     * The two software packages the owner supplied, with name, format and
+     * byte size read from Google Drive itself. No version, release date or
+     * system requirement is seeded, because the business has not stated any
+     * and a placeholder would be read as a fact.
+     */
+    const packagesCreated = await ensureDownloadPackageRows(tx, system.id)
+
     await recordAudit(tx, {
       actor: null,
       action: "system.seeded",
       entityType: "system",
-      summary: `Seed applied: ${registered} media, ${pagesCreated} pages, ${servicesCreated} services, ${productsCreated} products, ${pricingCreated} product prices added`,
+      summary: `Seed applied: ${registered} media, ${pagesCreated} pages, ${servicesCreated} services, ${productsCreated} products, ${pricingCreated} product prices, ${packagesCreated} software packages added`,
       request: cli,
     })
-    return { registered, pagesCreated, servicesCreated, productsCreated, pricingCreated }
+    return { registered, pagesCreated, servicesCreated, productsCreated, pricingCreated, packagesCreated }
   })
 
   console.log(
-    `Done. Media registered: ${summary.registered}, pages created: ${summary.pagesCreated}, services imported: ${summary.servicesCreated}, products created: ${summary.productsCreated}, product prices written: ${summary.pricingCreated}.`
+    `Done. Media registered: ${summary.registered}, pages created: ${summary.pagesCreated}, services imported: ${summary.servicesCreated}, products created: ${summary.productsCreated}, product prices written: ${summary.pricingCreated}, software packages published: ${summary.packagesCreated}.`
   )
   await closeRedis()
   await closeDb()

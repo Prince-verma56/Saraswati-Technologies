@@ -27,8 +27,8 @@ import { usePointerOrigin } from "@/hooks/use-pointer-origin"
 import { FilterPanel, type FilterGroup } from "@/components/catalogue/filter-panel"
 import { useQuickAdd } from "@/hooks/use-quick-add"
 import { useReducedMotion } from "@/hooks/use-reduced-motion"
-import { ALL_CATALOGUE_PRODUCTS } from "@/data/catalogue/products-data"
 import { queryProducts, CATALOGUE_DEPLOYMENTS } from "@/data/catalogue/products-repository"
+import { useCatalogue } from "@/components/providers/catalogue-provider"
 import type { ProductCategory, ProductDeployment } from "@/data/catalogue/products-data"
 import { cn } from "@/lib/utils"
 
@@ -62,9 +62,12 @@ export function HomeProductExplorer({ eyebrow = "Our Products", heading = "Explo
   const [sortOrder, setSortOrder] = React.useState<SortOrder>("featured")
   const [sheetOpen, setSheetOpen] = React.useState(false)
 
+  const catalogue = useCatalogue()
+
   const queryResult = React.useMemo(
     () =>
       queryProducts({
+        products: catalogue,
         query: searchQuery,
         categories: families,
         deployments,
@@ -74,7 +77,7 @@ export function HomeProductExplorer({ eyebrow = "Our Products", heading = "Explo
         // catalogue stays one click away and keeps every product.
         pageSize: 12,
       }),
-    [searchQuery, families, deployments, sortOrder]
+    [catalogue, searchQuery, families, deployments, sortOrder]
   )
 
   const products = queryResult.products
@@ -133,7 +136,7 @@ export function HomeProductExplorer({ eyebrow = "Our Products", heading = "Explo
           eyebrow={eyebrow}
           id="home-products-heading"
           title={heading}
-          description={`${ALL_CATALOGUE_PRODUCTS.length} verified SAP platforms, modules and managed server environments.`}
+          description={`${catalogue.length} verified SAP platforms, modules and managed server environments.`}
           actions={
             <label htmlFor="home-product-search" className="relative block w-full md:w-[22rem]">
               <span className="sr-only">Search the SAP catalogue</span>
@@ -285,7 +288,7 @@ export function HomeProductExplorer({ eyebrow = "Our Products", heading = "Explo
                 className="h-12 gap-2 rounded-full bg-ink px-7 text-sm font-semibold text-white hover:bg-primary"
                 render={<Link href="/products" />}
               >
-                View all {ALL_CATALOGUE_PRODUCTS.length} systems
+                View all {catalogue.length} systems
                 <ArrowUpRight className="size-4" />
               </Button>
             </div>

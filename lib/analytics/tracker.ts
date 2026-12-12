@@ -342,6 +342,33 @@ class Tracker {
   }
 
   /**
+   * A download centre interaction.
+   *
+   * Delivered at once rather than batched, for the same reason a click is: by
+   * the time the batch timer fires the visitor is on Google's servers and the
+   * tab that held the queue may be gone.
+   *
+   * Repeated presses of the same button within a few seconds are one
+   * intention, not several — somebody pressing Download twice because nothing
+   * seemed to happen has not asked for two copies — so the window here is
+   * wider than a click's.
+   */
+  trackDownload(
+    type: Extract<ClientEventType, "download_request" | "download_redirect" | "document_open" | "document_download">,
+    input: { id: string; label: string; path?: string; properties?: Record<string, string | number | boolean> }
+  ): void {
+    if (this.isRepeat(`download:${type}:${input.id}`, 3000)) return
+    this.push({
+      type,
+      path: sanitisePath(input.path ?? window.location.pathname),
+      targetId: input.id,
+      label: input.label.slice(0, 200),
+      properties: input.properties,
+    })
+    this.flush(false)
+  }
+
+  /**
    * Sends what is queued.
    *
    * `sendBeacon` when the page may be going away, because a normal fetch is

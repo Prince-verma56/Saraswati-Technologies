@@ -18,6 +18,8 @@ export const analyticsSettingsSchema = z
     trackSectionEngagement: z.boolean(),
     trackClicks: z.boolean(),
     trackCommerce: z.boolean(),
+    /** Download requests and guide opens on the software download centre. */
+    trackDownloads: z.boolean(),
     trackLiveVisitors: z.boolean(),
 
     /**
@@ -60,6 +62,7 @@ export const DEFAULT_ANALYTICS_SETTINGS: AnalyticsSettings = {
   trackSectionEngagement: true,
   trackClicks: true,
   trackCommerce: true,
+  trackDownloads: true,
   trackLiveVisitors: true,
   consentRequired: true,
   excludeAdmins: true,

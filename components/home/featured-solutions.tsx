@@ -1,5 +1,6 @@
 import { FEATURED_SOLUTIONS } from "@/data/mock/homepage-data"
-import { ALL_CATALOGUE_PRODUCTS, type CatalogueProduct } from "@/data/catalogue/products-data"
+import type { CatalogueProduct } from "@/data/catalogue/products-data"
+import { readCatalogueProducts } from "@/lib/content/products"
 import { getProductImage } from "@/data/catalogue/product-images"
 import { FeaturedProductCard } from "@/components/home/featured-product-card"
 import { TrustStrip } from "@/components/home/trust-strip"
@@ -21,8 +22,8 @@ interface ShowcaseItem {
  * `FEATURED_SOLUTIONS`; title, route and artwork come from the canonical catalogue
  * and its image mapping. No product data is duplicated here.
  */
-function getShowcaseItems(): ShowcaseItem[] {
-  const bySlug = new Map(ALL_CATALOGUE_PRODUCTS.map((product) => [product.slug, product]))
+function getShowcaseItems(catalogue: CatalogueProduct[]): ShowcaseItem[] {
+  const bySlug = new Map(catalogue.map((product) => [product.slug, product]))
   return FEATURED_SOLUTIONS.flatMap((solution) => {
     const product = bySlug.get(solution.productSlug)
     return product
@@ -54,10 +55,10 @@ export interface FeaturedIntroContent {
   description: string
 }
 
-export function FeaturedSolutions({ content }: { content?: FeaturedIntroContent } = {}) {
+export async function FeaturedSolutions({ content }: { content?: FeaturedIntroContent } = {}) {
   const headingLead = content?.headingLead ?? "Explore Our"
   const headingTail = content ? content.headingTail : "SAP Solutions"
-  const items = getShowcaseItems()
+  const items = getShowcaseItems(await readCatalogueProducts())
 
   return (
     <section data-showcase data-analytics-section="home.featured-products" data-analytics-label="Featured Products" aria-labelledby="solutions-heading" className="relative z-10 -mt-[var(--featured-overlap)]">
