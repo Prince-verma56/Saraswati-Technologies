@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation"
 import { gsap, ScrollTrigger, SplitText } from "@/lib/animation/gsap"
 import { motionConfig, type MotionPreset } from "@/lib/animation/motion-config"
 import { useReducedMotion } from "@/hooks/use-reduced-motion"
-import { getSiteIntroState, SITE_INTRO_REVEAL_EVENT } from "@/components/site/site-intro"
+import { getSiteIntroState, holdSiteIntro, SITE_INTRO_REVEAL_EVENT } from "@/components/site/site-intro"
 
 interface MotionSurfaceProps {
   children: React.ReactNode
@@ -82,6 +82,14 @@ export function MotionSurface({ children }: MotionSurfaceProps) {
     const cleanups: Array<() => void> = []
     /** On-screen entrances prepared under the preloader, released as it lifts. */
     let heldForCurtain: RevealEntry[] | null = null
+    /**
+     * Head start given to the hero's own entrance before the sections below it
+     * begin. Applied whether this surface was held under the curtain or only
+     * reached it mid-lift, so the hand-over reads the same either way.
+     */
+    const CURTAIN_HANDOFF = 0.45
+    /** Entrance offset for on-screen targets on the first load under a curtain. */
+    let firstLoadOnScreenDelay = 0
 
     const viewportHeight = () => window.innerHeight || document.documentElement.clientHeight
 
@@ -387,8 +395,9 @@ export function MotionSurface({ children }: MotionSurfaceProps) {
       }
       if (!timeline) return
 
-      // On client navigations, on-screen entrances start just after the page fades in.
-      const curtainDelay = playNow && !isFirstDocumentRun ? 0.08 : 0
+      // On client navigations, on-screen entrances start just after the page fades in;
+      // on a first load under the curtain they follow the hero's hand-over beat.
+      const curtainDelay = !playNow ? 0 : isFirstDocumentRun ? firstLoadOnScreenDelay : 0.08
       const entry: RevealEntry = { element, timeline, delay: extraDelay + curtainDelay, state: "pending" }
       entries.set(element, entry)
 
@@ -476,13 +485,17 @@ export function MotionSurface({ children }: MotionSurfaceProps) {
         // Under the first-load preloader, on-screen sections can also be prepared
         // hidden and then play as the curtain lifts (no flash: it covers them).
         const curtain = isFirstDocumentRun ? getSiteIntroState() : "none"
+        // The sheet is already lifting but still covers the page: start states
+        // can be written without a flash, so entrances play rather than being
+        // skipped — the case that used to leave the page simply "already there".
+        if (curtain === "revealed") firstLoadOnScreenDelay = CURTAIN_HANDOFF
         if (curtain === "waiting") {
           heldForCurtain = []
           const release = () => {
             const held = heldForCurtain ?? []
             heldForCurtain = null
             held.forEach((entry) => {
-              entry.delay += 0.45
+              entry.delay += CURTAIN_HANDOFF
               enqueue(entry)
             })
           }
@@ -502,7 +515,12 @@ export function MotionSurface({ children }: MotionSurfaceProps) {
 
     if (isFirstDocumentRun) {
       // Line splitting depends on final font metrics (bounded wait), and nothing
-      // may be touched before React has hydrated it.
+      // may be touched before React has hydrated it. Both waits happen while the
+      // intro curtain is up, so the curtain is asked to hold until they are done:
+      // otherwise the sheet can lift onto a page whose entrances are not built
+      // yet, and every one of them is then skipped as too late to hide.
+      const releaseIntroHold = holdSiteIntro()
+      cleanups.push(releaseIntroHold)
       let started = false
       let attempts = 0
       let retryTimer: number | undefined
@@ -518,7 +536,11 @@ export function MotionSurface({ children }: MotionSurfaceProps) {
         }
         started = true
         documentEnhanced = true
+        // Released after `run()`, not before: `run()` reads the curtain's state
+        // and registers its release listener, and both must happen while the
+        // curtain is still committed to waiting.
         run()
+        releaseIntroHold()
       }
       const fallback = window.setTimeout(start, 900)
       document.fonts?.ready.then(() => requestAnimationFrame(start)).catch(start)

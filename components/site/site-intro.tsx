@@ -22,18 +22,64 @@ const MAX_WAIT_MS = 5000
  * component's watchdogs — none of them depend on requestAnimationFrame, which
  * browsers pause in background tabs.
  */
-export const siteIntroGateScript = `(function(){try{var d=document.documentElement,p=location.pathname;if(p.indexOf("/admin")===0||p.indexOf("/showcase")===0||window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;var seen=null;try{seen=sessionStorage.getItem("st-intro-shown")}catch(e){}if(seen==="1")return;try{sessionStorage.setItem("st-intro-shown","1")}catch(e){}d.setAttribute("data-intro","pending");d.setAttribute("data-site-preloader-active","true");var release=function(){d.removeAttribute("data-site-preloader-active");if(d.getAttribute("data-intro")==="pending"){d.setAttribute("data-intro","done");d.setAttribute("data-intro-revealed","1");window.dispatchEvent(new Event("${SITE_INTRO_REVEAL_EVENT}"))}};setTimeout(release,${MAX_WAIT_MS + 2000});window.addEventListener("pageshow",function(ev){if(ev.persisted)release()})}catch(e){try{document.documentElement.removeAttribute("data-site-preloader-active")}catch(_){}}})();`
+export const siteIntroGateScript = `(function(){try{var d=document.documentElement,p=location.pathname;if(p.indexOf("/admin")===0||p.indexOf("/showcase")===0||window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;var seen=null;try{seen=sessionStorage.getItem("st-intro-shown")}catch(e){}if(seen==="1")return;try{sessionStorage.setItem("st-intro-shown","1")}catch(e){}d.setAttribute("data-intro","pending");d.setAttribute("data-site-preloader-active","true");var release=function(){d.removeAttribute("data-site-preloader-active");if(d.getAttribute("data-intro")==="pending"){d.setAttribute("data-intro","done");d.setAttribute("data-intro-revealed-at",String(Math.round(performance.now())));d.setAttribute("data-intro-revealed","1");window.dispatchEvent(new Event("${SITE_INTRO_REVEAL_EVENT}"))}};setTimeout(release,${MAX_WAIT_MS + 2000});window.addEventListener("pageshow",function(ev){if(ev.persisted)release()})}catch(e){try{document.documentElement.removeAttribute("data-site-preloader-active")}catch(_){}}})();`
 
 /**
- * - "none": no curtain this load; the page shows as painted.
+ * How long after the curtain unlocks an entrance may still be prepared.
+ *
+ * `unlock()` fires half a second into a one-second lift, so for about another
+ * second the sheet is still over the page: a component that hydrates inside
+ * that window can set hidden start states and play its entrance with nothing
+ * on screen to flicker. Past it the page is genuinely being read, and hiding
+ * content in order to re-reveal it would be a flash, not an entrance.
+ */
+const REVEAL_GRACE_MS = 1000
+
+/**
+ * Work the curtain waits for before it lifts.
+ *
+ * The curtain's whole purpose is to cover preparation, but the two systems
+ * that prepare entrances — the hero's own timeline and the shared reveal
+ * surface — hydrate on their own schedule, which on a cold compile or a slow
+ * network can land *after* the sheet has gone. That is the "preloader
+ * finishes and the whole page is simply there" failure: by then nothing can be
+ * hidden without flickering, so every entrance is skipped. A hold lets those
+ * systems say "not yet".
+ *
+ * A hold can only ever delay. It is ignored once `MAX_WAIT_MS` has passed, and
+ * neither the component watchdog nor the gate script's own timer consults it
+ * at all, so a hold that is never released cannot strand the page.
+ */
+const introHolds = new Set<symbol>()
+
+export function holdSiteIntro(): () => void {
+  if (typeof document === "undefined" || document.documentElement.dataset.intro !== "pending") {
+    return () => {}
+  }
+  const token = Symbol("site-intro-hold")
+  introHolds.add(token)
+  return () => {
+    introHolds.delete(token)
+  }
+}
+
+/**
+ * - "none": no curtain this load, or it has already gone; the page shows as painted.
  * - "waiting": curtain is up; entrances wait for the reveal.
- * - "revealed": the curtain is already lifting; entrances play now.
+ * - "revealed": the curtain is lifting but still covers the page; entrances play now.
+ *
+ * What separates "revealed" from "none" is time, not a flag: a caller that
+ * arrives while the sheet is still moving may still choreograph, and one that
+ * arrives after it has gone may not.
  */
 export function getSiteIntroState(): "none" | "waiting" | "revealed" {
   if (typeof document === "undefined") return "none"
   const { dataset } = document.documentElement
-  if (dataset.intro !== "pending") return "none"
-  return dataset.introRevealed === "1" ? "revealed" : "waiting"
+  if (dataset.introRevealed === "1") {
+    const revealedAt = Number(dataset.introRevealedAt)
+    return Number.isFinite(revealedAt) && performance.now() - revealedAt < REVEAL_GRACE_MS ? "revealed" : "none"
+  }
+  return dataset.intro === "pending" ? "waiting" : "none"
 }
 
 /** Called by the hero once hydrated, so the curtain never lifts onto an unprepared hero. */
@@ -122,6 +168,7 @@ export function SiteIntro() {
     const unlock = () => {
       if (html.dataset.introRevealed === "1") return
       html.removeAttribute("data-site-preloader-active")
+      html.dataset.introRevealedAt = String(Math.round(performance.now()))
       html.dataset.introRevealed = "1"
       window.dispatchEvent(new Event(SITE_INTRO_REVEAL_EVENT))
     }
@@ -178,18 +225,30 @@ export function SiteIntro() {
       })
     }
 
+    /**
+     * Ready *and* nobody is still preparing an entrance beneath the sheet.
+     *
+     * Holds are consulted live rather than awaited, because one can be taken
+     * after the readiness race has already settled. They stop counting at
+     * `MAX_WAIT_MS`, which is the same budget readiness itself is given: a
+     * component that is still preparing by then has had its chance, and the
+     * page matters more than its entrance.
+     */
+    const settled = () => ready && (introHolds.size === 0 || performance.now() >= MAX_WAIT_MS)
+
     // Progress: eases toward min(measured, elapsed / minimum). Never 100 % before ready.
     const tick = () => {
       if (cancelled) return
       // Measured from navigation start: the curtain has been visible since the first paint.
       const elapsed = performance.now()
+      const done = settled()
       const timeCap = Math.min(1, elapsed / minVisibleMs)
-      const target = ready ? timeCap : Math.min(timeCap, measureProgress(fontsReady), 0.97)
+      const target = done ? timeCap : Math.min(timeCap, measureProgress(fontsReady), 0.97)
       shown += (target - shown) * 0.16
       if (Math.abs(target - shown) < 0.003) shown = target
       if (counterRef.current) counterRef.current.textContent = String(Math.round(shown * 100))
       if (barRef.current) barRef.current.style.transform = `scaleX(${shown})`
-      if (ready && shown >= 1) {
+      if (done && shown >= 1) {
         lift()
         return
       }

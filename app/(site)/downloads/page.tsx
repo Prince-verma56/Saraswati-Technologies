@@ -6,10 +6,11 @@ import Link from "next/link"
 import { Container } from "@/components/layout/container"
 import { Button } from "@/components/ui/button"
 import { DownloadCentre } from "@/components/downloads/download-centre"
+import { GuideBand, type GuideBandItem } from "@/components/downloads/guide-band"
 import { DownloadsHero } from "@/components/downloads/downloads-hero"
 import type { GuideCardItem } from "@/components/downloads/guide-card"
 import type { PackageCardItem } from "@/components/downloads/package-card"
-import { detectPlatform, type DownloadPlatform } from "@/lib/downloads/format"
+import { detectPlatform, formatFileSize, formatResourceDate, type DownloadPlatform } from "@/lib/downloads/format"
 import { getDownloadCatalogue, occupiedCategories, occupiedPlatforms, type DownloadCatalogue } from "@/lib/content/downloads"
 import { buildMetadata } from "@/lib/content/seo"
 
@@ -120,16 +121,54 @@ function Catalogue({ catalogue, suggestedPlatform }: { catalogue: DownloadCatalo
     viewUrl: item.viewUrl,
   }))
 
+  const band = setupGuide(catalogue)
+
   return (
     <DownloadCentre
       packages={packages}
       guides={guides}
+      guideBand={band ? <GuideBand guide={band} /> : null}
       icons={catalogue.images}
       categories={occupiedCategories(catalogue).map((category) => ({ key: category.key, label: category.label }))}
       folderUrl={folderFallback(catalogue)}
       suggestedPlatform={suggestedPlatform}
     />
   )
+}
+
+/**
+ * The guide the band offers, if one is published.
+ *
+ * The documents list is already in published order, so the first entry is the
+ * owner's own answer to "which guide does somebody need first". Nothing here
+ * invents a fact: a missing page count or size simply does not appear.
+ */
+function setupGuide(catalogue: DownloadCatalogue): GuideBandItem | null {
+  const guide = catalogue.documents[0]
+  if (!guide) return null
+
+  return {
+    title: guide.title,
+    description: guide.description,
+    meta: [
+      "PDF",
+      guide.pageCount ? `${guide.pageCount} page${guide.pageCount === 1 ? "" : "s"}` : "",
+      formatFileSize(guide.fileSizeBytes),
+      guide.documentUpdatedAt ? `Updated ${formatResourceDate(guide.documentUpdatedAt)}` : "",
+    ]
+      .filter(Boolean)
+      .join(" · "),
+    fileName: guide.fileName,
+    // One guide: straight to its card. Several: the section, so the reader chooses.
+    anchor: catalogue.documents.length === 1 ? `#guide-${guide.slug}` : "#guides",
+    /**
+     * A restricted guide's address is deliberately stripped from the cached
+     * catalogue, so there is nothing to hand out here. The band then offers
+     * only Preview, and the card below asks the visitor to sign in.
+     */
+    downloadHref: guide.visibility === "public" ? (guide.source === "drive" ? guide.viewUrl : guide.filePath) : "",
+    isUpload: guide.source === "upload",
+  }
 }
 
 /**

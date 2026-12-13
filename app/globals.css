@@ -792,6 +792,25 @@ html[data-intro="pending"] .route-fade {
   animation: none;
 }
 
+/* ── Analytics consent banner ──
+   It is mounted only once the page has finished arriving (see
+   components/analytics/consent-banner.tsx), so it always animates in against a
+   settled page rather than racing the hero. A short rise, not a slam: it is a
+   question, and a question that lunges at the reader is a dark pattern wearing
+   a different coat. */
+@keyframes consent-banner-in {
+  from { opacity: 0; transform: translate3d(0, 18px, 0); }
+  to { opacity: 1; transform: none; }
+}
+.consent-banner-enter {
+  animation: consent-banner-in 0.5s var(--ease-out-expo) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .consent-banner-enter {
+    animation: none;
+  }
+}
+
 /* ── Site intro curtain (see components/site/site-intro.tsx) ──
    A restrained architectural reveal: one calm light, the brand lockup wiped
    into view, and a hairline rule that fills with real measured progress. No

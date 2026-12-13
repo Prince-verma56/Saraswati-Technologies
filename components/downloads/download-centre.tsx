@@ -33,6 +33,12 @@ import { useDownloadEntitlement } from "./use-entitlement"
 export interface DownloadCentreProps {
   packages: PackageCardItem[]
   guides: GuideCardItem[]
+  /**
+   * Rendered between the packages and the guides. A slot rather than data,
+   * because what goes here is decided by the page (which guide leads) and
+   * built on the server — this component only owns where it lands.
+   */
+  guideBand?: React.ReactNode
   icons: Record<string, ResolvedImage>
   /** Categories that currently hold at least one published resource. */
   categories: { key: string; label: string }[]
@@ -70,7 +76,7 @@ function FilterChip({
   )
 }
 
-export function DownloadCentre({ packages, guides, icons, categories, folderUrl, suggestedPlatform }: DownloadCentreProps) {
+export function DownloadCentre({ packages, guides, guideBand, icons, categories, folderUrl, suggestedPlatform }: DownloadCentreProps) {
   const [query, setQuery] = React.useState("")
   const [platform, setPlatform] = React.useState<PlatformFilter>("all")
   const [category, setCategory] = React.useState<string>("all")
@@ -246,6 +252,8 @@ export function DownloadCentre({ packages, guides, icons, categories, folderUrl,
           />
         )}
       </section>
+
+      {guideBand}
 
       {/* ── Guides ─────────────────────────────────────────────────────── */}
       {guides.length > 0 && (
