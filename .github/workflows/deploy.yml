@@ -1,0 +1,91 @@
+name: Build & Deploy
+
+# The server builds the Docker image itself, so CI ships no artifact. CI catches type errors first;
+# the deploy is a single SSH call that runs the server-side deploy script (the CI key can run only
+# that one command). A pull request runs the checks and never deploys.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+# Pull requests get their own group: in the shared one they would cancel a deploy waiting its turn.
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('check-{0}', github.ref) || 'saraswati-production' }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Type check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      # PageProps / LayoutProps are global types Next generates into .next/types
+      - run: npx next typegen
+      - run: npx tsc --noEmit
+
+  deploy:
+    name: Deploy to server
+    needs: check
+    # only main goes live, also when started by hand
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    environment:
+      name: production
+      url: https://st.theangaarlabs.com
+    env:
+      DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+    steps:
+      - name: Configure SSH
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          [ -n "$DEPLOY_HOST" ] || { echo "::error::Variable DEPLOY_HOST is not set"; exit 1; }
+          [ -n "$SSH_KEY" ]     || { echo "::error::Secret DEPLOY_SSH_KEY is not set"; exit 1; }
+          [ -n "$KNOWN_HOSTS" ] || { echo "::error::Secret DEPLOY_KNOWN_HOSTS is not set"; exit 1; }
+          install -m 700 -d ~/.ssh
+          printf '%s' "$SSH_KEY" | base64 -d > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keygen -y -f ~/.ssh/deploy_key > /dev/null \
+            || { echo "::error::DEPLOY_SSH_KEY is not a valid key. Re-add it with: base64 -w0 /root/.ssh/saraswati_ci"; exit 1; }
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          cat > ~/.ssh/config <<CONF
+          Host server
+            HostName $DEPLOY_HOST
+            User root
+            IdentityFile ~/.ssh/deploy_key
+            IdentitiesOnly yes
+            StrictHostKeyChecking yes
+            ServerAliveInterval 30
+            ServerAliveCountMax 20
+          CONF
+
+      # No command passed: the server forces its deploy script for this key.
+      # ServerAliveInterval keeps the link up through the quiet npm ci stretch of the build.
+      - name: Build & restart on server
+        run: ssh server
+
+      - name: Public check
+        run: |
+          for i in $(seq 1 20); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' https://st.theangaarlabs.com/ || true)
+            echo "attempt $i: HTTP $code"
+            [ "$code" = 200 ] && exit 0
+            sleep 6
+          done
+          echo "::error::https://st.theangaarlabs.com/ did not return 200"
+          exit 1
+
+      - name: Remove SSH key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key

@@ -19,6 +19,8 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   poweredByHeader: false,
+  // standalone server for the Docker image (Dockerfile sets DOCKER_BUILD); dev/Vercel unchanged
+  output: process.env.DOCKER_BUILD ? "standalone" : undefined,
   // Native/driver packages used only by the server-side admin backend.
   serverExternalPackages: ["pg", "ioredis", "sharp"],
   async headers() {
